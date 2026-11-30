@@ -1,0 +1,66 @@
+import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../lib/db";
+import { handler, json, requireApiUser } from "../lib/http";
+import { employeeWhereFor } from "../lib/scope";
+
+export const GET = handler(async (req: NextRequest) => {
+  const user = await requireApiUser("employees.view");
+  const p = req.nextUrl.searchParams;
+  const q = p.get("q")?.trim();
+  const departmentId = p.get("departmentId");
+  const locationId = p.get("locationId");
+  const statusCode = p.get("statusCode");
+  const from = p.get("from");
+  const to = p.get("to");
+  const page = Math.max(1, Number(p.get("page") ?? 1));
+  const pageSize = Math.min(100, Math.max(10, Number(p.get("pageSize") ?? 25)));
+
+  const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
+  if (departmentId) where.departmentId = Number(departmentId);
+  if (locationId) {
+    where.locationId = Number(locationId);
+    if (user.roleCode === "LOCATION_MANAGER") where.locationId = user.locationId ?? -1;
+  }
+  if (statusCode) where.statusCode = statusCode;
+  if (from || to) {
+    where.joiningDate = {
+      ...(from ? { gte: new Date(from) } : {}),
+      ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+    };
+  }
+  if (q) {
+    where.OR = [
+      { employeeCode: { contains: q } },
+      { fullName: { contains: q } },
+      { fatherName: { contains: q } },
+      { mobile: { contains: q } },
+    ];
+  }
+
+  const [rows, total] = await Promise.all([
+    prisma.employee.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        fatherName: true,
+        mobile: true,
+        photoPath: true,
+        joiningDate: true,
+        statusCode: true,
+        department: { select: { name: true } },
+        section: { select: { name: true } },
+        designation: { select: { name: true } },
+        location: { select: { name: true } },
+      },
+    }),
+    prisma.employee.count({ where }),
+  ]);
+
+  return json({ rows, total, page, pageSize });
+});

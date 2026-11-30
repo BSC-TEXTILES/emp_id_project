@@ -1,0 +1,269 @@
+import { NextRequest } from "next/server";
+import { prisma } from "../../lib/db";
+import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
+import { assertEmployeeInScope } from "../../lib/scope";
+import { employeeUpdateSchema } from "../../lib/validation";
+import { encryptSecret, decryptSecret, maskAccount, maskAadhaar, maskPan } from "../../lib/crypto";
+import { HR_ROLES, logActivity, notifyRoles, writeAudit } from "../../lib/audit";
+import { resolveOrgAssignment } from "../../lib/org";
+import { resolveAddressPayload } from "../../lib/services/address-payload";
+
+export const GET = handler(async (_req: NextRequest, ctx) => {
+  const user = await requireApiUser("employees.view");
+  const { id } = await ctx.params;
+  const employee = await prisma.employee.findUnique({
+    where: { id: Number(id) },
+    include: {
+      department: true,
+      section: true,
+      subsection: true,
+      floor: true,
+      designation: true,
+      location: true,
+      employmentType: true,
+      reportingManager: true,
+      status: true,
+      departmentAssignment: true,
+      assignmentHistory: {
+        orderBy: { effectiveAt: "desc" },
+        take: 20,
+        include: { changedBy: { select: { name: true } } },
+      },
+    },
+  });
+  if (!employee) throw new HttpError(404, "Employee not found");
+  assertEmployeeInScope(user, employee.locationId);
+
+  return json({
+    ...employee,
+    accountNumberMasked: maskAccount(decryptSecret(employee.accountNumberEnc)),
+    aadhaarMasked: maskAadhaar(decryptSecret(employee.aadhaarEnc)),
+    panMasked: maskPan(decryptSecret(employee.panEnc)),
+    accountNumberEnc: undefined,
+    aadhaarEnc: undefined,
+    panEnc: undefined,
+    photoUrl: employee.photoPath ? `/api/employees/${employee.id}/photo` : null,
+  });
+});
+
+export const PATCH = handler(async (req: NextRequest, ctx) => {
+  const user = await requireApiUser("employees.edit");
+  const { id } = await ctx.params;
+  const employeeId = Number(id);
+  const existing = await prisma.employee.findUnique({
+    where: { id: employeeId },
+    include: {
+      department: { select: { name: true } },
+      section: { select: { name: true } },
+      subsection: { select: { name: true } },
+    },
+  });
+  if (!existing) throw new HttpError(404, "Employee not found");
+  assertEmployeeInScope(user, existing.locationId);
+
+  const body = await parseJson(req);
+  const data = employeeUpdateSchema.parse(body);
+
+  if (data.mobile) {
+    const clash = await prisma.employee.findFirst({
+      where: { mobile: data.mobile.replace(/^\+91[-]?/, ""), NOT: { id: employeeId } },
+      select: { employeeCode: true },
+    });
+    if (clash) throw new HttpError(409, `Mobile number belongs to ${clash.employeeCode}`);
+  }
+
+  // Only fields that were actually submitted take part in the assignment check,
+  // so editing an unrelated field never clears an organisation assignment.
+  const storeChanged = data.locationId !== undefined && data.locationId !== existing.locationId;
+  const departmentChanged = data.departmentId !== undefined && data.departmentId !== existing.departmentId;
+  const sectionChanged = data.sectionId !== undefined && data.sectionId !== existing.sectionId;
+
+  const effectiveAssignment = {
+    storeId: data.locationId !== undefined ? data.locationId : existing.locationId,
+    floorId: data.floorId !== undefined ? data.floorId : storeChanged ? undefined : existing.floorId,
+    departmentId: data.departmentId !== undefined ? data.departmentId : existing.departmentId,
+    sectionId:
+      data.sectionId !== undefined ? data.sectionId : departmentChanged ? undefined : existing.sectionId,
+    subsectionId:
+      data.subsectionId !== undefined
+        ? data.subsectionId
+        : sectionChanged || departmentChanged
+          ? undefined
+          : existing.subsectionId,
+  };
+  const assignment = await resolveOrgAssignment(effectiveAssignment, {
+    existing: {
+      storeId: existing.locationId,
+      floorId: existing.floorId,
+      departmentId: existing.departmentId,
+      sectionId: existing.sectionId,
+      subsectionId: existing.subsectionId,
+    },
+  });
+
+  const address = resolveAddressPayload(data as unknown as Record<string, unknown>, existing as unknown as Record<string, unknown>);
+
+  const orgChanged =
+    assignment.storeId !== existing.locationId ||
+    assignment.floorId !== existing.floorId ||
+    assignment.departmentId !== existing.departmentId ||
+    assignment.sectionId !== existing.sectionId ||
+    assignment.subsectionId !== existing.subsectionId;
+
+  const fromPath = [existing.department?.name, existing.section?.name, existing.subsection?.name].filter(Boolean).join(" › ") || "Unassigned";
+  const [toDepartment, toSection, toSubsection, toFloor] = await Promise.all([
+    assignment.departmentId ? prisma.department.findUnique({ where: { id: assignment.departmentId }, select: { name: true } }) : null,
+    assignment.sectionId ? prisma.employeeSection.findUnique({ where: { id: assignment.sectionId }, select: { name: true } }) : null,
+    assignment.subsectionId ? prisma.subsection.findUnique({ where: { id: assignment.subsectionId }, select: { name: true } }) : null,
+    assignment.floorId ? prisma.floor.findUnique({ where: { id: assignment.floorId }, select: { name: true } }) : null,
+  ]);
+  const toPath = [toDepartment?.name, toSection?.name, toSubsection?.name].filter(Boolean).join(" › ") || "Unassigned";
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} FOR UPDATE`;
+
+    const employee = await tx.employee.update({
+      where: { id: employeeId },
+      data: {
+        fullName: data.fullName,
+        fatherName: data.fatherName,
+        motherName: data.motherName,
+        dateOfBirth: data.dateOfBirth,
+        gender: data.gender,
+        mobile: data.mobile.replace(/^\+91[-]?/, ""),
+        altMobile: data.altMobile,
+        email: data.email,
+        bloodGroup: data.bloodGroup,
+        maritalStatus: data.maritalStatus,
+        currentAddress: address.presentLine || data.currentAddress,
+        permanentAddress: address.permanentLine || data.permanentAddress,
+        state: address.present.state || data.state,
+        district: address.present.district || data.district,
+        pincode: address.present.pincode || data.pincode,
+        departmentId: assignment.departmentId,
+        sectionId: assignment.sectionId,
+        subsectionId: assignment.subsectionId,
+        floorId: assignment.floorId,
+        locationId: assignment.storeId,
+        designationId: data.designationId ?? existing.designationId,
+        employmentTypeId: data.employmentTypeId,
+        reportingManagerId: data.reportingManagerId,
+        joiningDate: data.joiningDate,
+        assignedFloor: toFloor?.name ?? data.assignedFloor,
+        highestQualification: data.highestQualification,
+        educationDetails: data.educationDetails,
+        previousCompany: data.previousCompany,
+        previousExperience: data.previousExperience,
+        totalExperience: data.totalExperience,
+        skills: data.skills,
+        emergencyContactName: data.emergencyContactName,
+        emergencyContactPhone: data.emergencyContactPhone,
+        emergencyContactRelation: data.emergencyContactRelation,
+        bankName: data.bankName,
+        accountHolderName: data.accountHolderName,
+        ...(data.accountNumber ? { accountNumberEnc: encryptSecret(data.accountNumber) } : {}),
+        ifscCode: data.ifscCode,
+        branch: data.branch,
+        ...(data.aadhaarNumber ? { aadhaarEnc: encryptSecret(data.aadhaarNumber) } : {}),
+        ...(data.panNumber ? { panEnc: encryptSecret(data.panNumber) } : {}),
+        ...address.columns,
+      },
+    });
+
+    await tx.employeeDepartmentAssignment.upsert({
+      where: { employeeId },
+      update: {
+        storeId: assignment.storeId,
+        floorId: assignment.floorId,
+        departmentId: assignment.departmentId,
+        sectionId: assignment.sectionId,
+        subsectionId: assignment.subsectionId,
+        designationId: employee.designationId,
+        reportingManagerId: employee.reportingManagerId,
+      },
+      create: {
+        employeeId,
+        storeId: assignment.storeId,
+        floorId: assignment.floorId,
+        departmentId: assignment.departmentId,
+        sectionId: assignment.sectionId,
+        subsectionId: assignment.subsectionId,
+        designationId: employee.designationId,
+        reportingManagerId: employee.reportingManagerId,
+      },
+    });
+
+    if (orgChanged) {
+      await tx.departmentAssignmentHistory.create({
+        data: {
+          employeeId,
+          fromDepartmentId: existing.departmentId,
+          toDepartmentId: assignment.departmentId,
+          fromPath,
+          toPath,
+          reason: "Employee record updated",
+          changedById: user.id,
+        },
+      });
+      await tx.employeeActivityLog.create({
+        data: {
+          employeeId,
+          actorId: user.id,
+          action: "DEPARTMENT_UPDATED",
+          details: `${fromPath} → ${toPath}`,
+        },
+      });
+    }
+
+    return employee;
+  });
+
+  await Promise.all([
+    logActivity({
+      employeeId,
+      actorId: user.id,
+      action: "EMPLOYEE_UPDATED",
+      details: `Details updated by ${user.name}`,
+    }),
+    notifyRoles(
+      HR_ROLES,
+      {
+        type: "EMPLOYEE",
+        title: "Employee record updated",
+        message: `${existing.fullName} (${existing.employeeCode}) was updated by ${user.name}.`,
+        link: `/dashboard/employees/${employeeId}`,
+      },
+      user.id,
+    ),
+    writeAudit({
+      actorId: user.id,
+      actorName: user.name,
+      action: "EMPLOYEE_UPDATED",
+      entity: "employee",
+      entityId: employeeId,
+      details: `${existing.employeeCode} details edited${orgChanged ? `; assignment ${fromPath} → ${toPath}` : ""}`,
+      ip: clientIp(req),
+    }),
+  ]);
+
+  return json({ id: updated.id, employeeCode: updated.employeeCode });
+});
+
+export const DELETE = handler(async (req: NextRequest, ctx) => {
+  const user = await requireApiUser("employees.delete");
+  const { id } = await ctx.params;
+  const employee = await prisma.employee.findUnique({ where: { id: Number(id) }, select: { employeeCode: true, fullName: true } });
+  if (!employee) throw new HttpError(404, "Employee not found");
+
+  await prisma.employee.delete({ where: { id: Number(id) } });
+  await writeAudit({
+    actorId: user.id,
+    actorName: user.name,
+    action: "EMPLOYEE_DELETED",
+    entity: "employee",
+    entityId: id,
+    details: `${employee.employeeCode} — ${employee.fullName}`,
+    ip: clientIp(req),
+  });
+  return json({ ok: true });
+});

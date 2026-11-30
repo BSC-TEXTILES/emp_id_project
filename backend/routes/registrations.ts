@@ -1,0 +1,198 @@
+import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../lib/db";
+import { handler, json, HttpError, requireApiUser, clientIp } from "../lib/http";
+import { registrationSchema } from "../lib/validation";
+import { saveUploadedFile, ALLOWED_IMAGE_TYPES, deleteStoredFile } from "../lib/storage";
+import { encryptSecret, randomReference } from "../lib/crypto";
+import { notifyRoles, writeAudit, HR_ROLES } from "../lib/audit";
+import { rateLimit, rateLimitKey } from "../lib/rate-limit";
+import { resolveOrgAssignment } from "../lib/org";
+import { resolveAddressPayload } from "../lib/services/address-payload";
+
+export const POST = handler(async (req: NextRequest) => {
+  const ip = clientIp(req);
+  const limit = rateLimit(rateLimitKey("registration", ip), 10, 60 * 60_000);
+  if (!limit.ok) throw new HttpError(429, "Too many registrations from this device. Please try again later.");
+
+  const form = await req.formData();
+  const raw: Record<string, unknown> = {};
+  form.forEach((value, key) => {
+    if (typeof value === "string") raw[key] = value;
+  });
+  const data = registrationSchema.parse(raw);
+  const assignment = await resolveOrgAssignment({
+    storeId: data.locationId,
+    floorId: data.floorId,
+    departmentId: data.departmentId,
+    sectionId: data.sectionId,
+    subsectionId: data.subsectionId,
+  });
+  const address = resolveAddressPayload(data as unknown as Record<string, unknown>);
+
+  const photo = form.get("photo");
+  if (!(photo instanceof File) || photo.size === 0) {
+    throw new HttpError(422, "Employee photograph is required", { photo: "Employee photograph is required" });
+  }
+
+  const mobile = data.mobile.replace(/^\+91[-\s]?/, "");
+  const [existingEmployee, existingRegistration] = await Promise.all([
+    prisma.employee.findFirst({ where: { mobile }, select: { employeeCode: true } }),
+    prisma.employeeRegistration.findFirst({
+      where: { mobile, statusCode: { in: ["PENDING", "APPROVED", "CORRECTION_REQUESTED"] } },
+      select: { referenceNo: true },
+    }),
+  ]);
+  if (existingEmployee) {
+    throw new HttpError(409, "An employee with this mobile number already exists. Contact HR for corrections.");
+  }
+  if (existingRegistration) {
+    throw new HttpError(
+      409,
+      `A registration with this mobile number is already in progress (${existingRegistration.referenceNo}).`,
+    );
+  }
+
+  const stored = await saveUploadedFile(photo, { folder: "photos/registrations", allowed: ALLOWED_IMAGE_TYPES });
+
+  try {
+    const registration = await prisma.employeeRegistration.create({
+      data: {
+        referenceNo: randomReference("REG"),
+        fullName: data.fullName,
+        fatherName: data.fatherName,
+        motherName: data.motherName,
+        dateOfBirth: data.dateOfBirth,
+        gender: data.gender,
+        mobile,
+        altMobile: data.altMobile,
+        email: data.email,
+        bloodGroup: data.bloodGroup,
+        maritalStatus: data.maritalStatus,
+        currentAddress: address.presentLine || data.currentAddress,
+        permanentAddress: address.permanentLine || data.permanentAddress,
+        state: address.present.state || data.state,
+        district: address.present.district || data.district,
+        pincode: address.present.pincode || data.pincode,
+        photoPath: stored.relativePath,
+        departmentId: assignment.departmentId,
+        sectionId: assignment.sectionId,
+        subsectionId: assignment.subsectionId,
+        floorId: assignment.floorId,
+        designationId: data.designationId,
+        locationId: assignment.storeId ?? data.locationId,
+        employmentTypeId: data.employmentTypeId,
+        reportingManagerId: data.reportingManagerId,
+        joiningDate: data.joiningDate,
+        assignedFloor: data.assignedFloor,
+        requestedEmployeeCode: data.requestedEmployeeCode,
+        highestQualification: data.highestQualification,
+        educationDetails: data.educationDetails,
+        previousCompany: data.previousCompany,
+        previousExperience: data.previousExperience,
+        totalExperience: data.totalExperience,
+        skills: data.skills,
+        emergencyContactName: data.emergencyContactName,
+        emergencyContactPhone: data.emergencyContactPhone,
+        emergencyContactRelation: data.emergencyContactRelation,
+        bankName: data.bankName,
+        accountHolderName: data.accountHolderName,
+        accountNumber: data.accountNumber ? encryptSecret(data.accountNumber) : null,
+        ifscCode: data.ifscCode,
+        branch: data.branch,
+        aadhaarNumber: data.aadhaarNumber ? encryptSecret(data.aadhaarNumber) : null,
+        panNumber: data.panNumber ? encryptSecret(data.panNumber) : null,
+        ...address.columns,
+        submittedIp: ip,
+        statusCode: "PENDING",
+      },
+      select: { id: true, referenceNo: true, fullName: true, createdAt: true },
+    });
+
+    await Promise.all([
+      notifyRoles(HR_ROLES, {
+        type: "REGISTRATION",
+        title: "New employee registration",
+        message: `${registration.fullName} submitted a registration (${registration.referenceNo}).`,
+        link: `/dashboard/registrations?status=PENDING`,
+      }),
+      writeAudit({
+        action: "REGISTRATION_SUBMITTED",
+        entity: "employee_registration",
+        entityId: registration.id,
+        details: `Reference ${registration.referenceNo}`,
+        ip,
+      }),
+    ]);
+
+    return json(
+      {
+        id: registration.id,
+        referenceNo: registration.referenceNo,
+        status: "PENDING",
+        message: "Registration submitted successfully. HR will verify your details.",
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    await deleteStoredFile(stored.relativePath).catch(() => undefined);
+    throw error;
+  }
+});
+
+export const GET = handler(async (req: NextRequest) => {
+  await requireApiUser("registrations.view");
+  const url = req.nextUrl;
+  const q = url.searchParams.get("q")?.trim();
+  const status = url.searchParams.get("status")?.trim();
+  const locationId = url.searchParams.get("locationId");
+  const departmentId = url.searchParams.get("departmentId");
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
+  const pageSize = Math.min(100, Math.max(10, Number(url.searchParams.get("pageSize") ?? 20)));
+
+  const where: Prisma.EmployeeRegistrationWhereInput = {};
+  if (status) where.statusCode = status;
+  if (locationId) where.locationId = Number(locationId);
+  if (departmentId) where.departmentId = Number(departmentId);
+  if (from || to) {
+    where.createdAt = {
+      ...(from ? { gte: new Date(from) } : {}),
+      ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+    };
+  }
+  if (q) {
+    where.OR = [
+      { fullName: { contains: q } },
+      { fatherName: { contains: q } },
+      { mobile: { contains: q } },
+      { referenceNo: { contains: q } },
+    ];
+  }
+
+  const [rows, total] = await Promise.all([
+    prisma.employeeRegistration.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        referenceNo: true,
+        fullName: true,
+        fatherName: true,
+        mobile: true,
+        createdAt: true,
+        statusCode: true,
+        photoPath: true,
+        department: { select: { name: true } },
+        location: { select: { name: true } },
+        designation: { select: { name: true } },
+      },
+    }),
+    prisma.employeeRegistration.count({ where }),
+  ]);
+
+  return json({ rows, total, page, pageSize });
+});

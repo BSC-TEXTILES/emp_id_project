@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { getRegistrationOptions } from "@bsc/backend/lib/masters";
+import { getSettings } from "@bsc/backend/lib/settings";
+import { getI18n } from "@bsc/backend/lib/i18n/server";
+import { RegistrationForm } from "@/components/registration/registration-form";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "Employee Registration — BSC Textiles",
+};
+
+export default async function RegisterPage() {
+  const [options, settings, { t }] = await Promise.all([getRegistrationOptions(), getSettings(), getI18n()]);
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-800 text-sm font-bold text-white">
+              BSC
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-900">{settings.companyName}</p>
+              <p className="text-xs text-slate-500">{t("register.selfRegistration")}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-4 w-4" /> {t("register.hrLogin")}
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+        <div className="mb-6">
+          <h1 className="page-title">{t("register.title")}</h1>
+          <p className="page-subtitle">{t("register.subtitle")}</p>
+          <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs text-brand-800">
+            <ShieldCheck className="h-4 w-4" />
+            {t("register.note")} {settings.companyName}
+          </div>
+        </div>
+
+        <RegistrationForm options={options} mode="public" />
+      </main>
+    </div>
+  );
+}

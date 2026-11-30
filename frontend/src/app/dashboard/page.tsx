@@ -1,0 +1,301 @@
+import Link from "next/link";
+import { Prisma } from "@prisma/client";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ClipboardList,
+  FileWarning,
+  FolderOpen,
+  Users,
+  UserX,
+  XCircle,
+  ShieldCheck,
+  CreditCard,
+  Briefcase,
+  QrCode,
+} from "lucide-react";
+import { requirePageUser, can } from "@bsc/backend/lib/auth";
+import { prisma } from "@bsc/backend/lib/db";
+import { employeeWhereFor } from "@bsc/backend/lib/scope";
+import { formatDate } from "@bsc/backend/lib/format";
+import { Card, CardHeader, EmptyState } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
+import { getI18n } from "@bsc/backend/lib/i18n/server";
+
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const user = await requirePageUser("dashboard.view");
+  const { t } = await getI18n();
+  const params = await searchParams;
+  const get = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
+
+  const locationId = get("locationId");
+  const departmentId = get("departmentId");
+  const from = get("from");
+  const to = get("to");
+  const denied = params.denied === "1";
+
+  const employeeWhere: Prisma.EmployeeWhereInput = {
+    ...employeeWhereFor(user),
+    ...(departmentId ? { departmentId: Number(departmentId) } : {}),
+    ...(locationId ? { locationId: Number(locationId) } : {}),
+  };
+  if (user.roleCode === "LOCATION_MANAGER") employeeWhere.locationId = user.locationId ?? -1;
+
+  const registrationWhere: Prisma.EmployeeRegistrationWhereInput = {};
+  if (departmentId) registrationWhere.departmentId = Number(departmentId);
+  if (locationId) registrationWhere.locationId = Number(locationId);
+  if (from || to) {
+    registrationWhere.createdAt = {
+      ...(from ? { gte: new Date(from) } : {}),
+      ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+    };
+  }
+
+  const [
+    total,
+    active,
+    inactive,
+    pendingRegs,
+    approvedRegs,
+    rejectedRegs,
+    byDepartment,
+    byLocation,
+    recentEmployees,
+    recentRegistrations,
+    pendingDocs,
+    employeesWithoutDocs,
+    departments,
+    locations,
+    pfCount,
+    esiCount,
+    bankVerifiedCount,
+    jobAppsCount,
+    qrGeneratedCount,
+  ] = await Promise.all([
+    prisma.employee.count({ where: employeeWhere }),
+    prisma.employee.count({ where: { ...employeeWhere, statusCode: "ACTIVE" } }),
+    prisma.employee.count({ where: { ...employeeWhere, statusCode: { not: "ACTIVE" } } }),
+    prisma.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "PENDING" } }),
+    prisma.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "APPROVED" } }),
+    prisma.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "REJECTED" } }),
+    prisma.employee.groupBy({
+      by: ["departmentId"],
+      where: employeeWhere,
+      _count: { _all: true },
+      orderBy: { _count: { departmentId: "desc" } },
+      take: 8,
+    }),
+    prisma.employee.groupBy({
+      by: ["locationId"],
+      where: employeeWhere,
+      _count: { _all: true },
+      orderBy: { _count: { locationId: "desc" } },
+      take: 6,
+    }),
+    prisma.employee.findMany({
+      where: employeeWhere,
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        createdAt: true,
+        statusCode: true,
+        department: { select: { name: true } },
+        location: { select: { name: true } },
+      },
+    }),
+    prisma.employeeRegistration.findMany({
+      where: { ...registrationWhere, statusCode: "PENDING" },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, referenceNo: true, fullName: true, createdAt: true, statusCode: true },
+    }),
+    prisma.employeeDocument.count({
+      where: { verificationStatus: "PENDING", isCurrent: true, employee: { is: employeeWhere } },
+    }),
+    prisma.employee.count({ where: { ...employeeWhere, documents: { none: { isCurrent: true } } } }),
+    prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.location.findMany({
+      where: user.roleCode === "LOCATION_MANAGER" ? { id: user.locationId ?? -1 } : { isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    prisma.employeePfDetail.count(),
+    prisma.employeeEsiDetail.count(),
+    prisma.employeeBankDetail.count({ where: { verificationStatus: "VERIFIED" } }),
+    prisma.jobApplication.count(),
+    prisma.employeeQrToken.count({ where: { revokedAt: null } }),
+  ]);
+
+  const departmentNames = await prisma.department.findMany({ select: { id: true, name: true } });
+  const locationNames = await prisma.location.findMany({ select: { id: true, name: true } });
+  const deptMap = new Map(departmentNames.map((d) => [d.id, d.name]));
+  const locMap = new Map(locationNames.map((l) => [l.id, l.name]));
+  const maxDept = Math.max(1, ...byDepartment.map((d) => d._count._all));
+
+  const cards = [
+    { label: "Total employees", value: total, icon: Users, tone: "bg-brand-50 text-brand-700", href: "/dashboard/employees" },
+    { label: "Active employees", value: active, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/employees?statusCode=ACTIVE" },
+    { label: "Pending registrations", value: pendingRegs, icon: ClipboardList, tone: "bg-amber-50 text-amber-700", href: "/dashboard/registrations?status=PENDING" },
+    { label: "Approved registrations", value: approvedRegs, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/registrations?status=APPROVED" },
+    { label: "Rejected registrations", value: rejectedRegs, icon: XCircle, tone: "bg-red-50 text-red-700", href: "/dashboard/registrations?status=REJECTED" },
+    { label: "Documents pending verification", value: pendingDocs, icon: FolderOpen, tone: "bg-amber-50 text-amber-700", href: "/dashboard/documents?status=PENDING" },
+    { label: "Employees without documents", value: employeesWithoutDocs, icon: FileWarning, tone: "bg-red-50 text-red-700", href: "/dashboard/documents" },
+    { label: "PF Enrolled", value: pfCount, icon: ShieldCheck, tone: "bg-indigo-50 text-indigo-700", href: "/dashboard/pf-esi" },
+    { label: "ESI Enrolled", value: esiCount, icon: ShieldCheck, tone: "bg-cyan-50 text-cyan-700", href: "/dashboard/pf-esi" },
+    { label: "Bank Accounts Verified", value: bankVerifiedCount, icon: CreditCard, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/bank-details" },
+    { label: "Job Applications", value: jobAppsCount, icon: Briefcase, tone: "bg-blue-50 text-blue-700", href: "/dashboard/job-applications" },
+    { label: "QR Codes Active", value: qrGeneratedCount, icon: QrCode, tone: "bg-purple-50 text-purple-700", href: "/dashboard/employees" },
+    { label: "Inactive employees", value: inactive, icon: UserX, tone: "bg-slate-100 text-slate-600", href: "/dashboard/employees?statusCode=INACTIVE" },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="page-title">{t("dashboard.title")}</h1>
+          <p className="page-subtitle">{t("dashboard.subtitle")}</p>
+        </div>
+        <DashboardFilters
+          departments={departments}
+          locations={locations}
+          filters={{ locationId, departmentId, from, to }}
+        />
+      </div>
+
+      {denied ? (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          <AlertCircle className="h-4 w-4" /> Your role does not have access to that module.
+        </div>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.map((card) => (
+          <Link key={card.label} href={card.href} className="card p-4 transition hover:border-brand-200 hover:shadow-md">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{card.label}</p>
+                <p className="mt-2 text-2xl font-semibold text-slate-900">{card.value}</p>
+              </div>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${card.tone}`}>
+                <card.icon className="h-5 w-5" />
+              </span>
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Employees by department" description="Top departments by headcount" />
+          <div className="space-y-3 px-5 py-4">
+            {byDepartment.length ? (
+              byDepartment.map((row) => (
+                <div key={row.departmentId ?? 0}>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-slate-700">{row.departmentId ? deptMap.get(row.departmentId) : "Unassigned"}</span>
+                    <span className="font-medium text-slate-900">{row._count._all}</span>
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${(row._count._all / maxDept) * 100}%` }} />
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-slate-500">No employees recorded yet.</p>
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Employees by location" description="Headcount across showrooms and HQ" />
+          <div className="space-y-3 px-5 py-4">
+            {byLocation.length ? (
+              byLocation.map((row) => (
+                <div key={row.locationId ?? 0} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2">
+                  <span className="text-sm text-slate-700">{row.locationId ? locMap.get(row.locationId) : "Unassigned"}</span>
+                  <span className="text-sm font-semibold text-slate-900">{row._count._all}</span>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-slate-500">No location assignment yet.</p>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader
+            title="Recently registered employees"
+            action={
+              <Link href="/dashboard/employees" className="text-xs font-medium text-brand-700 hover:underline">
+                View directory
+              </Link>
+            }
+          />
+          {recentEmployees.length ? (
+            <div className="divide-y divide-slate-100">
+              {recentEmployees.map((employee) => (
+                <Link key={employee.id} href={`/dashboard/employees/${employee.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-800">{employee.fullName}</p>
+                    <p className="truncate text-xs text-slate-500">
+                      {employee.employeeCode} · {employee.department?.name ?? "No department"} · {employee.location?.name ?? "No location"}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <StatusBadge status={employee.statusCode} />
+                    <p className="mt-1 text-[11px] text-slate-400">{formatDate(employee.createdAt)}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="No employees yet" description="Approved registrations will appear here." />
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Pending registrations"
+            action={
+              can(user, "registrations.view") ? (
+                <Link href="/dashboard/registrations?status=PENDING" className="text-xs font-medium text-brand-700 hover:underline">
+                  Review all
+                </Link>
+              ) : null
+            }
+          />
+          {recentRegistrations.length ? (
+            <div className="divide-y divide-slate-100">
+              {recentRegistrations.map((reg) => (
+                <Link key={reg.id} href={`/dashboard/registrations?status=PENDING`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-800">{reg.fullName}</p>
+                    <p className="text-xs text-slate-500">{reg.referenceNo}</p>
+                  </div>
+                  <div className="text-right">
+                    <StatusBadge status={reg.statusCode} />
+                    <p className="mt-1 text-[11px] text-slate-400">{formatDate(reg.createdAt)}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="No pending registrations" description="New employee submissions will appear here for verification." />
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

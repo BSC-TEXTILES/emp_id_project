@@ -1,0 +1,34 @@
+import { NextRequest } from "next/server";
+import { hash } from "@node-rs/argon2";
+import { prisma } from "../../../lib/db";
+import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../../lib/http";
+import { passwordResetSchema } from "../../../lib/validation";
+import { writeAudit } from "../../../lib/audit";
+
+export const PATCH = handler(async (req: NextRequest, ctx) => {
+  const actor = await requireApiUser("users.manage");
+  const { id } = await ctx.params;
+  const userId = Number(id);
+  const data = passwordResetSchema.parse(await parseJson(req));
+
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) throw new HttpError(404, "User not found");
+
+  const passwordHash = await hash(data.password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { passwordHash, passwordChangedAt: new Date() } }),
+    prisma.session.deleteMany({ where: { userId } }),
+  ]);
+
+  await writeAudit({
+    actorId: actor.id,
+    actorName: actor.name,
+    action: "PASSWORD_RESET",
+    entity: "user",
+    entityId: userId,
+    details: `Password reset for ${target.email}`,
+    ip: clientIp(req),
+  });
+
+  return json({ ok: true });
+});
