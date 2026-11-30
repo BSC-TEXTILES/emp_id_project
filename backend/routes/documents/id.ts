@@ -4,7 +4,7 @@ import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from ".
 import { documentReviewSchema } from "../../lib/validation";
 import { assertEmployeeInScope } from "../../lib/scope";
 import { logActivity, writeAudit } from "../../lib/audit";
-import { deleteStoredFile } from "../../lib/storage";
+import { newReferenceId, parseId, removeFiles, requireDeleteUser, unreferencedPaths, withDeleteLock } from "../../lib/deletion";
 
 export const PATCH = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("documents.verify");
@@ -51,24 +51,37 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 });
 
 export const DELETE = handler(async (req: NextRequest, ctx) => {
-  const user = await requireApiUser("documents.delete");
   const { id } = await ctx.params;
-  const document = await prisma.employeeDocument.findUnique({
-    where: { id: Number(id) },
-    include: { employee: { select: { id: true, employeeCode: true, locationId: true } } },
-  });
-  if (!document) throw new HttpError(404, "Document not found");
-  assertEmployeeInScope(user, document.employee.locationId);
+  const documentId = parseId(id, "document");
+  const user = await requireDeleteUser(req, "documents.delete", { entity: "employee_document", entityId: documentId });
+  const referenceId = newReferenceId();
 
-  await prisma.employeeDocument.delete({ where: { id: document.id } });
-  await deleteStoredFile(document.filePath).catch(() => undefined);
+  const document = await withDeleteLock(`document:${documentId}`, async () => {
+    const doc = await prisma.employeeDocument.findUnique({
+      where: { id: documentId },
+      include: { employee: { select: { id: true, employeeCode: true, locationId: true } } },
+    });
+    if (!doc) throw new HttpError(404, "Document not found or already deleted");
+    assertEmployeeInScope(user, doc.employee.locationId);
 
-  // Promote the most recent remaining version of this document group.
-  const previous = await prisma.employeeDocument.findFirst({
-    where: { versionGroupId: document.versionGroupId },
-    orderBy: { version: "desc" },
+    await prisma.$transaction(async (tx) => {
+      // Bank records that point at this file lose the link instead of keeping a dangling id.
+      await tx.employeeBankDetail.updateMany({ where: { passbookDocumentId: doc.id }, data: { passbookDocumentId: null } });
+      await tx.employeeBankDetail.updateMany({ where: { chequeDocumentId: doc.id }, data: { chequeDocumentId: null } });
+      await tx.employeeDocument.delete({ where: { id: doc.id } });
+      // Promote the most recent remaining version of this document group.
+      if (doc.isCurrent) {
+        const previous = await tx.employeeDocument.findFirst({
+          where: { versionGroupId: doc.versionGroupId },
+          orderBy: { version: "desc" },
+        });
+        if (previous) await tx.employeeDocument.update({ where: { id: previous.id }, data: { isCurrent: true } });
+      }
+    });
+    return doc;
   });
-  if (previous) await prisma.employeeDocument.update({ where: { id: previous.id }, data: { isCurrent: true } });
+
+  const { failed } = await removeFiles(await unreferencedPaths([document.filePath]));
 
   await Promise.all([
     logActivity({
@@ -80,13 +93,17 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
     writeAudit({
       actorId: user.id,
       actorName: user.name,
+      actorRole: user.roleCode,
       action: "DOCUMENT_DELETED",
       entity: "employee_document",
       entityId: document.id,
-      details: `${document.employee.employeeCode} — ${document.title}`,
+      employeeCode: document.employee.employeeCode,
+      referenceId,
+      result: failed ? "PARTIAL" : "SUCCESS",
+      details: `${document.employee.employeeCode} — ${document.title}${failed ? " (file could not be removed)" : ""}`,
       ip: clientIp(req),
     }),
   ]);
 
-  return json({ ok: true });
+  return json({ ok: true, referenceId, message: `${document.title} deleted` });
 });

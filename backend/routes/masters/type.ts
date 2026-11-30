@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
-import { requireApiUser, handler, json, parseJson, HttpError } from "../../lib/http";
+import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
+import { requireDeleteUser, withDeleteLock } from "../../lib/deletion";
 import { masterItemSchema } from "../../lib/validation";
 import { writeAudit } from "../../lib/audit";
 
@@ -174,13 +175,39 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   return json({ ok: true });
 });
 
+/** Records that still point at a master item; deleting it would silently clear them (SetNull). */
+async function masterUsage(type: string, id: string): Promise<number> {
+  const n = Number(id);
+  const byId = Number.isInteger(n) && n > 0;
+  switch (type) {
+    case "departments":
+      return byId ? (await prisma.employee.count({ where: { departmentId: n } })) + (await prisma.employeeRegistration.count({ where: { departmentId: n } })) : 0;
+    case "sections":
+      return byId ? (await prisma.employee.count({ where: { sectionId: n } })) + (await prisma.employeeRegistration.count({ where: { sectionId: n } })) : 0;
+    case "designations":
+      return byId ? (await prisma.employee.count({ where: { designationId: n } })) + (await prisma.employeeRegistration.count({ where: { designationId: n } })) : 0;
+    case "locations":
+      return byId ? (await prisma.employee.count({ where: { locationId: n } })) + (await prisma.employeeRegistration.count({ where: { locationId: n } })) + (await prisma.user.count({ where: { locationId: n } })) : 0;
+    case "employment-types":
+      return byId ? (await prisma.employee.count({ where: { employmentTypeId: n } })) + (await prisma.employeeRegistration.count({ where: { employmentTypeId: n } })) : 0;
+    case "reporting-managers":
+      return byId ? (await prisma.employee.count({ where: { reportingManagerId: n } })) + (await prisma.employeeRegistration.count({ where: { reportingManagerId: n } })) : 0;
+    default:
+      return 0;
+  }
+}
+
 export const DELETE = handler(async (req: NextRequest, ctx) => {
-  const user = await requireApiUser("masters.delete");
   const { type } = await ctx.params;
   const masterType = assertType(type);
   const id = req.nextUrl.searchParams.get("id");
-  if (!id) throw new HttpError(422, "Missing record id");
+  if (!id || id.length > 60) throw new HttpError(422, "Missing record id");
+  const user = await requireDeleteUser(req, "masters.delete", { entity: masterType, entityId: id });
 
+  const used = await masterUsage(masterType, id);
+  if (used) throw new HttpError(409, `This item is used by ${used} record(s) and cannot be deleted. Reassign them or deactivate it instead.`);
+
+  await withDeleteLock(`master:${masterType}:${id}`, async () => {
   try {
     switch (masterType) {
       case "departments":
@@ -214,13 +241,17 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   } catch {
     throw new HttpError(409, "This item is in use and cannot be deleted. Deactivate it instead.");
   }
+  });
 
   await writeAudit({
     actorId: user.id,
     actorName: user.name,
+    actorRole: user.roleCode,
     action: "MASTER_DELETED",
     entity: masterType,
     entityId: id,
+    result: "SUCCESS",
+    ip: clientIp(req),
   });
   return json({ ok: true });
 });

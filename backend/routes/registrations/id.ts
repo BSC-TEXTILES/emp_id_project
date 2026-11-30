@@ -1,4 +1,6 @@
 import { assertRegistrationInScope } from "../../lib/scope";
+import { deleteRegistration, parseId, requireDeleteUser } from "../../lib/deletion";
+import { broadcast } from "../../lib/realtime";
 import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
@@ -47,4 +49,15 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const data = reviewRegistrationSchema.parse(body);
   const result = await reviewRegistration(Number(id), user, data, clientIp(req));
   return json(result);
+});
+
+/** Permanently deletes a registration and its uploaded files. An approved employee is not affected. */
+export const DELETE = handler(async (req: NextRequest, ctx) => {
+  const { id } = await ctx.params;
+  const registrationId = parseId(id, "registration");
+  const user = await requireDeleteUser(req, "registrations.delete", { entity: "registration", entityId: registrationId });
+  await assertRegistrationInScope(user, registrationId);
+  const { referenceId } = await deleteRegistration({ registrationId, actor: user, ip: clientIp(req) });
+  broadcast("METRICS_UPDATED", {});
+  return json({ ok: true, referenceId, message: "Registration deleted permanently" });
 });

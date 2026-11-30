@@ -16,6 +16,7 @@ export const GET=handler(async req=>{
   const document=await prisma.loanDocument.findFirst({where:{id:positive.parse(id),deletedAt:null,loan:{employee:where},...(!managed?{status:'APPROVED'}:{})},include:{versions:{orderBy:{version:'desc'}},loan:{select:{id:true}}}});
   if(!document)throw new HttpError(404,'Document not found');
   const versionParam=req.nextUrl.searchParams.get('version');
+  if(!managed && versionParam && positive.parse(versionParam)!==document.versions[0]?.version) throw new HttpError(403,'Historical document versions require HR access');
   const version=versionParam?document.versions.find(v=>v.version===positive.parse(versionParam)):document.versions[0];
   if(!version)throw new HttpError(404,'Version not found');
   const {buffer}=await readStoredFile(version.path);
@@ -56,11 +57,17 @@ export const POST=handler(async req=>{
  }catch(error){await deleteStoredFile(stored.relativePath).catch(()=>undefined);throw error;}
 });
 export const PATCH=handler(async req=>{
- const input=z.object({id:positive,action:z.enum(['APPROVE','REJECT','DELETE']),reason:z.string().trim().min(1).max(2000)}).parse(await req.json());
+ const input=z.object({id:positive,action:z.enum(['APPROVE','REJECT','DELETE']),reason:z.string().trim().min(1).max(2000),expectedVersion:positive}).parse(await req.json());
  const user=await requireApiUser(input.action==='DELETE'?'loan_documents.delete':'loan_documents.approve');
  const document=await prisma.loanDocument.findFirst({where:{id:input.id,deletedAt:null},include:{loan:{select:{employeeId:true}}}});
  if(!document)throw new HttpError(404,'Document not found');
  await assertEmployeeIdInScope(user,document.loan.employeeId);
- await prisma.$transaction([prisma.loanDocument.update({where:{id:document.id},data:input.action==='DELETE'?{deletedAt:new Date()}:{status:input.action==='APPROVE'?'APPROVED':'REJECTED'}}),prisma.loanAuditEvent.create({data:{loanId:document.loanId,actorId:user.id,action:`DOCUMENT_${input.action}`,details:{documentId:document.id,reason:input.reason}}})]);
+ await prisma.$transaction(async tx=>{
+  await tx.$queryRaw`SELECT id FROM loan_documents WHERE id = ${document.id} FOR UPDATE`;
+  const current=await tx.loanDocument.findUniqueOrThrow({where:{id:document.id},include:{versions:{orderBy:{version:'desc'},take:1}}});
+  if(current.deletedAt || current.versions[0]?.version!==input.expectedVersion)throw new HttpError(409,'Document changed; refresh before reviewing');
+  await tx.loanDocument.update({where:{id:document.id},data:input.action==='DELETE'?{deletedAt:new Date()}:{status:input.action==='APPROVE'?'APPROVED':'REJECTED'}});
+  await tx.loanAuditEvent.create({data:{loanId:document.loanId,actorId:user.id,action:`DOCUMENT_${input.action}`,details:{documentId:document.id,version:input.expectedVersion,reason:input.reason}}});
+ });
  return json({success:true});
 });

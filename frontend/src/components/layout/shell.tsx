@@ -38,11 +38,11 @@ import { useI18n } from "@/components/i18n/i18n-provider";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { RealtimeListener } from "@/components/realtime/realtime-listener";
 
-type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string };
+type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string; alternatePermission?: string };
 
 const NAV: NavItem[] = [
-  { labelKey: "nav.loanDocuments", href: "/dashboard/loan-documents", icon: FolderOpen, permission: "loan_documents.view" },
-  { labelKey: "nav.loans", href: "/dashboard/loans", icon: Landmark, permission: "loans.view" },
+  { labelKey: "nav.loanDocuments", href: "/dashboard/loan-documents", icon: FolderOpen, permission: "loan_documents.view", alternatePermission: "employee.self_service" },
+  { labelKey: "nav.loans", href: "/dashboard/loans", icon: Landmark, permission: "loans.view", alternatePermission: "employee.self_service" },
   { labelKey: "nav.dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
   { labelKey: "nav.registration", href: "/dashboard/registrations/new", icon: UserPlus, permission: "registrations.create" },
   { labelKey: "nav.pendingRegistrations", href: "/dashboard/registrations", icon: ClipboardList, permission: "registrations.view" },
@@ -84,7 +84,7 @@ export function Shell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
 
-  const items = NAV.filter((item) => !item.permission || user.permissions.includes(item.permission));
+  const items = NAV.filter((item) => !item.permission || user.permissions.includes(item.permission) || (!!item.alternatePermission && user.permissions.includes(item.alternatePermission)));
 
   function isActive(href: string) {
     if (href === "/dashboard") return pathname === "/dashboard";

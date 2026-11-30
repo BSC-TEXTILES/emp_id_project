@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../lib/db";
-import { handler, json, parseJson, requireApiUser, HttpError } from "../../lib/http";
+import { handler, json, parseJson, requireApiUser, HttpError, clientIp } from "../../lib/http";
+import { requireDeleteUser } from "../../lib/deletion";
 import { writeAudit } from "../../lib/audit";
 
 const ENTITIES = ["departments", "sections", "subsections", "floors"] as const;
@@ -304,11 +305,11 @@ function assertUnused(name: string, counts: Record<string, number>) {
 }
 
 export const DELETE = handler(async (req: NextRequest, ctx) => {
-  const user = await requireApiUser("masters.delete");
   const { entity } = await ctx.params;
   const type = assertEntity(entity);
   const id = Number(req.nextUrl.searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) throw new HttpError(422, "Missing record id");
+  const user = await requireDeleteUser(req, "masters.delete", { entity: type, entityId: id });
 
   let name = "";
 
@@ -384,10 +385,13 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   await writeAudit({
     actorId: user.id,
     actorName: user.name,
+    actorRole: user.roleCode,
     action: `ORG_${type.toUpperCase()}_DELETED`,
     entity: type,
     entityId: id,
     details: name,
+    result: "SUCCESS",
+    ip: clientIp(req),
   });
 
   return json({ ok: true });

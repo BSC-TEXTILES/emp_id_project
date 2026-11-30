@@ -8,6 +8,7 @@ import { HR_ROLES, logActivity, notifyRoles, writeAudit } from "../../lib/audit"
 import { resolveOrgAssignment } from "../../lib/org";
 import { resolveAddressPayload } from "../../lib/services/address-payload";
 import { broadcast } from "../../lib/realtime";
+import { deleteEmployeeCompletely, parseId, requireDeleteUser } from "../../lib/deletion";
 import { calculateWorkExperience } from "../../lib/work-experience";
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
@@ -277,56 +278,36 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   return json({ id: updated.id, employeeCode: updated.employeeCode });
 });
 
+/**
+ * Complete employee deletion. Body: { confirmEmployeeCode: "<employee ID>" }.
+ * Employees with statutory/financial records are anonymised instead (see lib/deletion.ts).
+ */
 export const DELETE = handler(async (req: NextRequest, ctx) => {
-  const user = await requireApiUser("employees.delete");
   const { id } = await ctx.params;
-  const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({
-    where: { id: employeeId },
-    select: { id: true, employeeCode: true, fullName: true, locationId: true },
-  });
-  if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  const employeeId = parseId(id, "employee");
+  const user = await requireDeleteUser(req, "employees.delete", { entity: "employee", entityId: employeeId });
 
-  await prisma.$transaction(async (tx) => {
-    // Unlink any user attached to this employee
-    await tx.user.updateMany({
-      where: { employeeId },
-      data: { employeeId: null },
-    });
+  const scoped = await prisma.employee.findUnique({ where: { id: employeeId }, select: { locationId: true } });
+  if (!scoped) throw new HttpError(404, "Employee not found or already deleted");
+  assertEmployeeInScope(user, scoped.locationId);
 
-    // Unlink any approved registration
-    await tx.employeeRegistration.updateMany({
-      where: { approvedEmployeeId: employeeId },
-      data: { approvedEmployeeId: null },
-    });
+  const body = await parseJson(req).catch(() => ({}) as Record<string, unknown>);
+  const confirm = typeof body.confirmEmployeeCode === "string" ? body.confirmEmployeeCode.slice(0, 40) : "";
+  if (!confirm) throw new HttpError(422, "Type the Employee ID to confirm deletion");
 
-    // Unlink any converted job application
-    await tx.jobApplication.updateMany({
-      where: { convertedEmployeeId: employeeId },
-      data: { convertedEmployeeId: null },
-    });
+  const result = await deleteEmployeeCompletely({ employeeId, confirmEmployeeCode: confirm, actor: user, ip: clientIp(req) });
 
-    // Cascade delete the employee record and all associated data
-    await tx.employee.delete({ where: { id: employeeId } });
-  });
-
-  await writeAudit({
-    actorId: user.id,
-    actorName: user.name,
-    action: "EMPLOYEE_DELETED",
-    entity: "employee",
-    entityId: employeeId,
-    details: `Deleted employee ${employee.employeeCode} (${employee.fullName})`,
-    ip: clientIp(req),
-  });
-
-  broadcast("EMPLOYEE_DELETED", {
-    id: employeeId,
-    employeeCode: employee.employeeCode,
-    fullName: employee.fullName,
-  });
+  broadcast(result.mode === "DELETED" ? "EMPLOYEE_DELETED" : "EMPLOYEE_UPDATED", { id: employeeId, employeeCode: result.employeeCode });
   broadcast("METRICS_UPDATED", {});
 
-  return json({ ok: true, message: `Employee ${employee.employeeCode} deleted successfully` });
+  return json({
+    ok: true,
+    mode: result.mode,
+    referenceId: result.referenceId,
+    filesFailed: result.filesFailed,
+    message:
+      result.mode === "DELETED"
+        ? `Employee ${result.employeeCode} deleted permanently`
+        : `Employee ${result.employeeCode} anonymised. Loan, payroll and PF/ESI records were retained as legally required`,
+  });
 });

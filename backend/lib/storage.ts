@@ -152,3 +152,14 @@ export async function tryReadLocal(relativePath: string | null): Promise<Buffer 
   }
   return null;
 }
+
+/**
+ * Deletes a stored file, rejecting paths outside the storage root. Unlike
+ * deleteStoredFile it reports real failures (a missing file is not one).
+ */
+export async function deleteStoredFileStrict(relativePath: string): Promise<void> {
+  const clean = sanitizeRelative(relativePath);
+  const absolute = path.resolve(STORAGE_ROOT, clean);
+  if (!absolute.startsWith(STORAGE_ROOT + path.sep)) throw new Error("Refused to delete a path outside storage");
+  await fs.rm(absolute, { force: true });
+}
