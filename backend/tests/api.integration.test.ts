@@ -152,6 +152,7 @@ describe("employee self-registration", () => {
     form.append("fullName", "Test Employee");
     form.append("fatherName", "Test Father");
     form.append("mobile", testMobile);
+    form.append("dateOfBirth", "1990-01-15");
     form.append("currentAddress", "12 Test Street, Belagavi");
     form.append("state", "Karnataka");
     form.append("district", "Belagavi");
@@ -167,6 +168,9 @@ describe("employee self-registration", () => {
 
     const res = await new Client().request("/api/registrations", { method: "POST", body: form });
     const data = await res.json();
+    if (res.status !== 201) {
+      console.log("Registration failed:", res.status, JSON.stringify(data, null, 2));
+    }
     expect(res.status).toBe(201);
     expect(data.referenceNo).toMatch(/^REG-\d{8}-[A-F0-9]{6}$/);
     expect(data.status).toBe("PENDING");
@@ -178,6 +182,7 @@ describe("employee self-registration", () => {
     form.append("fullName", "Test Employee Duplicate");
     form.append("fatherName", "Test Father");
     form.append("mobile", testMobile);
+    form.append("dateOfBirth", "1990-01-15");
     form.append("currentAddress", "12 Test Street, Belagavi");
     form.append("photo", new File([PNG], "photo.png", { type: "image/png" }));
     const res = await new Client().request("/api/registrations", { method: "POST", body: form });

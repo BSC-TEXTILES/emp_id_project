@@ -92,13 +92,48 @@ export function IdentityCardPreview({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">Lanyard:</span>
+            <a
+              href={`/api/employees/${employee.id}/qr-card?download=1&side=both`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-600 transition"
+            >
+              <Download className="h-3.5 w-3.5" /> Complete ID Card (PDF)
+            </a>
+            <a
+              href={`/api/employees/${employee.id}/qr-card?download=1&side=front`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              <Download className="h-3.5 w-3.5" /> Front Side
+            </a>
+            <a
+              href={`/api/employees/${employee.id}/qr-card?download=1&side=back`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              <Download className="h-3.5 w-3.5" /> Back Side
+            </a>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              <Printer className="h-3.5 w-3.5" /> Print
+            </button>
+          </div>
+        </div>
+        <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">Lanyard Option:</span>
             {LANYARD_OPTIONS.map((lanyard) => (
               <button
                 key={lanyard.id}
                 type="button"
                 onClick={() => setSelectedLanyard(lanyard.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                   selectedLanyard === lanyard.id
                     ? "bg-brand-900 text-white shadow-sm ring-2 ring-brand-700"
                     : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -187,43 +222,28 @@ export function IdentityCardPreview({
               <div className="mx-auto mt-1.5 h-[1.5px] w-16 bg-[#cc0404]" />
             </div>
 
-            {/* Bottom Metadata & Compact Front QR Code */}
-            <div className="relative z-10 mb-2 w-full px-3 text-[7px] text-slate-700 flex items-end justify-between gap-1">
-              <div className="space-y-0.5 flex-1 min-w-0">
-                <div className="flex items-center gap-1">
-                  <IdCard className="h-2.5 w-2.5 text-[#082c4c] shrink-0" />
-                  <span className="font-semibold text-slate-500">ID:</span>
-                  <span className="font-black text-[#082c4c] text-[8px]">{employee.employeeCode}</span>
+            {/* Bottom Metadata & Slogan */}
+            <div className="relative z-10 w-full px-3 text-[7.5px] text-slate-700">
+              <div className="space-y-0.5 mb-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold text-[#082c4c] w-12 shrink-0">ID</span>
+                  <span className="font-bold text-[#082c4c]">: {employee.employeeCode}</span>
                 </div>
-                <div className="flex items-center gap-1 truncate">
-                  <span className="font-semibold text-slate-500">Role:</span>
-                  <span className="font-medium text-slate-800 truncate">{employee.designation || "Staff"}</span>
+                <div className="flex items-center gap-1.5 truncate">
+                  <span className="font-semibold text-slate-500 w-12 shrink-0">Team</span>
+                  <span className="font-medium text-slate-800 truncate">: {employee.department || "Tech Team"}</span>
                 </div>
-                <div className="flex items-center gap-1 truncate">
-                  <span className="font-semibold text-slate-500">Dept:</span>
-                  <span className="font-medium text-slate-800 truncate">{employee.department || "General"}</span>
-                </div>
-                <div className="flex items-center gap-1 truncate">
-                  <MapPin className="h-2 w-2 text-[#082c4c] shrink-0" />
-                  <span className="font-semibold text-slate-500">Store:</span>
-                  <span className="font-medium text-slate-800 truncate">{employee.location || "Showroom"}</span>
-                </div>
-                <div className="flex items-center gap-1 truncate">
-                  <Phone className="h-2 w-2 text-[#082c4c] shrink-0" />
-                  <span className="font-bold text-[#082c4c] text-[6.5px] truncate">{employee.mobile || "—"}</span>
+                <div className="flex items-center gap-1.5 truncate">
+                  <span className="font-semibold text-slate-500 w-12 shrink-0">Location</span>
+                  <span className="font-medium text-slate-800 truncate">: {employee.location || "Davanagere"}</span>
                 </div>
               </div>
 
-              {/* Compact Corner QR Code */}
-              <div className="shrink-0 flex flex-col items-center">
-                <div className="rounded-md border border-slate-200 bg-white p-0.5 shadow-sm">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={qr}
-                    alt={`Front QR ${employee.employeeCode}`}
-                    className="h-[10mm] w-[10mm] object-contain"
-                  />
-                </div>
+              {/* Slogan prominently displayed at the bottom */}
+              <div className="w-full rounded-md bg-[#082c4c] py-1 text-center shadow-sm border-t border-[#cc0404]">
+                <p className="text-[6.5px] font-black uppercase tracking-wider text-white">
+                  INNOVATE | SUPPORT | OPTIMIZE | GROW
+                </p>
               </div>
             </div>
           </div>
@@ -242,93 +262,93 @@ export function IdentityCardPreview({
               minWidth: "54mm",
               minHeight: "85.6mm",
             }}
-            className="relative flex flex-col items-center justify-between overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xl print:border-none print:shadow-none"
+            className="relative flex flex-col items-center justify-between overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xl print:border-none print:shadow-none p-2"
           >
             {/* Top-left curved geometric accent (Navy & Red) */}
-            <div className="pointer-events-none absolute left-0 top-0 h-20 w-24">
+            <div className="pointer-events-none absolute left-0 top-0 h-16 w-20">
               <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="none">
                 <path d="M 0 0 L 80 0 L 0 80 Z" fill="#082c4c" />
                 <path d="M 0 52 L 52 0 L 62 0 L 0 62 Z" fill="#cc0404" />
               </svg>
             </div>
 
+            {/* Bottom-right curved geometric accent (Navy & Red) */}
+            <div className="pointer-events-none absolute bottom-0 right-0 h-14 w-16">
+              <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="none">
+                <path d="M 100 100 L 20 100 L 100 20 Z" fill="#082c4c" />
+                <path d="M 100 48 L 48 100 L 38 100 L 100 38 Z" fill="#cc0404" />
+              </svg>
+            </div>
+
             {/* Top Logo Content */}
-            <div className="relative z-10 pt-3 text-center">
+            <div className="relative z-10 pt-1 text-center">
               <div className="flex flex-col items-center">
-                <BrandLogo className="h-[13mm]" priority />
+                <BrandLogo className="h-[9mm]" priority />
               </div>
+              <p className="mt-0.5 text-[6px] font-black uppercase tracking-wider text-[#082c4c]">
+                INNOVATE · SUPPORT · OPTIMIZE · GROW
+              </p>
+              <div className="mx-auto mt-0.5 h-[0.75px] w-32 bg-[#cc0404]" />
             </div>
 
-            {/* 4 Core Values with Icons */}
-            <div className="relative z-10 w-full px-3">
-              <div className="grid grid-cols-4 gap-1 text-center">
-                <div className="flex flex-col items-center">
-                  <Sparkles className="h-3 w-3 text-[#082c4c]" />
-                  <span className="mt-0.5 text-[6px] font-bold uppercase tracking-wider text-[#082c4c]">
-                    INNOVATE
-                  </span>
-                </div>
-                <div className="flex flex-col items-center">
-                  <LifeBuoy className="h-3 w-3 text-[#082c4c]" />
-                  <span className="mt-0.5 text-[6px] font-bold uppercase tracking-wider text-[#082c4c]">
-                    SUPPORT
-                  </span>
-                </div>
-                <div className="flex flex-col items-center">
-                  <SlidersHorizontal className="h-3 w-3 text-[#082c4c]" />
-                  <span className="mt-0.5 text-[6px] font-bold uppercase tracking-wider text-[#082c4c]">
-                    OPTIMIZE
-                  </span>
-                </div>
-                <div className="flex flex-col items-center">
-                  <TrendingUp className="h-3 w-3 text-[#082c4c]" />
-                  <span className="mt-0.5 text-[6px] font-bold uppercase tracking-wider text-[#082c4c]">
-                    GROW
-                  </span>
-                </div>
-              </div>
-
-              {/* Red Divider Line */}
-              <div className="mx-auto mt-2 h-[1px] w-full bg-[#cc0404]" />
-            </div>
-
-            {/* High Resolution Centered QR Code */}
-            <div className="relative z-10 my-0.5 flex flex-col items-center">
-              <div className="rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
+            {/* Small Compact QR Code with Whitespace */}
+            <div className="relative z-10 flex flex-col items-center">
+              <div className="rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qr}
                   alt={`Verification QR for ${employee.employeeCode}`}
-                  className="h-[24mm] w-[24mm] object-contain"
+                  className="h-[14mm] w-[14mm] object-contain"
                 />
               </div>
-              <div className="mt-1 text-[7px] font-bold tracking-wide text-slate-700">
+              <div className="mt-0.5 text-[6.5px] font-black tracking-wide text-[#082c4c]">
                 Employee ID: {employee.employeeCode}
               </div>
-              <div className="text-[6.5px] font-semibold text-slate-600">
-                Mobile: {employee.mobile || "—"}
-              </div>
             </div>
 
-            {/* Corporate Location Details */}
-            <div className="relative z-10 w-full px-3 text-center">
-              <p className="text-[8px] font-black text-[#082c4c]">
-                BSC Textiles Private Limited
+            {/* Company Contact Details */}
+            <div className="relative z-10 w-full text-center border-t border-b border-slate-200 py-1 text-[5.8px]">
+              <p className="font-bold text-[#082c4c]">
+                Phone: +91 90715 55508  ·  Email: bscdvgtechteam@gmail.com
               </p>
-              <div className="mt-0.5 flex items-center justify-center gap-1 text-[6.5px] font-medium text-slate-600">
-                <MapPin className="h-2 w-2 text-[#cc0404]" />
-                <span>Davanagere | Shivamogga | Belagavi</span>
-              </div>
+              <p className="font-extrabold text-[#cc0404]">
+                Website: https://www.bsctextiles.in
+              </p>
             </div>
 
-            {/* Bottom Navy Block with Quote */}
-            <div className="relative w-full">
-              {/* Red diagonal trim */}
-              <div className="h-1 w-full bg-[#cc0404]" />
-              <div className="bg-[#082c4c] px-2 py-2 text-center">
-                <p className="text-[6.5px] font-extrabold uppercase tracking-widest text-white">
-                  &ldquo;TECHNOLOGY FOR A BRIGHTER TOMORROW&rdquo;
-                </p>
+            {/* Complete 3 Store Addresses */}
+            <div className="relative z-10 w-full space-y-1 text-[5.2px] leading-tight">
+              {/* Belagavi */}
+              <div className={`rounded p-1 ${employee.location?.toLowerCase().includes("belagavi") ? "bg-blue-50/80 border border-blue-200" : ""}`}>
+                <div className="font-bold text-[#082c4c] flex items-center justify-between">
+                  <span>● BELAGAVI</span>
+                  {employee.location?.toLowerCase().includes("belagavi") && (
+                    <span className="text-[4.8px] font-black text-[#cc0404]">★ ASSIGNED STORE</span>
+                  )}
+                </div>
+                <p className="text-slate-700">BSC Textiles, 1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.</p>
+              </div>
+
+              {/* Davangere */}
+              <div className={`rounded p-1 ${!employee.location || employee.location?.toLowerCase().includes("davangere") || employee.location?.toLowerCase().includes("davanagere") ? "bg-blue-50/80 border border-blue-200" : ""}`}>
+                <div className="font-bold text-[#082c4c] flex items-center justify-between">
+                  <span>● DAVANGERE</span>
+                  {(!employee.location || employee.location?.toLowerCase().includes("davangere") || employee.location?.toLowerCase().includes("davanagere")) && (
+                    <span className="text-[4.8px] font-black text-[#cc0404]">★ ASSIGNED STORE</span>
+                  )}
+                </div>
+                <p className="text-slate-700">BSC Textiles, Medical College Road, MCC B Block, Kuvempu Nagar, Davangere – 577004, Karnataka, India.</p>
+              </div>
+
+              {/* Shivamogga */}
+              <div className={`rounded p-1 ${employee.location?.toLowerCase().includes("shivamogga") || employee.location?.toLowerCase().includes("shimoga") ? "bg-blue-50/80 border border-blue-200" : ""}`}>
+                <div className="font-bold text-[#082c4c] flex items-center justify-between">
+                  <span>● SHIVAMOGGA</span>
+                  {(employee.location?.toLowerCase().includes("shivamogga") || employee.location?.toLowerCase().includes("shimoga")) && (
+                    <span className="text-[4.8px] font-black text-[#cc0404]">★ ASSIGNED STORE</span>
+                  )}
+                </div>
+                <p className="text-slate-700">BSC Textiles, Parekh Vinayak Mall, BH Road, Shivamogga, Karnataka, India.</p>
               </div>
             </div>
           </div>

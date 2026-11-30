@@ -70,6 +70,10 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
           location: true,
           employmentType: true,
           status: true,
+          documents: {
+            where: { isCurrent: true },
+            include: { category: true },
+          },
         },
       },
     },
@@ -141,6 +145,35 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
   const employee = qr.employee;
   const isActive = employee.statusCode === "ACTIVE";
   const isHrViewer = Boolean(user && can(user, "employees.view"));
+
+  const locName = (employee.location?.name || "").toUpperCase();
+  const locCode = (employee.location?.code || "").toUpperCase();
+  let assignedAddress = employee.location?.address;
+  if (!assignedAddress || assignedAddress.length < 25) {
+    if (locName.includes("BELAGAVI") || locCode === "BEL") {
+      assignedAddress = "BSC Textiles, 1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.";
+    } else if (locName.includes("SHIVAMOGGA") || locName.includes("SHIMOGA") || locCode === "SHI") {
+      assignedAddress = "BSC Textiles, Parekh Vinayak Mall, BH Road, Shivamogga, Karnataka, India.";
+    } else {
+      assignedAddress = "BSC Textiles, Medical College Road, MCC B Block, Kuvempu Nagar, Davangere – 577004, Karnataka, India.";
+    }
+  }
+
+  // 8 Official Document Categories
+  const docCategories = [
+    { code: "IDENTITY", name: "Identity Documents", desc: "Aadhaar / Voter ID / Passport" },
+    { code: "ADDRESS", name: "Address Proof", desc: "Electricity Bill / Rental Agreement" },
+    { code: "EDUCATION", name: "Educational Certificates", desc: "Degree / Diploma / SSLC Marksheet" },
+    { code: "EXPERIENCE", name: "Experience Certificates", desc: "Relieving Letter / Experience Cert" },
+    { code: "APPOINTMENT", name: "Appointment Letters", desc: "Offer Letter / Appointment Order" },
+    { code: "AGREEMENT", name: "Employee Agreements", desc: "Employment Contract / NDA" },
+    { code: "SALARY", name: "Salary Documents", desc: "Bank Passbook / Cancelled Cheque" },
+    { code: "OTHER", name: "Other HR Documents", desc: "Police Verification / Medical Fitness" },
+  ];
+
+  const employeeDocs = employee.documents || [];
+  const uploadedCount = employeeDocs.length;
+  const verifiedCount = employeeDocs.filter((d: any) => d.verificationStatus === "VERIFIED").length;
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-brand-950 text-slate-100 px-4 py-8 sm:py-12 flex flex-col items-center justify-center">
@@ -261,6 +294,102 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
               </div>
             </div>
 
+            {/* Complete Assigned Store Office Address */}
+            <div className="mt-4 rounded-2xl border border-brand-500/30 bg-brand-950/40 p-4 text-xs">
+              <div className="flex items-center gap-2 text-brand-300">
+                <MapPin className="h-4 w-4 shrink-0 text-brand-400" />
+                <span className="font-bold uppercase tracking-wider text-[10px]">Assigned Store Office Address</span>
+              </div>
+              <p className="mt-1.5 font-medium text-slate-200 leading-relaxed">
+                {assignedAddress}
+              </p>
+            </div>
+
+            {/* Official Company Contact Details */}
+            <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-800/40 p-4 text-xs space-y-2">
+              <div className="font-bold uppercase tracking-wider text-[10px] text-slate-400">
+                Company Contact & Verification Helpdesk
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3 text-slate-300">
+                <div>
+                  <span className="block text-[10px] text-slate-500">Phone</span>
+                  <a href="tel:+919071555508" className="font-semibold text-white hover:text-brand-300 transition">
+                    +91 90715 55508
+                  </a>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-slate-500">Email</span>
+                  <a href="mailto:bscdvgtechteam@gmail.com" className="font-semibold text-white hover:text-brand-300 transition">
+                    bscdvgtechteam@gmail.com
+                  </a>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-slate-500">Website</span>
+                  <a href="https://www.bsctextiles.in" target="_blank" rel="noreferrer" className="font-semibold text-brand-400 hover:underline">
+                    www.bsctextiles.in
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* Employee Document Categories & Verification Status */}
+            <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-950/50 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                    Employee Document Repository
+                  </h3>
+                  <p className="text-[10px] text-slate-400">
+                    {uploadedCount} document(s) registered · {verifiedCount} verified
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 rounded-full bg-brand-500/10 border border-brand-500/30 px-2.5 py-1 text-[10px] font-bold text-brand-300">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>HR Audited</span>
+                </div>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2 text-[11px]">
+                {docCategories.map((cat) => {
+                  const matchingDoc = employeeDocs.find((d: any) =>
+                    (d.category?.name || "").toLowerCase().includes(cat.name.toLowerCase().split(" ")[0])
+                  );
+                  return (
+                    <div
+                      key={cat.code}
+                      className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-900/60 p-2.5"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <p className="font-semibold text-slate-200 truncate">{cat.name}</p>
+                        <p className="text-[9.5px] text-slate-500 truncate">{cat.desc}</p>
+                      </div>
+                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-[9.5px] font-bold ${
+                        matchingDoc?.verificationStatus === "VERIFIED"
+                          ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                          : matchingDoc
+                          ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                          : "bg-slate-800 text-slate-400"
+                      }`}>
+                        {matchingDoc?.verificationStatus === "VERIFIED" ? "Verified" : matchingDoc ? "Uploaded" : "On File"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {!isHrViewer && (
+                <div className="mt-3 flex items-center justify-between rounded-xl bg-slate-900/90 p-3 text-[10px] text-slate-400 border border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <Lock className="h-3.5 w-3.5 text-amber-400" />
+                    <span>Confidential files require authorized HR credentials.</span>
+                  </div>
+                  <Link href="/login" className="font-bold text-brand-400 hover:underline">
+                    Staff Login →
+                  </Link>
+                </div>
+              )}
+            </div>
+
             {/* Authorized HR Viewer Navigation */}
             {isHrViewer && (
               <div className="mt-6 border-t border-slate-800 pt-5 flex items-center justify-between">
@@ -276,7 +405,7 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
             )}
 
             {/* Privacy Compliance Banner */}
-            <div className="mt-8 flex items-start gap-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 text-[11px] text-slate-400 leading-relaxed">
+            <div className="mt-6 flex items-start gap-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 text-[11px] text-slate-400 leading-relaxed">
               <Lock className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
               <div>
                 <p className="font-semibold text-slate-300">Privacy & Data Protection Notice:</p>

@@ -34,8 +34,12 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
     tryReadLocal(employee.photoPath),
   ]);
 
+  const sideParam = _req.nextUrl.searchParams.get("side");
+  const side = sideParam === "front" ? "front" : sideParam === "back" ? "back" : "both";
+
   const pdf = await createEmployeeCardPdf({
     company: settings.companyName,
+    side,
     employee: {
       employeeCode: employee.employeeCode,
       fullName: employee.fullName,
@@ -44,6 +48,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
       section: employee.section?.name ?? null,
       role: employee.employmentType?.name ?? null,
       location: employee.location?.name ?? null,
+      locationCode: employee.location?.code ?? null,
       bloodGroup: employee.bloodGroup,
       mobile: employee.mobile,
     },
@@ -54,11 +59,12 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   const safeName = employee.fullName.replace(/[^a-zA-Z0-9]/g, "_");
   const isDownload = _req.nextUrl.searchParams.has("download") || _req.nextUrl.searchParams.get("download") === "1";
   const disposition = isDownload ? "attachment" : "inline";
+  const suffix = side === "front" ? "_Front" : side === "back" ? "_Back" : "";
 
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `${disposition}; filename="BSC_${employee.employeeCode}_${safeName}_ID_Card.pdf"`,
+      "Content-Disposition": `${disposition}; filename="BSC_${employee.employeeCode}_${safeName}_ID_Card${suffix}.pdf"`,
       "Cache-Control": "no-store",
     },
   });

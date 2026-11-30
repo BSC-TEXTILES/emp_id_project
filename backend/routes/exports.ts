@@ -142,6 +142,7 @@ export const GET = handler(async (req: NextRequest) => {
         designation: true,
         location: true,
         status: true,
+        employmentType: true,
         documents: { where: { isCurrent: true }, include: { category: true } },
       },
     });
@@ -189,14 +190,20 @@ export const GET = handler(async (req: NextRequest) => {
     if (report === "id-card") {
       if (!qrUrl) throw new HttpError(409, "This employee has no active QR code. Generate one first.");
       const [qrPng, photo] = await Promise.all([generateQrPng(qrUrl, 400), tryReadLocal(employee.photoPath)]);
+      const sideParam = p.get("side");
+      const side = sideParam === "front" ? "front" : sideParam === "back" ? "back" : "both";
       const pdf = await createEmployeeCardPdf({
         company: settings.companyName,
+        side,
         employee: {
           employeeCode: employee.employeeCode,
           fullName: employee.fullName,
           designation: employee.designation?.name ?? null,
           department: employee.department?.name ?? null,
+          section: employee.section?.name ?? null,
+          role: employee.employmentType?.name ?? null,
           location: employee.location?.name ?? null,
+          locationCode: employee.location?.code ?? null,
           bloodGroup: employee.bloodGroup,
           mobile: employee.mobile,
         },

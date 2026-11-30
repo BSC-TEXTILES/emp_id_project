@@ -1,4 +1,4 @@
-import { handler } from "../lib/http";
+import { handler, json } from "../lib/http";
 import { performHealthCheck, validateProductionConfig, auditProductionReadiness } from "../lib/security/production-config";
 
 /**
@@ -27,7 +27,7 @@ export const POST = handler(async () => {
   const config = validateProductionConfig();
   const { warnings, errors } = auditProductionReadiness(config);
 
-  return {
+  return json({
     config: {
       nodeEnv: config.nodeEnv,
       appUrl: config.appUrl,
@@ -50,5 +50,5 @@ export const POST = handler(async () => {
       errors,
       warnings,
     },
-  };
+  });
 });

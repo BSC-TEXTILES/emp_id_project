@@ -39,6 +39,17 @@ export async function ensureDbSynced(): Promise<void> {
   syncStarted = true;
 
   try {
+    // Official BSC Store Location Addresses & Contact Details
+    await prisma.$executeRawUnsafe(`
+      UPDATE \`locations\` SET \`address\` = 'BSC Textiles, 1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'BEL' OR \`name\` LIKE '%Belagavi%';
+    `).catch(() => undefined);
+    await prisma.$executeRawUnsafe(`
+      UPDATE \`locations\` SET \`address\` = 'BSC Textiles, Medical College Road, MCC B Block, Kuvempu Nagar, Davangere – 577004, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'DAV' OR \`name\` LIKE '%Davangere%' OR \`name\` LIKE '%Davanagere%';
+    `).catch(() => undefined);
+    await prisma.$executeRawUnsafe(`
+      UPDATE \`locations\` SET \`address\` = 'BSC Textiles, Parekh Vinayak Mall, BH Road, Shivamogga, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'SHI' OR \`name\` LIKE '%Shivamogga%' OR \`name\` LIKE '%Shimoga%';
+    `).catch(() => undefined);
+
     for (const table of ["employees", "employee_registrations"]) {
       await addColumn(table, "certifications", "TEXT NULL");
       await addColumn(table, "otherInformation", "TEXT NULL");

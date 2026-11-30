@@ -172,6 +172,7 @@ describe("organisation catalogue and management API", () => {
     const sareeSection = hierarchy.departments.find((department) => department.name === "Sarees")!.sections[0];
 
     const res = await submitRegistration({
+      dateOfBirth: "1990-01-15",
       sectionId: String(sareeSection.id),
       subsectionId: String(subsectionId),
       departmentId: String(departmentId),
@@ -220,6 +221,7 @@ describe("employee registration with twin addresses", () => {
       departmentId: String(departmentId),
       sectionId: String(sectionId),
       subsectionId: String(subsectionId),
+      dateOfBirth: "1990-01-15",
       currentAddress: "Composed by the form",
       presentHouse: "12/A",
       presentStreet: "MG Road",
@@ -269,6 +271,7 @@ describe("employee registration with twin addresses", () => {
 
   it("enforces same-as-permanent on the server", async () => {
     const res = await submitRegistration({
+      dateOfBirth: "1992-03-20",
       sameAsPermanent: "true",
       permanentHouse: "9",
       permanentStreet: "Court Road",
@@ -327,9 +330,26 @@ describe("employee registration with twin addresses", () => {
   });
 
   it("refuses to delete organisation records that are in use", async () => {
+    // Create an employee assigned to the department/section/subsection
+    const res = await submitRegistration({
+      dateOfBirth: "1990-01-15",
+      departmentId: String(departmentId),
+      sectionId: String(sectionId),
+      subsectionId: String(subsectionId),
+    });
+    expect(res.status).toBe(201);
+    const { id: empId } = (await res.json()) as { id: number };
+    const approval = await admin.patch(`/api/registrations/${empId}`, { action: "APPROVE" });
+    expect(approval.status).toBe(200);
+    const { employeeId: approvedEmpId } = (await approval.json()) as { employeeId: number };
+
+    // Now try to delete - should fail with 409
     expect((await admin.delete(`/api/org/departments?id=${departmentId}`)).status).toBe(409);
     expect((await admin.delete(`/api/org/sections?id=${sectionId}`)).status).toBe(409);
     expect((await admin.delete(`/api/org/subsections?id=${subsectionId}`)).status).toBe(409);
+
+    // Clean up - delete the employee first, then the org records
+    await admin.delete(`/api/employees/${approvedEmpId}`);
   });
 });
 
