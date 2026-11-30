@@ -1,4 +1,5 @@
-import { BRAND as BRAND_ASSETS, loadLogoPng } from "../brand";
+import { BRAND as BRAND_ASSETS } from "../brand";
+import { loadLogoPng } from "../brand-server";
 import { exportPhoto } from "./photo";
 import { PDFDocument, PDFFont, rgb, StandardFonts } from "pdf-lib";
 import QRCode from "qrcode";
