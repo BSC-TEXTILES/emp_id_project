@@ -12,19 +12,53 @@ export const GET=handler(async req=>{
  const where=employeeWhereFor(user);
  if(!managed){const account=await prisma.user.findUnique({where:{id:user.id},select:{employee:{select:{id:true}}}});where.id=account?.employee?.id??-1;}
  const id=req.nextUrl.searchParams.get('id');
+ const showArchived = req.nextUrl.searchParams.get('archived') === '1' && managed;
  if(id){
-  const document=await prisma.loanDocument.findFirst({where:{id:positive.parse(id),deletedAt:null,loan:{employee:where},...(!managed?{status:'APPROVED'}:{})},include:{versions:{orderBy:{version:'desc'}},loan:{select:{id:true}}}});
+  const historyRequested = req.nextUrl.searchParams.get('history') === '1';
+  const document=await prisma.loanDocument.findFirst({
+    where:{id:positive.parse(id),...(showArchived?{}:{deletedAt:null}),loan:{employee:where},...(!managed?{status:'APPROVED'}:{})},
+    include:{
+      versions:{orderBy:{version:'desc'}},
+      loan:{select:{id:true,reference:true,employeeId:true,employee:{select:{employeeCode:true,fullName:true}}}},
+    },
+  });
   if(!document)throw new HttpError(404,'Document not found');
+
+  if(historyRequested) {
+    const uploaderIds = [...new Set(document.versions.map(v => v.uploadedById))];
+    const uploaders = await prisma.user.findMany({ where: { id: { in: uploaderIds } }, select: { id: true, name: true, role: { select: { code: true } } } });
+    const uploaderMap = new Map(uploaders.map(u => [u.id, { name: u.name, roleCode: u.role?.code ?? "USER" }]));
+    const versionHistory = document.versions.map(v => ({
+      version: v.version,
+      size: v.size,
+      mimeType: v.mimeType,
+      createdAt: v.createdAt,
+      remarks: v.remarks,
+      uploadedBy: uploaderMap.get(v.uploadedById) ?? { id: v.uploadedById, name: "System", roleCode: "USER" },
+    }));
+    return json({ document: { id: document.id, name: document.name, category: document.category, status: document.status, deletedAt: document.deletedAt, loan: document.loan, versions: versionHistory } });
+  }
+
   const versionParam=req.nextUrl.searchParams.get('version');
   if(!managed && versionParam && positive.parse(versionParam)!==document.versions[0]?.version) throw new HttpError(403,'Historical document versions require HR access');
   const version=versionParam?document.versions.find(v=>v.version===positive.parse(versionParam)):document.versions[0];
   if(!version)throw new HttpError(404,'Version not found');
   const {buffer}=await readStoredFile(version.path);
-  await prisma.loanAuditEvent.create({data:{loanId:document.loanId,actorId:user.id,action:'DOCUMENT_READ',details:{documentId:document.id,version:version.version}}});
-  return new Response(new Uint8Array(buffer),{headers:{'Content-Type':version.mimeType,'Content-Disposition':`${req.nextUrl.searchParams.get('download')==='1'?'attachment':'inline'}; filename="loan-document-${document.id}-v${version.version}"`,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
+  const isDownload = req.nextUrl.searchParams.get('download')==='1';
+  await prisma.loanAuditEvent.create({data:{loanId:document.loanId,actorId:user.id,action:isDownload?'DOCUMENT_DOWNLOADED':'DOCUMENT_READ',details:{documentId:document.id,version:version.version}}});
+  return new Response(new Uint8Array(buffer),{headers:{'Content-Type':version.mimeType,'Content-Disposition':`${isDownload?'attachment':'inline'}; filename="loan-document-${document.id}-v${version.version}"`,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
  }
  const q=req.nextUrl.searchParams.get('q')?.trim();
- const documents=await prisma.loanDocument.findMany({where:{deletedAt:null,loan:{employee:where,...(q?{OR:[{reference:{contains:q}},{employee:{fullName:{contains:q}}},{employee:{employeeCode:{contains:q}}}]}:{})},...(!managed?{status:'APPROVED'}:{})},orderBy:{createdAt:'desc'},take:100,select:{id:true,name:true,category:true,status:true,createdAt:true,loan:{select:{id:true,reference:true,employee:{select:{employeeCode:true,fullName:true}}}},versions:{select:{version:true,size:true,mimeType:true,createdAt:true},orderBy:{version:'desc'}}}});
+ const documents=await prisma.loanDocument.findMany({
+   where:{
+     ...(showArchived?{deletedAt:{not:null}}:{deletedAt:null}),
+     loan:{employee:where,...(q?{OR:[{reference:{contains:q}},{employee:{fullName:{contains:q}}},{employee:{employeeCode:{contains:q}}}]}:{})},
+     ...(!managed?{status:'APPROVED'}:{})
+   },
+   orderBy:{createdAt:'desc'},
+   take:100,
+   select:{id:true,name:true,category:true,status:true,createdAt:true,deletedAt:true,loan:{select:{id:true,reference:true,employee:{select:{employeeCode:true,fullName:true}}}},versions:{select:{version:true,size:true,mimeType:true,createdAt:true},orderBy:{version:'desc'}}}
+ });
  return json({documents});
 });
 export const POST=handler(async req=>{
@@ -57,17 +91,70 @@ export const POST=handler(async req=>{
  }catch(error){await deleteStoredFile(stored.relativePath).catch(()=>undefined);throw error;}
 });
 export const PATCH=handler(async req=>{
- const input=z.object({id:positive,action:z.enum(['APPROVE','REJECT','DELETE']),reason:z.string().trim().min(1).max(2000),expectedVersion:positive}).parse(await req.json());
- const user=await requireApiUser(input.action==='DELETE'?'loan_documents.delete':'loan_documents.approve');
- const document=await prisma.loanDocument.findFirst({where:{id:input.id,deletedAt:null},include:{loan:{select:{employeeId:true}}}});
+ const input=z.object({
+   id:positive,
+   action:z.enum(['APPROVE','REJECT','DELETE','ARCHIVE','RESTORE','EDIT_METADATA']),
+   reason:z.string().trim().max(2000).optional(),
+   expectedVersion:positive.optional(),
+   name:z.string().trim().min(1).max(200).optional(),
+   category:z.string().trim().min(1).max(80).optional(),
+   remarks:z.string().max(2000).optional(),
+ }).parse(await req.json());
+ const user=await requireApiUser(
+   input.action==='DELETE' || input.action==='ARCHIVE' || input.action==='RESTORE' ? 'loan_documents.delete' :
+   input.action==='EDIT_METADATA' ? 'loan_documents.upload' :
+   'loan_documents.approve'
+ );
+ const document=await prisma.loanDocument.findFirst({where:{id:input.id},include:{loan:{select:{employeeId:true}}}});
  if(!document)throw new HttpError(404,'Document not found');
  await assertEmployeeIdInScope(user,document.loan.employeeId);
  await prisma.$transaction(async tx=>{
   await tx.$queryRaw`SELECT id FROM loan_documents WHERE id = ${document.id} FOR UPDATE`;
   const current=await tx.loanDocument.findUniqueOrThrow({where:{id:document.id},include:{versions:{orderBy:{version:'desc'},take:1}}});
-  if(current.deletedAt || current.versions[0]?.version!==input.expectedVersion)throw new HttpError(409,'Document changed; refresh before reviewing');
-  await tx.loanDocument.update({where:{id:document.id},data:input.action==='DELETE'?{deletedAt:new Date()}:{status:input.action==='APPROVE'?'APPROVED':'REJECTED'}});
-  await tx.loanAuditEvent.create({data:{loanId:document.loanId,actorId:user.id,action:`DOCUMENT_${input.action}`,details:{documentId:document.id,version:input.expectedVersion,reason:input.reason}}});
+  if(input.expectedVersion && current.versions[0]?.version!==input.expectedVersion) {
+    throw new HttpError(409,'Document changed by another user; refresh before reviewing');
+  }
+
+  if (input.action === 'EDIT_METADATA') {
+    await tx.loanDocument.update({
+      where: { id: document.id },
+      data: {
+        ...(input.name ? { name: input.name } : {}),
+        ...(input.category ? { category: input.category } : {}),
+      },
+    });
+    await tx.loanAuditEvent.create({
+      data: {
+        loanId: document.loanId,
+        actorId: user.id,
+        action: 'DOCUMENT_METADATA_EDITED',
+        details: { documentId: document.id, name: input.name, category: input.category, remarks: input.remarks },
+      },
+    });
+    return;
+  }
+
+  if (input.action === 'RESTORE') {
+    await tx.loanDocument.update({ where: { id: document.id }, data: { deletedAt: null } });
+    await tx.loanAuditEvent.create({
+      data: { loanId: document.loanId, actorId: user.id, action: 'DOCUMENT_RESTORED', details: { documentId: document.id, reason: input.reason } },
+    });
+    return;
+  }
+
+  const isDelete = input.action === 'DELETE' || input.action === 'ARCHIVE';
+  await tx.loanDocument.update({
+    where: { id: document.id },
+    data: isDelete ? { deletedAt: new Date() } : { status: input.action === 'APPROVE' ? 'APPROVED' : 'REJECTED' },
+  });
+  await tx.loanAuditEvent.create({
+    data: {
+      loanId: document.loanId,
+      actorId: user.id,
+      action: isDelete ? 'DOCUMENT_ARCHIVED' : `DOCUMENT_${input.action}`,
+      details: { documentId: document.id, version: input.expectedVersion ?? current.versions[0]?.version, reason: input.reason },
+    },
+  });
  });
  return json({success:true});
 });

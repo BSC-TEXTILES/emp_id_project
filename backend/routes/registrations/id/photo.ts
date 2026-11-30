@@ -15,10 +15,12 @@ function placeholderPhoto(fullName: string): Response {
       .replace(/[^A-Z0-9]/g, "") || "?";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="112" viewBox="0 0 96 112"><rect width="96" height="112" fill="#eef2ff"/><text x="48" y="56" dy=".35em" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#3730a3">${initials}</text></svg>`;
   return new Response(svg, {
+    status: 200,
     headers: {
       "Content-Type": "image/svg+xml",
-      "Cache-Control": "no-store",
+      "Cache-Control": "public, max-age=60",
       "X-Content-Type-Options": "nosniff",
+      "X-Photo-Missing": "1",
     },
   });
 }
@@ -45,7 +47,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   if (!reg.photoPath) return placeholderPhoto(reg.fullName);
 
   const buffer = await tryReadLocal(reg.photoPath);
-  if (!buffer) return placeholderPhoto(reg.fullName);
+  if (!buffer || buffer.length <= 100) return placeholderPhoto(reg.fullName);
 
   const ext = reg.photoPath.split(".").pop();
   const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";

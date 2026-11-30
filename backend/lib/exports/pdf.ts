@@ -331,7 +331,7 @@ export async function createEmployeeCardPdf(options: {
   // Background and corner accents
   for (const page of [front, back]) {
     page.drawRectangle({ x: 0, y: 0, width: w, height: h, color: rgb(1, 1, 1) });
-    // Top-left angled geometric accent (Navy & Red)
+    // Top-left angled geometric accent (Navy & Red stripes matching Screenshot 4)
     page.drawSvgPath("M 0 0 L 46 0 L 0 46 Z", { x: 0, y: h, color: navy });
     page.drawSvgPath("M 0 35 L 35 0 L 41 0 L 0 41 Z", { x: 0, y: h, color: red });
 
@@ -339,29 +339,32 @@ export async function createEmployeeCardPdf(options: {
     if (logo) {
       page.drawImage(logo, { x: (w - logoW) / 2, y: h - 10 - logoH, width: logoW, height: logoH });
     } else {
-      centered(page, "BSC", h - 34, 26, serif, red);
-      centered(page, "SINCE 1938", h - 44, 4.5);
+      centered(page, "BSC TEXTILES", h - 28, 11, bold, red);
+      centered(page, "SINCE 1938", h - 36, 4.5, font, muted);
     }
+  }
+
+  // Bottom-right modern geometric corner accents on both sides
+  for (const page of [front, back]) {
+    page.drawSvgPath("M 42 42 L 0 42 L 42 0 Z", { x: w - 42, y: 0, color: navy });
+    page.drawSvgPath("M 42 12 L 12 42 L 6 42 L 42 6 Z", { x: w - 42, y: 0, color: red });
   }
 
   // QR Code Image
   const qr = await doc.embedPng(options.qrPng);
 
+  // ==========================================
   // FRONT PAGE:
-  // Bottom-right geometric accent (Navy & Red)
-  front.drawSvgPath("M 40 40 L 0 40 L 40 0 Z", { x: w - 40, y: 0, color: navy });
-  front.drawSvgPath("M 40 10 L 10 40 L 4 40 L 40 4 Z", { x: w - 40, y: 0, color: red });
-
-  // Department banner under logo
+  // ==========================================
+  // Subtitle under logo
   const deptHeader = (options.employee.department || "TECH TEAM").toUpperCase();
   centered(front, deptHeader, h - 46, 5.5, bold, navy);
-  front.drawLine({ start: { x: 38, y: h - 50 }, end: { x: w - 38, y: h - 50 }, thickness: 0.75, color: red });
 
   // Photo frame
-  const photoW = 66, photoH = 78;
+  const photoW = 64, photoH = 76;
   const photoX = (w - photoW) / 2;
-  const photoY = h - 56 - photoH;
-  // Border card around photo
+  const photoY = h - 54 - photoH;
+  // Border card around photo with soft gray border
   front.drawRectangle({
     x: photoX - 1.5,
     y: photoY - 1.5,
@@ -372,90 +375,88 @@ export async function createEmployeeCardPdf(options: {
     color: rgb(0.96, 0.97, 0.99),
   });
 
-  if (options.photo) {
+  if (options.photo && options.photo.length > 100) {
     try {
       const photo = await embedPhoto(doc, options.photo);
       front.drawImage(photo, { x: photoX, y: photoY, width: photoW, height: photoH });
     } catch {
       // Photo rendering fallback
     }
+  } else {
+    // Elegant fallback initials inside photo box
+    const initials = options.employee.fullName.split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("") || "BSC";
+    centered(front, initials, photoY + (photoH / 2) - 8, 20, bold, rgb(0.5, 0.6, 0.7));
   }
 
   // Name & Designation below photo
   const nameY = photoY - 12;
-  centered(front, options.employee.fullName, nameY, 9.5, bold, navy);
+  centered(front, options.employee.fullName, nameY, 10, bold, navy);
   centered(front, options.employee.designation ?? "Staff", nameY - 9, 6.5, font, muted);
 
   // Department pill badge
-  const deptTag = `BSC ${(options.employee.department ?? "STAFF").toUpperCase()}`;
-  const pillW = Math.min(w - 28, Math.max(76, bold.widthOfTextAtSize(deptTag, 6) + 16));
+  const deptTag = `BSC ${(options.employee.department ?? "TECH TEAM").toUpperCase()}`;
+  const pillW = Math.min(w - 24, Math.max(78, bold.widthOfTextAtSize(deptTag, 6) + 16));
   const pillY = nameY - 23;
+  // Rounded pill background
   front.drawRectangle({ x: (w - pillW) / 2, y: pillY, width: pillW, height: 11, color: navy });
   centered(front, deptTag, pillY + 3, 5.8, bold, rgb(1, 1, 1));
 
-  // Red divider line
-  front.drawLine({ start: { x: 32, y: pillY - 5 }, end: { x: w - 32, y: pillY - 5 }, thickness: 0.75, color: red });
+  // Red accent divider line
+  front.drawLine({ start: { x: (w - 46) / 2, y: pillY - 5 }, end: { x: (w + 46) / 2, y: pillY - 5 }, thickness: 0.85, color: red });
 
-  // Left Details (Employee Information)
-  const metaY = pillY - 14;
-  const labelX = 14, valX = 48;
-  
-  // Prominent Employee ID
+  // Key-Value Information (Clean 3 rows exactly as in Reference Screenshot 4)
+  const metaY = pillY - 15;
+  const labelX = 18, valX = 54;
+
+  // Row 1: ID
   front.drawText("ID", { x: labelX, y: metaY, size: 6.5, font: bold, color: navy });
   front.drawText(": " + options.employee.employeeCode, { x: valX, y: metaY, size: 6.5, font: bold, color: navy });
 
-  const roleText = options.employee.role || options.employee.designation || "Staff";
-  front.drawText("Role", { x: labelX, y: metaY - 8.5, size: 5.5, font: bold, color: muted });
-  front.drawText(": " + truncate(roleText, font, 5.5, 56), { x: valX, y: metaY - 8.5, size: 5.5, font, color: navy });
+  // Row 2: Team / Department
+  const teamText = options.employee.department || "Tech Team";
+  front.drawText("Team", { x: labelX, y: metaY - 10, size: 6, font: bold, color: muted });
+  front.drawText(": " + truncate(teamText, font, 6, 68), { x: valX, y: metaY - 10, size: 6, font, color: navy });
 
-  const deptSection = options.employee.section ? `${options.employee.department || "Staff"} / ${options.employee.section}` : (options.employee.department || "General");
-  front.drawText("Dept", { x: labelX, y: metaY - 17, size: 5.5, font: bold, color: muted });
-  front.drawText(": " + truncate(deptSection, font, 5.5, 56), { x: valX, y: metaY - 17, size: 5.5, font, color: navy });
+  // Row 3: Location
+  const locText = options.employee.location || "Davanagere";
+  front.drawText("Location", { x: labelX, y: metaY - 20, size: 6, font: bold, color: muted });
+  front.drawText(": " + truncate(locText, font, 6, 68), { x: valX, y: metaY - 20, size: 6, font, color: navy });
 
-  front.drawText("Store", { x: labelX, y: metaY - 25.5, size: 5.5, font: bold, color: muted });
-  front.drawText(": " + (options.employee.location ?? "—"), { x: valX, y: metaY - 25.5, size: 5.5, font, color: navy });
-
-  front.drawText("Mobile", { x: labelX, y: metaY - 34, size: 5, font: bold, color: muted });
-  front.drawText(": " + (options.employee.mobile || "—"), { x: valX, y: metaY - 34, size: 5, font, color: navy });
-
-  // Compact Scannable Unique QR Code on Front Side (Bottom Corner)
-  const smallQrSize = 28;
-  const qrBoxX = w - smallQrSize - 12;
-  const qrBoxY = 12;
-  front.drawRectangle({
-    x: qrBoxX - 1.5,
-    y: qrBoxY - 1.5,
-    width: smallQrSize + 3,
-    height: smallQrSize + 3,
-    color: rgb(1, 1, 1),
-    borderColor: rgb(0.85, 0.88, 0.92),
-    borderWidth: 0.5,
-  });
-  front.drawImage(qr, { x: qrBoxX, y: qrBoxY, width: smallQrSize, height: smallQrSize });
-
+  // ==========================================
   // BACK PAGE:
-  // 4 Core Values
-  centered(back, "INNOVATE   ·   SUPPORT   ·   OPTIMIZE   ·   GROW", h - 50, 4.8, bold, navy);
-  back.drawLine({ start: { x: 20, y: h - 54 }, end: { x: w - 20, y: h - 54 }, thickness: 0.75, color: red });
+  // ==========================================
+  // 4 Core Values with badges (Screenshot 4)
+  const valuesY = h - 52;
+  const values = [
+    { title: "INNOVATE" },
+    { title: "SUPPORT" },
+    { title: "OPTIMIZE" },
+    { title: "GROW" },
+  ];
+  const colW = (w - 24) / 4;
+  values.forEach((v, idx) => {
+    const colX = 12 + idx * colW + colW / 2;
+    // Small icon badge circle
+    back.drawCircle({ x: colX, y: valuesY + 6, size: 3.5, color: rgb(0.92, 0.95, 0.99), borderColor: navy, borderWidth: 0.5 });
+    const textW = bold.widthOfTextAtSize(v.title, 4.2);
+    back.drawText(v.title, { x: colX - textW / 2, y: valuesY - 3, size: 4.2, font: bold, color: navy });
+  });
 
-  // Full High-Res QR Code on Back
-  const qrSize = 75;
-  const qrY = h - 62 - qrSize;
+  // Red horizontal divider line
+  back.drawLine({ start: { x: 20, y: valuesY - 8 }, end: { x: w - 20, y: valuesY - 8 }, thickness: 0.75, color: red });
+
+  // Centered Scannable QR Code
+  const qrSize = 68;
+  const qrY = valuesY - 14 - qrSize;
   back.drawImage(qr, { x: (w - qrSize) / 2, y: qrY, width: qrSize, height: qrSize });
 
-  // QR Metadata
+  // Metadata below QR
   centered(back, "Employee ID: " + options.employee.employeeCode, qrY - 11, 7, bold, navy);
-  if (options.employee.mobile) {
-    centered(back, "Mobile: " + options.employee.mobile, qrY - 19, 5.5, font, muted);
-  }
-  centered(back, "BSC Textiles Private Limited", qrY - 29, 6.5, bold, navy);
-  centered(back, "Davanagere  |  Shivamogga  |  Belagavi", qrY - 37, 5, font, muted);
+  centered(back, "BSC Textiles Private Limited", qrY - 22, 6.5, bold, navy);
+  centered(back, "Davanagere | Shivamogga | Belagavi", qrY - 30, 5, font, muted);
 
-  // Bottom navy footer with red top accent border & diagonal accent
-  back.drawRectangle({ x: 0, y: 0, width: w, height: 18, color: navy });
-  back.drawLine({ start: { x: 0, y: 18 }, end: { x: w, y: 18 }, thickness: 1.5, color: red });
-  back.drawSvgPath("M 20 20 L 0 20 L 20 0 Z", { x: w - 20, y: 0, color: red });
-  centered(back, "TECHNOLOGY FOR A BRIGHTER TOMORROW", 6.5, 5, bold, rgb(1, 1, 1));
+  // Slogan above bottom accent
+  centered(back, "„TECHNOLOGY FOR A BRIGHTER TOMORROW”", 16, 5, bold, navy);
 
   return doc.save();
 }

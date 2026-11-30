@@ -50,6 +50,14 @@ export const POST = handler(async (req: NextRequest) => {
     await prisma.loginActivity.create({
       data: { email: email.toLowerCase(), success: false, ip, userAgent },
     });
+    await writeAudit({
+      action: "LOGIN_FAILED",
+      entity: "user",
+      details: `Failed login attempt for identifier: ${identifier}`,
+      ip,
+      userAgent,
+      result: "FAILED",
+    });
     throw new HttpError(401, "Invalid email or password");
   }
 
@@ -57,6 +65,17 @@ export const POST = handler(async (req: NextRequest) => {
   if (!valid) {
     await prisma.loginActivity.create({
       data: { userId: user.id, email: user.email, success: false, ip, userAgent },
+    });
+    await writeAudit({
+      actorId: user.id,
+      actorName: user.name,
+      action: "LOGIN_FAILED",
+      entity: "user",
+      entityId: user.id,
+      details: "Invalid password supplied",
+      ip,
+      userAgent,
+      result: "FAILED",
     });
     throw new HttpError(401, "Invalid email or password");
   }

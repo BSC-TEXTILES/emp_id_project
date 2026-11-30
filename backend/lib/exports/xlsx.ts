@@ -68,7 +68,7 @@ export async function createWorkbook(
       const headerLength = c.header.length;
       const isDate = c.key.toLowerCase().includes("date") || c.key.toLowerCase().includes("dob") || c.key.toLowerCase().includes("experience");
       const isImage = c.key === sheetSpec.photoColumnKey || c.key === sheetSpec.qrColumnKey || c.key.toLowerCase().includes("photo") || c.key.toLowerCase().includes("qr");
-      const calcWidth = Math.max(c.width ?? 18, Math.ceil(headerLength * 1.25) + 3, isDate ? 22 : isImage ? 16 : 14);
+      const calcWidth = Math.max(c.width ?? 18, Math.ceil(headerLength * 1.25) + 3, isDate ? 24 : isImage ? 16 : 14);
       return {
         header: c.header,
         key: c.key,
@@ -128,6 +128,11 @@ export async function createWorkbook(
 
       // If this row has an image, ensure cell value doesn't clash with the image
       const rowCopy: Record<string, unknown> = { ...rawRow };
+      for (const [k, v] of Object.entries(rowCopy)) {
+        if (typeof v === "string" && /^[=+\-@\t\r]/.test(v) && !/^[+\-]?\d+(\.\d+)?$/.test(v)) {
+          rowCopy[k] = `'${v}`;
+        }
+      }
       if (photoColumnIdx >= 0 && sheetSpec.photoColumnKey) {
         rowCopy[sheetSpec.photoColumnKey] = "";
       }
@@ -197,7 +202,7 @@ export async function createWorkbook(
         // Alignments based on data type / column key
         const key = colDef?.key ?? "";
         if (key === "employeeCode" || key === "serialNumber" || key === "photo" || key === "qr" || key === "qrCode" || key === "photoStatus" || key === "gender" || key === "bloodGroup" || key === "status" || key === "joiningDate" || key === "dateOfBirth" || key === "docCount" || key === "qrStatus") {
-          cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+          cell.alignment = { vertical: "middle", horizontal: "center", wrapText: false };
         } else {
           cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
         }

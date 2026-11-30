@@ -62,7 +62,11 @@ export function handler(fn: Handler): Handler {
     try {
       assertSameOrigin(req);
       const res = await fn(req, ctx);
-      res.headers.set("Cache-Control", "no-store");
+      try {
+        res.headers.set("Cache-Control", "no-store");
+      } catch {
+        // Headers may be immutable on certain Response objects
+      }
       return res;
     } catch (error) {
       if (error instanceof HttpError) {

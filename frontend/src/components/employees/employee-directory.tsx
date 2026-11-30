@@ -524,8 +524,10 @@ function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
   }, [row.id]);
 
   useEffect(() => {
-    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth === 0) {
-      setFailed(true);
+    if (imgRef.current && imgRef.current.complete) {
+      if (imgRef.current.naturalWidth <= 1 || imgRef.current.naturalHeight <= 1) {
+        setFailed(true);
+      }
     }
   }, [row.id, cacheBuster]);
 
@@ -544,7 +546,7 @@ function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
       alt={row.fullName}
       onError={() => setFailed(true)}
       onLoad={(e) => {
-        if (e.currentTarget.naturalWidth === 0 || e.currentTarget.naturalHeight === 0) {
+        if (e.currentTarget.naturalWidth <= 1 || e.currentTarget.naturalHeight <= 1) {
           setFailed(true);
         }
       }}

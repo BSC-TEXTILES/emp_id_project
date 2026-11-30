@@ -1,11 +1,26 @@
 function escapeCsv(value: unknown): string {
   if (value == null) return "";
   const text = String(value);
-  if (/^0\d+$/.test(text) || /^\+?\d{10,}$/.test(text)) {
+
+  // Preserve leading zeros for phone/account numbers safely
+  if (/^0\d+$/.test(text)) {
     return `="${text}"`;
   }
-  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
-  return text;
+
+  // Safe phone numbers with country code (e.g. +919876543210)
+  if (/^\+\d{10,15}$/.test(text)) {
+    return `="${text}"`;
+  }
+
+  // Neutralize CSV / Formula Injection (CWE-1236)
+  // If text starts with =, +, -, @, \t, or \r, prefix with a single quote '
+  let safeText = text;
+  if (/^[=+\-@\t\r]/.test(safeText)) {
+    safeText = `'${safeText}`;
+  }
+
+  if (/[",\n\r]/.test(safeText)) return `"${safeText.replace(/"/g, '""')}"`;
+  return safeText;
 }
 
 export function createCsv(headers: string[], rows: (string | number | null | undefined)[][]): string {

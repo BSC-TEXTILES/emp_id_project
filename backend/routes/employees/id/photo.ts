@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma, ensureDbSynced } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
-import { tryReadLocal, saveUploadedFile, ALLOWED_IMAGE_TYPES } from "../../../lib/storage";
+import { tryReadLocal, saveProfilePhoto } from "../../../lib/storage";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { logActivity, writeAudit } from "../../../lib/audit";
 import { broadcast } from "../../../lib/realtime";
@@ -20,9 +20,10 @@ function placeholderPhoto(fullName: string): Response {
       .replace(/[^A-Z0-9]/g, "") || "?";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="112" viewBox="0 0 96 112"><rect width="96" height="112" fill="#eef2ff"/><text x="48" y="56" dy=".35em" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#3730a3">${initials}</text></svg>`;
   return new Response(svg, {
+    status: 200,
     headers: {
       "Content-Type": "image/svg+xml",
-      "Cache-Control": "no-store",
+      "Cache-Control": "public, max-age=60",
       "X-Content-Type-Options": "nosniff",
       "X-Photo-Missing": "1",
     },
@@ -36,11 +37,11 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
 
   await ensureDbSynced().catch(() => undefined);
 
-  let employee: { employeeCode: string; photoPath: string | null; locationId: number | null; fullName: string } | null = null;
+  let employee = null;
   try {
     employee = await prisma.employee.findUnique({
       where: { id: employeeId },
-      select: { employeeCode: true, photoPath: true, locationId: true, fullName: true },
+      select: { id: true, employeeCode: true, photoPath: true, locationId: true, fullName: true },
     });
   } catch (err) {
     console.error("[photo GET] Failed to fetch employee photo:", err);
@@ -75,7 +76,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   let found: { buffer: Buffer; path: string } | null = null;
   for (const candidate of candidates) {
     const buffer = await tryReadLocal(candidate);
-    if (buffer) {
+    if (buffer && buffer.length > 100) {
       found = { buffer, path: candidate };
       break;
     }
@@ -102,7 +103,10 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.edit");
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
+  const employee = await prisma.employee.findUnique({
+    where: { id: employeeId },
+    select: { id: true, employeeCode: true },
+  });
   if (!employee) throw new HttpError(404, "Employee not found");
   await assertEmployeeIdInScope(user, employee.id);
 
@@ -110,17 +114,17 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const file = form.get("photo");
   if (!(file instanceof File)) throw new HttpError(422, "Select a photograph to upload");
 
-  const stored = await saveUploadedFile(file, { folder: `photos/employees/${employeeId}`, allowed: ALLOWED_IMAGE_TYPES });
+  const { optimized, relativePath } = await saveProfilePhoto(file, { folder: `photos/employees/${employeeId}` });
 
   await prisma.$transaction([
-    prisma.employee.update({ where: { id: employeeId }, data: { photoPath: stored.relativePath } }),
+    prisma.employee.update({ where: { id: employeeId }, data: { photoPath: relativePath } }),
     prisma.employeePhoto.updateMany({ where: { employeeId, isPrimary: true }, data: { isPrimary: false } }),
     prisma.employeePhoto.create({
       data: {
         employeeId,
-        filePath: stored.relativePath,
-        mimeType: stored.mimeType,
-        size: stored.size,
+        filePath: relativePath,
+        mimeType: optimized.original.format === "jpeg" ? "image/jpeg" : optimized.original.format === "png" ? "image/png" : "image/webp",
+        size: optimized.original.buffer.length,
         isPrimary: true,
         uploadedById: user.id,
       },
@@ -142,9 +146,9 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   broadcast("EMPLOYEE_PHOTO_UPDATED", {
     id: employeeId,
     employeeCode: employee.employeeCode,
-    photoPath: stored.relativePath,
+    photoPath: relativePath,
     timestamp: Date.now(),
   });
 
-  return json({ photoPath: stored.relativePath });
+  return json({ photoPath: relativePath, optimized: { thumbnail: optimized.thumbnail.path, webp: optimized.webp.path, avatar: optimized.avatar.path } });
 });

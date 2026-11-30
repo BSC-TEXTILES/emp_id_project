@@ -2,6 +2,8 @@ import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import { HttpError } from "./http";
+import { validateAndSecureFile, EXT_BY_MIME as SECURE_EXT_BY_MIME, detectMagicMime } from "./security/file-validator";
+import { validateAndOptimizeProfilePhoto, OptimizedImage } from "./security/image-optimizer";
 
 function resolveStorageRoot(): string {
   const cwd = process.cwd();
@@ -32,8 +34,16 @@ function sanitizeRelative(relativePath: string): string {
 
 const MAX_BYTES = Number(process.env.MAX_UPLOAD_MB ?? 15) * 1024 * 1024;
 
-export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-export const ALLOWED_DOC_TYPES = [...ALLOWED_IMAGE_TYPES, "application/pdf"];
+export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png"];
+export const ALLOWED_DOC_TYPES = [
+  ...ALLOWED_IMAGE_TYPES,
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/csv",
+];
 
 /** Sniffs the real file signature so a renamed executable cannot pass as an image. */
 export function detectMime(buffer: Buffer): string | null {
@@ -68,31 +78,57 @@ export async function saveUploadedFile(
   file: File,
   options: { folder: string; allowed: string[]; maxBytes?: number },
 ): Promise<StoredFile> {
-  const maxBytes = options.maxBytes ?? MAX_BYTES;
-  if (!file || typeof file === "string") throw new HttpError(400, "No file provided");
-  if (file.size === 0) throw new HttpError(400, "The uploaded file is empty");
-  if (file.size > maxBytes) {
-    throw new HttpError(413, `File is too large. Maximum size is ${Math.round(maxBytes / 1024 / 1024)} MB`);
-  }
-
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const mime = detectMime(buffer);
-  if (!mime || !options.allowed.includes(mime)) {
-    throw new HttpError(415, "Unsupported file type. Allowed: JPG, PNG, WEBP" + (options.allowed.includes("application/pdf") ? ", PDF" : ""));
-  }
+  const validated = await validateAndSecureFile(file, {
+    allowedTypes: options.allowed,
+    maxBytes: options.maxBytes ?? MAX_BYTES,
+    folder: options.folder,
+    rejectActiveContent: true,
+    scanForMalware: true,
+  });
 
   const safeFolder = options.folder.replace(/[^a-zA-Z0-9/_-]/g, "");
   const dir = path.join(STORAGE_ROOT, safeFolder);
   await fs.mkdir(dir, { recursive: true });
-  const filename = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}.${EXT_BY_MIME[mime]}`;
+  const filename = validated.safeFileName;
   const absolute = path.join(dir, filename);
-  await fs.writeFile(absolute, buffer, { mode: 0o600 });
+  await fs.writeFile(absolute, validated.buffer, { mode: 0o600 });
 
   return {
     relativePath: path.posix.join(safeFolder, filename),
-    mimeType: mime,
-    size: buffer.length,
+    mimeType: validated.mimeType,
+    size: validated.size,
     originalName: file.name || filename,
+  };
+}
+
+/**
+ * Saves an employee profile photo with optimization.
+ * Generates optimized variants: thumbnail, WebP, and square avatar.
+ */
+export async function saveProfilePhoto(
+  file: File,
+  options: { folder: string; maxBytes?: number } = { folder: "photos/employees" },
+): Promise<{ optimized: OptimizedImage; relativePath: string }> {
+  const optimized = await validateAndOptimizeProfilePhoto(file, {
+    maxBytes: options.maxBytes ?? MAX_BYTES,
+    thumbnailSize: 300,
+    avatarSize: 128,
+    webpQuality: 80,
+    jpegQuality: 85,
+    maxOriginalDimension: 2000,
+  });
+
+  // Save the optimized original (resized if needed)
+  const originalPath = `photos/employees/${Date.now()}_${crypto.randomBytes(12).toString("hex")}.${optimized.original.format === "jpeg" ? "jpg" : optimized.original.format}`;
+  const originalAbs = path.join(STORAGE_ROOT, originalPath);
+  await fs.mkdir(path.dirname(originalAbs), { recursive: true });
+  await fs.writeFile(originalAbs, optimized.original.buffer, { mode: 0o600 });
+
+  // The optimized variants are already saved by optimizeProfilePhoto
+
+  return {
+    optimized,
+    relativePath: originalPath,
   };
 }
 

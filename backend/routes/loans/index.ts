@@ -4,7 +4,15 @@ import { prisma } from "../../lib/db";
 import { can } from "../../lib/auth";
 import { handler, requireApiUser, HttpError, json } from "../../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope } from "../../lib/scope";
-import { registerLoan, recordRepayment, reverseRepayment } from "../../lib/loans/service";
+import {
+  registerLoan,
+  recordRepayment,
+  reverseRepayment,
+  editLoanApplication,
+  editLoanDisbursement,
+  updateInstallmentSchedule,
+  adjustRepayment,
+} from "../../lib/loans/service";
 import { calendarDate, loanSummary, parseMoney } from "../../lib/loans/accounting";
 
 const date = z.string().refine(value => { try { calendarDate(value); return true; } catch { return false; } }, "Invalid date");
@@ -13,6 +21,46 @@ const create = z.object({ action: z.literal("CREATE"), employeeId: z.number().in
 const recover = z.object({ action: z.literal("REPAY"), loanId: z.number().int().positive(), amount, date, reference: z.string().trim().min(1).max(100), remarks: z.string().max(2000).optional() });
 const reversal = z.object({ action: z.literal("REVERSE"), loanId: z.number().int().positive(), repaymentId: z.number().int().positive(), reason: z.string().trim().min(1).max(2000) });
 const transition = z.object({ action: z.enum(["APPROVE","REJECT","DISBURSE"]), loanId: z.number().int().positive(), date, remarks: z.string().trim().min(1).max(2000) });
+
+const editApplication = z.object({
+  action: z.literal("EDIT_APPLICATION"),
+  loanId: z.number().int().positive(),
+  category: z.enum(["PERSONAL","EMERGENCY","MEDICAL","SALARY_ADVANCE","FESTIVAL_ADVANCE","OTHER"]).optional(),
+  purpose: z.string().trim().min(3).max(2000).optional(),
+  amount: amount.optional(),
+  tenure: z.number().int().min(1).max(600).optional(),
+  applicationDate: date.optional(),
+  firstDate: date.optional(),
+  monthlyInstallment: amount.optional(),
+  remarks: z.string().max(2000).optional(),
+});
+
+const editDisbursement = z.object({
+  action: z.literal("EDIT_DISBURSEMENT"),
+  loanId: z.number().int().positive(),
+  disbursementDate: date,
+  remarks: z.string().max(2000).optional(),
+});
+
+const updateSchedule = z.object({
+  action: z.literal("UPDATE_SCHEDULE"),
+  loanId: z.number().int().positive(),
+  installments: z.array(z.object({
+    number: z.number().int().positive(),
+    dueDate: date,
+  })).min(1),
+  remarks: z.string().max(2000).optional(),
+});
+
+const adjustment = z.object({
+  action: z.literal("ADJUST_REPAYMENT"),
+  loanId: z.number().int().positive(),
+  repaymentId: z.number().int().positive(),
+  newAmount: amount,
+  newDate: date,
+  reason: z.string().trim().min(3).max(2000),
+});
+
 function serializable(value: unknown) { return JSON.parse(JSON.stringify(value, (_, item) => typeof item === "bigint" ? item.toString() : item)); }
 export const GET = handler(async req => {
   const user = await requireApiUser();
@@ -32,7 +80,21 @@ export const GET = handler(async req => {
   if(p.get("status")) where.status=p.get("status")!;
   if(p.get("id")) where.id=z.coerce.number().int().positive().parse(p.get("id"));
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const [rows,total]=await Promise.all([prisma.loan.findMany({where,skip:(page-1)*25,take:25,orderBy:{createdAt:"desc"},include:{employee:{select:{id:true,employeeCode:true,fullName:true,mobile:true,photoPath:true,location:{select:{name:true}},department:{select:{name:true}},designation:{select:{name:true}}}},installments:{orderBy:{number:"asc"},include:{allocations:{where:{repayment:{reversedAt:null}}}}},repayments:{orderBy:{paymentDate:"asc"}}}}),prisma.loan.count({where})]);
+  const [rows,total]=await Promise.all([
+    prisma.loan.findMany({
+      where,
+      skip:(page-1)*25,
+      take:25,
+      orderBy:{createdAt:"desc"},
+      include:{
+        employee:{select:{id:true,employeeCode:true,fullName:true,mobile:true,photoPath:true,location:{select:{name:true}},department:{select:{name:true}},designation:{select:{name:true}}}},
+        installments:{orderBy:{number:"asc"},include:{allocations:{where:{repayment:{reversedAt:null}}}}},
+        repayments:{orderBy:{paymentDate:"asc"}},
+        events:{orderBy:{createdAt:"desc"},take:20},
+      },
+    }),
+    prisma.loan.count({where}),
+  ]);
   const loans=rows.map(loan=>{
     const schedule=loan.installments.map(row=>({number:row.number,dueDate:row.dueDate.toISOString().slice(0,10),principal:Number(row.principal),interest:Number(row.interest),due:Number(row.principal+row.interest)}));
     const allocations=loan.installments.flatMap(row=>row.allocations.map(a=>({installment:row.number,principal:Number(a.principal),interest:Number(a.interest),amount:Number(a.principal+a.interest)})));
@@ -41,8 +103,17 @@ export const GET = handler(async req => {
   return json(serializable({loans,total,page}));
 });
 export const POST = handler(async req => {
-  const input=z.discriminatedUnion("action",[create,recover,transition,reversal]).parse(await req.json());
-  const user=await requireApiUser(input.action==="CREATE"?"loans.create":input.action==="REPAY"?"loans.repay":input.action==="REVERSE"?"loans.reverse":"loans.approve");
+  const input=z.discriminatedUnion("action",[create,recover,transition,reversal,editApplication,editDisbursement,updateSchedule,adjustment]).parse(await req.json());
+  const user=await requireApiUser(
+    input.action==="CREATE"?"loans.create":
+    input.action==="REPAY"?"loans.repay":
+    input.action==="REVERSE"?"loans.reverse":
+    input.action==="EDIT_APPLICATION"?"loans.edit":
+    input.action==="EDIT_DISBURSEMENT"?"loans.approve":
+    input.action==="UPDATE_SCHEDULE"?"loans.edit":
+    input.action==="ADJUST_REPAYMENT"?"loans.reverse":
+    "loans.approve"
+  );
   if(input.action==="CREATE") {
     await assertEmployeeIdInScope(user,input.employeeId);
     if(input.firstDate<input.applicationDate) throw new HttpError(422,"First repayment precedes application");
@@ -55,16 +126,59 @@ export const POST = handler(async req => {
   await assertEmployeeIdInScope(user,loan.employeeId);
   if(input.action==="REPAY") return json(await recordRepayment({...input,actorId:user.id}));
   if(input.action==="REVERSE") return json(await reverseRepayment({...input,actorId:user.id}));
-  const result=await prisma.$transaction(async tx=>{
-    await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
-    const current=await tx.loan.findUniqueOrThrow({where:{id:input.loanId}});
-    if(input.action==="DISBURSE" ? current.status!=="APPROVED" : current.status!=="PENDING") throw new HttpError(409,"Loan status changed; refresh and try again");
-    if(calendarDate(input.date)<current.applicationDate) throw new HttpError(422,"Date precedes application");
-    if(input.action==="DISBURSE" && calendarDate(input.date)>current.firstRepaymentDate) throw new HttpError(422,"Disbursement cannot be after the first scheduled repayment");
-    const status=input.action==="APPROVE"?"APPROVED":input.action==="REJECT"?"REJECTED":"ACTIVE";
-    const updated=await tx.loan.update({where:{id:current.id},data:{status,...(input.action==="APPROVE"?{approvedById:user.id,approvedAt:calendarDate(input.date)}:{}),...(input.action==="DISBURSE"?{disbursementDate:calendarDate(input.date)}:{})}});
-    await tx.loanAuditEvent.create({data:{loanId:current.id,actorId:user.id,action:input.action,details:{date:input.date,remarks:input.remarks,previousStatus:current.status}}});
-    return updated;
-  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
-  return json(serializable(result));
+  if(input.action==="EDIT_APPLICATION") {
+    return json(serializable(await editLoanApplication({
+      loanId: input.loanId,
+      actorId: user.id,
+      category: input.category,
+      purpose: input.purpose,
+      principal: input.amount,
+      tenure: input.tenure,
+      applicationDate: input.applicationDate,
+      firstDate: input.firstDate,
+      monthlyInstallment: input.monthlyInstallment,
+      remarks: input.remarks,
+    })));
+  }
+  if(input.action==="EDIT_DISBURSEMENT") {
+    return json(serializable(await editLoanDisbursement({
+      loanId: input.loanId,
+      actorId: user.id,
+      disbursementDate: input.disbursementDate,
+      remarks: input.remarks,
+    })));
+  }
+  if(input.action==="UPDATE_SCHEDULE") {
+    return json(await updateInstallmentSchedule({
+      loanId: input.loanId,
+      actorId: user.id,
+      installments: input.installments,
+      remarks: input.remarks,
+    }));
+  }
+  if(input.action==="ADJUST_REPAYMENT") {
+    return json(await adjustRepayment({
+      loanId: input.loanId,
+      repaymentId: input.repaymentId,
+      actorId: user.id,
+      newAmount: input.newAmount,
+      newDate: input.newDate,
+      reason: input.reason,
+    }));
+  }
+  if(["APPROVE","REJECT","DISBURSE"].includes(input.action)) {
+    const result=await prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
+      const current=await tx.loan.findUniqueOrThrow({where:{id:input.loanId}});
+      if(input.action==="DISBURSE" ? current.status!=="APPROVED" : current.status!=="PENDING") throw new HttpError(409,"Loan status changed; refresh and try again");
+      if(calendarDate(input.date)<current.applicationDate) throw new HttpError(422,"Date precedes application");
+      if(input.action==="DISBURSE" && calendarDate(input.date)>current.firstRepaymentDate) throw new HttpError(422,"Disbursement cannot be after the first scheduled repayment");
+      const status=input.action==="APPROVE"?"APPROVED":input.action==="REJECT"?"REJECTED":"ACTIVE";
+      const updated=await tx.loan.update({where:{id:current.id},data:{status,...(input.action==="APPROVE"?{approvedById:user.id,approvedAt:calendarDate(input.date)}:{}),...(input.action==="DISBURSE"?{disbursementDate:calendarDate(input.date)}:{})}});
+      await tx.loanAuditEvent.create({data:{loanId:current.id,actorId:user.id,action:input.action,details:{date:input.date,remarks:input.remarks,previousStatus:current.status}}});
+      return updated;
+    },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    return json(serializable(result));
+  }
+  throw new HttpError(400, "Unknown loan action");
 });

@@ -1,5 +1,14 @@
 import { prisma } from "./db";
 
+function maskSensitiveInDetails(details: string | null | undefined): string | null {
+  if (!details) return null;
+  return details
+    .replace(/(password["':\s=]+)[^\s"',}&]+/gi, "$1***REDACTED***")
+    .replace(/(token["':\s=]+)[^\s"',}&]+/gi, "$1***REDACTED***")
+    .replace(/\b\d{4}[ -]?\d{4}[ -]?\d{4}\b/g, (m) => `XXXX-XXXX-${m.slice(-4)}`)
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, (m) => `${m.slice(0, 2)}XXXXX${m.slice(-2)}`);
+}
+
 export async function writeAudit(params: {
   actorId?: number | null;
   actorName?: string | null;
@@ -8,9 +17,11 @@ export async function writeAudit(params: {
   entityId?: string | number | null;
   details?: string | null;
   ip?: string | null;
+  userAgent?: string | null;
   actorRole?: string | null;
   result?: "SUCCESS" | "PARTIAL" | "FAILED" | "DENIED" | null;
   referenceId?: string | null;
+  correlationId?: string | null;
   employeeCode?: string | null;
 }) {
   try {
@@ -18,15 +29,16 @@ export async function writeAudit(params: {
       data: {
         actorRole: params.actorRole ?? null,
         result: params.result ?? null,
-        referenceId: params.referenceId ?? null,
+        referenceId: params.referenceId ?? params.correlationId ?? null,
         employeeCode: params.employeeCode ?? null,
         actorId: params.actorId ?? null,
         actorName: params.actorName ?? null,
         action: params.action,
         entity: params.entity,
         entityId: params.entityId != null ? String(params.entityId) : null,
-        details: params.details ?? null,
+        details: maskSensitiveInDetails(params.details),
         ip: params.ip ?? null,
+        userAgent: params.userAgent ?? null,
       },
     });
   } catch (error) {
