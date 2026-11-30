@@ -37,6 +37,7 @@ loadRootEnv();
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  output: "standalone",
   outputFileTracingRoot: projectRoot,
   transpilePackages: ["@bsc/backend"],
   serverExternalPackages: ["@node-rs/argon2", "exceljs", "pdf-lib", "qrcode"],
