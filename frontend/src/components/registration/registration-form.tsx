@@ -627,7 +627,7 @@ export function RegistrationForm({
                 {t("registration.photo")} <span className="text-red-500">*</span>
               </p>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                <div className="relative flex h-32 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-50">
+                <button type="button" onClick={() => fileInput.current?.click()} aria-label={t("registration.photo")} className="relative flex h-32 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 hover:border-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-700">
                   {photoPreview ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={photoPreview} alt={t("registration.photo")} className="h-full w-full object-cover" />
@@ -637,13 +637,13 @@ export function RegistrationForm({
                       <p className="mt-1 text-[11px]">{t("registration.photo")}</p>
                     </div>
                   )}
-                </div>
+                </button>
                 <div className="space-y-2">
                   <input
+                    aria-label={t("registration.photo")}
                     ref={fileInput}
                     type="file"
                     accept="image/jpeg,image/jpg,image/png,image/webp"
-                    capture="user"
                     onChange={onPhotoChange}
                     className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-700 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-brand-800"
                   />
