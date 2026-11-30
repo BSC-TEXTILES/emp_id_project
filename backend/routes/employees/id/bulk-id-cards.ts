@@ -1,0 +1,137 @@
+import { NextRequest } from "next/server";
+import { prisma } from "../../../lib/db";
+import { requireApiUser, handler, HttpError } from "../../../lib/http";
+import { employeeWhereFor, assertEmployeeInScope } from "../../../lib/scope";
+import { createEmployeeCardPdf } from "../../../lib/exports/pdf";
+import { generateQrPng, qrVerifyUrl, createQrToken } from "../../../lib/qr";
+import { getSettings } from "../../../lib/settings";
+import { tryReadLocal } from "../../../lib/storage";
+import { PassThrough } from "stream";
+
+export const GET = handler(async (req: NextRequest, ctx) => {
+  const user = await requireApiUser("exports.view");
+  const p = req.nextUrl.searchParams;
+  const q = p.get("q")?.trim();
+  const departmentId = p.get("departmentId");
+  const locationId = p.get("locationId");
+  const statusCode = p.get("statusCode");
+  const format = p.get("format") ?? "pdf"; // pdf or zip
+
+  const where: Record<string, unknown> = { ...employeeWhereFor(user) };
+  if (departmentId) where.departmentId = Number(departmentId);
+  if (locationId) where.locationId = Number(locationId);
+  if (statusCode) where.statusCode = statusCode;
+  if (q) {
+    where.OR = [
+      { employeeCode: { contains: q } },
+      { fullName: { contains: q } },
+      { fatherName: { contains: q } },
+      { mobile: { contains: q } },
+    ];
+  }
+
+  const employees = await prisma.employee.findMany({
+    where,
+    include: {
+      department: true,
+      designation: true,
+      location: true,
+      qrTokens: { where: { isActive: true }, take: 1 },
+    },
+    orderBy: { employeeCode: "asc" },
+    take: 500,
+  });
+
+  if (employees.length === 0) {
+    throw new HttpError(404, "No employees found matching the criteria");
+  }
+
+  const settings = await getSettings();
+  const dateStamp = new Date().toISOString().slice(0, 10);
+
+  if (format === "pdf") {
+    // Generate individual PDFs and combine? For now return first employee's card
+    // In practice, bulk PDF would need PDF merging which is complex
+    // Return ZIP with individual PDFs instead
+    return bulkIdCardsAsZip(employees, settings, dateStamp);
+  }
+
+  return bulkIdCardsAsZip(employees, settings, dateStamp);
+});
+
+async function bulkIdCardsAsZip(
+  employees: Array<{
+    id: number;
+    employeeCode: string;
+    fullName: string;
+    designation: { name: string } | null;
+    department: { name: string } | null;
+    location: { name: string } | null;
+    bloodGroup: string | null;
+    mobile: string;
+    qrTokens: Array<{ token: string }>;
+    photoPath: string | null;
+  }>,
+  settings: { companyName: string },
+  dateStamp: string,
+): Promise<Response> {
+  const archiverModule = await import("archiver") as unknown as { default: (format: string, options: { zlib: { level: number } }) => any };
+  const archive = archiverModule.default("zip", { zlib: { level: 9 } });
+  const stream = new PassThrough();
+
+  archive.pipe(stream);
+
+  let generated = 0;
+  let skipped = 0;
+
+  for (const emp of employees) {
+    let token = emp.qrTokens[0];
+    
+    // Auto-generate QR if missing
+    if (!token) {
+      try {
+        token = await createQrToken(emp.id, null);
+      } catch {
+        skipped++;
+        continue;
+      }
+    }
+
+    const [qrPng, photo] = await Promise.all([
+      generateQrPng(qrVerifyUrl(token.token), 400),
+      tryReadLocal(emp.photoPath),
+    ]);
+
+    try {
+      const pdf = await createEmployeeCardPdf({
+        company: settings.companyName,
+        employee: {
+          employeeCode: emp.employeeCode,
+          fullName: emp.fullName,
+          designation: emp.designation?.name ?? null,
+          department: emp.department?.name ?? null,
+          location: emp.location?.name ?? null,
+          bloodGroup: emp.bloodGroup,
+          mobile: emp.mobile,
+        },
+        qrPng,
+        photo,
+      });
+
+      archive.append(Buffer.from(pdf), { name: `${emp.employeeCode}-id-card.pdf` });
+      generated++;
+    } catch {
+      skipped++;
+    }
+  }
+
+  archive.finalize();
+
+  return new Response(stream as unknown as ReadableStream, {
+    headers: {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="BSC_Employee_ID_Cards_${dateStamp}.zip"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

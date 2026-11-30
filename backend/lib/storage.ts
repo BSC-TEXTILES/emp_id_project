@@ -3,7 +3,15 @@ import path from "path";
 import crypto from "crypto";
 import { HttpError } from "./http";
 
-export const STORAGE_ROOT = path.resolve(process.cwd(), process.env.STORAGE_ROOT ?? "./storage");
+function resolveStorageRoot(): string {
+  const envVal = process.env.STORAGE_ROOT;
+  if (envVal && path.isAbsolute(envVal)) return envVal;
+  const cwd = process.cwd();
+  const root = cwd.endsWith("frontend") || cwd.endsWith("backend") ? path.resolve(cwd, "..") : cwd;
+  return path.resolve(root, envVal ?? "backend/storage");
+}
+
+export const STORAGE_ROOT = resolveStorageRoot();
 
 const MAX_BYTES = Number(process.env.MAX_UPLOAD_MB ?? 15) * 1024 * 1024;
 

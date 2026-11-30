@@ -4,11 +4,11 @@ import { prisma } from "../lib/db";
 import { requireApiUser, handler, HttpError } from "../lib/http";
 import { employeeWhereFor, assertEmployeeInScope } from "../lib/scope";
 import { createCsv, csvResponse } from "../lib/exports/csv";
-import { createWorkbook, xlsxResponse } from "../lib/exports/xlsx";
+import { createWorkbook, xlsxResponse, loadEmployeePhotos } from "../lib/exports/xlsx";
 import { createTablePdf, createProfilePdf, createEmployeeCardPdf } from "../lib/exports/pdf";
 import { getSettings } from "../lib/settings";
 import { tryReadLocal } from "../lib/storage";
-import { generateQrPng, qrVerifyUrl } from "../lib/qr";
+import { generateQrPng, qrVerifyUrl, createQrToken } from "../lib/qr";
 import { formatDate } from "../lib/format";
 import { composeAddress, readAddress } from "../lib/address";
 import { decryptSecret, maskAccount } from "../lib/crypto";
@@ -32,7 +32,7 @@ type Report =
   | "registration-form"
   | "id-card"
   | "checklist";
-type Format = "csv" | "xlsx" | "pdf";
+type Format = "csv" | "xlsx" | "pdf" | "zip";
 
 type Column = { header: string; key: string; width: number };
 
@@ -71,7 +71,7 @@ function buildEmployeeWhere(user: SessionUser, p: URLSearchParams): Prisma.Emplo
   return where;
 }
 
-async function loadFullEmployees(user: SessionUser, p: URLSearchParams) {
+export async function loadFullEmployees(user: SessionUser, p: URLSearchParams) {
   return prisma.employee.findMany({
     where: buildEmployeeWhere(user, p),
     orderBy: { employeeCode: "asc" },
@@ -126,7 +126,7 @@ export const GET = handler(async (req: NextRequest) => {
   const p = req.nextUrl.searchParams;
   const report = (p.get("report") ?? "master") as Report;
   const format = (p.get("format") ?? "csv") as Format;
-  if (!["csv", "xlsx", "pdf"].includes(format)) throw new HttpError(422, "Unsupported export format");
+  if (!["csv", "xlsx", "pdf", "zip"].includes(format)) throw new HttpError(422, "Unsupported export format");
   const settings = await getSettings();
 
   // Individual exports
@@ -717,11 +717,76 @@ export const GET = handler(async (req: NextRequest) => {
     );
   }
   if (format === "xlsx") {
+    // Load employee photos for master and idcard reports
+    let photoData: Map<number, Uint8Array> | undefined;
+    let photoColumnKey: string | undefined;
+    
+    if ((report === "master" || report === "employees" || report === "idcard" || report === "id-card-details") && table.data.length > 0) {
+      const rows = await loadFullEmployees(user, p);
+      photoData = await loadEmployeePhotos(rows.map(r => r.id));
+      photoColumnKey = "photoStatus"; // Embed in the photo status column
+    }
+    
     const buffer = await createWorkbook(
-      [{ name: title.slice(0, 28), columns: table.columns.map((c) => ({ header: c.header, key: c.key })), rows: table.data }],
+      [{
+        name: title.slice(0, 28),
+        columns: table.columns.map((c) => ({ header: c.header, key: c.key })),
+        rows: table.data,
+        photoColumnKey,
+        photoData,
+      }],
       { title, company: settings.companyName },
     );
     return xlsxResponse(buffer, `${baseFilename}_${dateStamp}.xlsx`);
   }
+  
+  if (format === "zip") {
+    // ZIP export with CSV + photos for master report
+    if (report !== "master" && report !== "employees") {
+      throw new HttpError(422, "ZIP export with photos is only available for the Employee Master Report");
+    }
+    
+    const archiverModule = await import("archiver") as unknown as { default: (format: string, options: { zlib: { level: number } }) => any };
+    const archive = archiverModule.default("zip", { zlib: { level: 9 } });
+    const { PassThrough } = await import("stream");
+    const stream = new PassThrough();
+    
+    archive.pipe(stream);
+    
+    // Add CSV
+    const csv = createCsv(
+      table.columns.map((c) => c.header),
+      table.data.map((row) => table.columns.map((c) => row[c.key] ?? "")),
+    );
+    archive.append(csv, { name: `${baseFilename}_${dateStamp}.csv` });
+    
+    // Add photos
+    const rows = await loadFullEmployees(user, p);
+    for (const r of rows) {
+      if (r.photoPath) {
+        try {
+          const photo = await tryReadLocal(r.photoPath);
+          if (photo) {
+            const filename = r.photoPath.split("/").pop() ?? `photo_${r.employeeCode}.jpg`;
+            const safeFilename = `${r.employeeCode}_${filename}`;
+            archive.append(photo, { name: `photos/${safeFilename}` });
+          }
+        } catch {
+          // Skip photos that can't be read
+        }
+      }
+    }
+    
+    archive.finalize();
+    
+    return new Response(stream as unknown as ReadableStream, {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="${baseFilename}_${dateStamp}_with_photos.zip"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+  
   return tablePdfResponse(title, `${table.data.length} record(s) · ${dateStamp}`, table, settings, `${baseFilename}_${dateStamp}.pdf`);
 });

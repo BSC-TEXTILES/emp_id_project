@@ -7,6 +7,7 @@ import {
   FileText,
   IdCard,
   QrCode,
+  RefreshCcw,
   ShieldCheck,
   Table2,
   UserCheck,
@@ -95,7 +96,7 @@ export default async function ReportsPage({
       title: "1. Employee Master Report",
       description: "Comprehensive master report with all database fields: personal, contact, address, employment, statutory PF/ESI, bank, and documents.",
       report: "master",
-      formats: ["csv", "xlsx", "pdf"],
+      formats: ["csv", "xlsx", "pdf", "zip"],
     },
     {
       id: 2,
@@ -109,7 +110,7 @@ export default async function ReportsPage({
       title: "3. Employee ID Card Details",
       description: "Strictly ID card-related fields: Photo status, ID, full name, father's name, department, section, designation, location, mobile, blood group, and QR code.",
       report: "idcard",
-      formats: ["csv", "xlsx", "pdf"],
+      formats: ["csv", "xlsx", "pdf", "zip"],
     },
     {
       id: 4,
@@ -373,6 +374,54 @@ export default async function ReportsPage({
                   document checklist status, and download individual PDF documents.
                 </div>
               )}
+            </CardBody>
+          </Card>
+
+          {/* Bulk Actions */}
+          <Card>
+            <CardHeader
+              title="Bulk Operations"
+              description="Generate missing QR codes or download all ID cards for filtered employees."
+            />
+            <CardBody className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <a
+                  href={link("master", "zip")}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 shadow-sm"
+                  title="Download CSV + Photos ZIP"
+                >
+                  <Download className="h-3.5 w-3.5 text-emerald-700" />
+                  Master Report + Photos (ZIP)
+                </a>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const qs = new URLSearchParams(base);
+                    const res = await fetch(`/api/qr/bulk-generate?${qs.toString()}`, {
+                      method: "POST",
+                      headers: { "x-requested-with": "bsc-hrms" },
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                      alert(data?.error ?? "Failed to generate QR codes");
+                      return;
+                    }
+                    alert(`QR Codes: ${data.generated} generated, ${data.existing} already existed, ${data.errors} errors`);
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800 hover:bg-brand-100 shadow-sm"
+                >
+                  <RefreshCcw className="h-3.5 w-3.5 text-brand-700" />
+                  Generate Missing QR Codes
+                </button>
+                <a
+                  href={`/api/employees/bulk-id-cards?${base.toString()}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800 hover:bg-brand-100 shadow-sm"
+                  title="Download all ID cards as ZIP"
+                >
+                  <IdCard className="h-3.5 w-3.5 text-brand-700" />
+                  Bulk ID Cards (ZIP)
+                </a>
+              </div>
             </CardBody>
           </Card>
 
