@@ -1,8 +1,9 @@
-const fs = require("node:fs");
-const path = require("node:path");
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Load root .env (tests run from the repository root).
-const root = path.resolve(__dirname, "..", "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const envFile = path.join(root, ".env");
 if (fs.existsSync(envFile)) {
   for (const rawLine of fs.readFileSync(envFile, "utf8").split(/\r?\n/)) {

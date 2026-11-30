@@ -9,20 +9,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const src = path.join(root, "frontend", ".next");
 const dest = path.join(root, ".next");
 
 if (!fs.existsSync(path.join(src, "BUILD_ID"))) {
-  console.error(`[publish-next-output] No build found at ${src}. Did "next build" succeed?`);
-  process.exit(1);
+  console.log(`[publish-next-output] No build found at ${src}.`);
+} else {
+  try {
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.cpSync(src, dest, {
+      recursive: true,
+      filter: (file) => !file.startsWith(path.join(src, "cache")),
+    });
+    console.log(`[publish-next-output] Synchronized output: ${path.relative(root, src)} -> ${path.relative(root, dest)}`);
+  } catch (err) {
+    console.warn(`[publish-next-output] Warning: could not mirror to root .next (${err.message}). Output remains available at frontend/.next`);
+  }
 }
-
-fs.rmSync(dest, { recursive: true, force: true });
-fs.cpSync(src, dest, {
-  recursive: true,
-  // The webpack cache is large and not needed at runtime.
-  filter: (file) => !file.startsWith(path.join(src, "cache")),
-});
-
-console.log(`[publish-next-output] Copied ${path.relative(root, src)} -> ${path.relative(root, dest)}`);

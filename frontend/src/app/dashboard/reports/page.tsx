@@ -7,7 +7,6 @@ import {
   FileText,
   IdCard,
   QrCode,
-  RefreshCcw,
   ShieldCheck,
   Table2,
   UserCheck,
@@ -16,6 +15,7 @@ import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
 import { employeeWhereFor } from "@bsc/backend/lib/scope";
 import { ReportFilters } from "@/components/reports/report-filters";
+import { GenerateQrButton } from "@/components/reports/generate-qr-button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { initials } from "@/lib/format";
@@ -393,26 +393,7 @@ export default async function ReportsPage({
                   <Download className="h-3.5 w-3.5 text-emerald-700" />
                   Master Report + Photos (ZIP)
                 </a>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const qs = new URLSearchParams(base);
-                    const res = await fetch(`/api/qr/bulk-generate?${qs.toString()}`, {
-                      method: "POST",
-                      headers: { "x-requested-with": "bsc-hrms" },
-                    });
-                    const data = await res.json();
-                    if (!res.ok) {
-                      alert(data?.error ?? "Failed to generate QR codes");
-                      return;
-                    }
-                    alert(`QR Codes: ${data.generated} generated, ${data.existing} already existed, ${data.errors} errors`);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800 hover:bg-brand-100 shadow-sm"
-                >
-                  <RefreshCcw className="h-3.5 w-3.5 text-brand-700" />
-                  Generate Missing QR Codes
-                </button>
+                <GenerateQrButton query={base.toString()} />
                 <a
                   href={`/api/employees/bulk-id-cards?${base.toString()}`}
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800 hover:bg-brand-100 shadow-sm"
