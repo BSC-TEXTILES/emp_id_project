@@ -22,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 export type CardEmployee = {
   id: number;
@@ -34,8 +35,8 @@ export type CardEmployee = {
 };
 
 const LANYARD_OPTIONS = [
-  { id: "navy", name: "Lanyard 1", label: "Classic Navy", bg: "#082c4c", text: "#ffffff", accent: "#dc2626" },
-  { id: "white", name: "Lanyard 2", label: "White Minimal", bg: "#f8fafc", text: "#082c4c", accent: "#dc2626" },
+  { id: "navy", name: "Lanyard 1", label: "Classic Navy", bg: "#082c4c", text: "#ffffff", accent: "#cc0404" },
+  { id: "white", name: "Lanyard 2", label: "White Minimal", bg: "#f8fafc", text: "#082c4c", accent: "#cc0404" },
   { id: "black", name: "Lanyard 3", label: "Premium Black", bg: "#0f172a", text: "#ffffff", accent: "#ef4444" },
 ] as const;
 
@@ -117,7 +118,7 @@ export function IdentityCardPreview({
             <div className="pointer-events-none absolute left-0 top-0 h-20 w-24">
               <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="none">
                 <path d="M 0 0 L 80 0 L 0 80 Z" fill="#082c4c" />
-                <path d="M 0 52 L 52 0 L 62 0 L 0 62 Z" fill="#dc2626" />
+                <path d="M 0 52 L 52 0 L 62 0 L 0 62 Z" fill="#cc0404" />
               </svg>
             </div>
 
@@ -125,23 +126,15 @@ export function IdentityCardPreview({
             <div className="pointer-events-none absolute bottom-0 right-0 h-16 w-20">
               <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="none">
                 <path d="M 100 100 L 20 100 L 100 20 Z" fill="#082c4c" />
-                <path d="M 100 48 L 48 100 L 38 100 L 100 38 Z" fill="#dc2626" />
+                <path d="M 100 48 L 48 100 L 38 100 L 100 38 Z" fill="#cc0404" />
               </svg>
             </div>
 
             {/* Top Header Content */}
             <div className="relative z-10 pt-3 text-center">
-              {/* BSC Textiles Logo */}
+              {/* Official BSC logo */}
               <div className="flex flex-col items-center">
-                <div className="font-serif text-3xl font-black italic tracking-tight text-[#dc2626]">
-                  BSC
-                </div>
-                <div className="border-y border-[#dc2626] px-2 py-0.5 text-[9px] font-bold tracking-[0.25em] text-[#082c4c]">
-                  TEXTILES
-                </div>
-                <div className="mt-0.5 text-[6px] font-semibold tracking-widest text-slate-500">
-                  — SINCE 1938 —
-                </div>
+                <BrandLogo className="h-[13mm]" priority />
               </div>
 
               {/* Department Header */}
@@ -177,7 +170,7 @@ export function IdentityCardPreview({
               </div>
 
               {/* Red Divider Accent */}
-              <div className="mx-auto mt-1.5 h-[1.5px] w-16 bg-[#dc2626]" />
+              <div className="mx-auto mt-1.5 h-[1.5px] w-16 bg-[#cc0404]" />
             </div>
 
             {/* Bottom Metadata (ID, Team, Location) */}
@@ -225,22 +218,14 @@ export function IdentityCardPreview({
             <div className="pointer-events-none absolute left-0 top-0 h-20 w-24">
               <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="none">
                 <path d="M 0 0 L 80 0 L 0 80 Z" fill="#082c4c" />
-                <path d="M 0 52 L 52 0 L 62 0 L 0 62 Z" fill="#dc2626" />
+                <path d="M 0 52 L 52 0 L 62 0 L 0 62 Z" fill="#cc0404" />
               </svg>
             </div>
 
             {/* Top Logo Content */}
             <div className="relative z-10 pt-3 text-center">
               <div className="flex flex-col items-center">
-                <div className="font-serif text-3xl font-black italic tracking-tight text-[#dc2626]">
-                  BSC
-                </div>
-                <div className="border-y border-[#dc2626] px-2 py-0.5 text-[9px] font-bold tracking-[0.25em] text-[#082c4c]">
-                  TEXTILES
-                </div>
-                <div className="mt-0.5 text-[6px] font-semibold tracking-widest text-slate-500">
-                  — SINCE 1938 —
-                </div>
+                <BrandLogo className="h-[13mm]" priority />
               </div>
             </div>
 
@@ -274,7 +259,7 @@ export function IdentityCardPreview({
               </div>
 
               {/* Red Divider Line */}
-              <div className="mx-auto mt-2 h-[1px] w-full bg-[#dc2626]" />
+              <div className="mx-auto mt-2 h-[1px] w-full bg-[#cc0404]" />
             </div>
 
             {/* High Resolution Centered QR Code */}
@@ -298,7 +283,7 @@ export function IdentityCardPreview({
                 BSC Textiles Private Limited
               </p>
               <div className="mt-0.5 flex items-center justify-center gap-1 text-[6.5px] font-medium text-slate-600">
-                <MapPin className="h-2 w-2 text-[#dc2626]" />
+                <MapPin className="h-2 w-2 text-[#cc0404]" />
                 <span>Davanagere | Shivamogga | Belagavi</span>
               </div>
             </div>
@@ -306,7 +291,7 @@ export function IdentityCardPreview({
             {/* Bottom Navy Block with Quote */}
             <div className="relative w-full">
               {/* Red diagonal trim */}
-              <div className="h-1 w-full bg-[#dc2626]" />
+              <div className="h-1 w-full bg-[#cc0404]" />
               <div className="bg-[#082c4c] px-2 py-2 text-center">
                 <p className="text-[6.5px] font-extrabold uppercase tracking-widest text-white">
                   &ldquo;TECHNOLOGY FOR A BRIGHTER TOMORROW&rdquo;
@@ -341,10 +326,10 @@ export function IdentityCardPreview({
                   className="relative flex h-52 w-10 flex-col items-center justify-between rounded-t-full border border-slate-300 shadow-inner overflow-hidden py-3"
                 >
                   {/* Top Red Accent Stripe */}
-                  <div className="h-1.5 w-full bg-[#dc2626]" />
+                  <div className="h-1.5 w-full bg-[#cc0404]" />
 
                   {/* Logo Mini */}
-                  <span className="text-[7px] font-black italic text-[#dc2626]">BSC</span>
+                  <BrandLogo className="h-auto w-8" />
 
                   {/* Vertical Text */}
                   <div
@@ -355,7 +340,7 @@ export function IdentityCardPreview({
                   </div>
 
                   {/* Bottom Red Accent Stripe */}
-                  <div className="h-1.5 w-full bg-[#dc2626]" />
+                  <div className="h-1.5 w-full bg-[#cc0404]" />
                 </div>
 
                 {/* Metal Clip Graphic */}
@@ -399,10 +384,7 @@ export function IdentityCardPreview({
                 }`}
               >
                 {/* Mini BSC Logo Badge */}
-                <div className="flex flex-col items-center">
-                  <span className="font-serif text-[11px] font-bold italic text-[#dc2626]">BSC</span>
-                  <span className="text-[6px] font-bold tracking-widest text-[#082c4c]">TEXTILES</span>
-                </div>
+                <BrandLogo className="h-6" />
 
                 {/* Tag Pill Preview */}
                 <div className="my-2 rounded bg-[#082c4c] px-2 py-0.5 text-[7px] font-bold uppercase tracking-wider text-white">

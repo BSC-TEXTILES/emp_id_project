@@ -141,7 +141,7 @@ export const POST = handler(async (req: NextRequest) => {
 });
 
 export const GET = handler(async (req: NextRequest) => {
-  await requireApiUser("registrations.view");
+  const user = await requireApiUser("registrations.view");
   const url = req.nextUrl;
   const q = url.searchParams.get("q")?.trim();
   const status = url.searchParams.get("status")?.trim();
@@ -155,6 +155,8 @@ export const GET = handler(async (req: NextRequest) => {
   const where: Prisma.EmployeeRegistrationWhereInput = {};
   if (status) where.statusCode = status;
   if (locationId) where.locationId = Number(locationId);
+  // A location-scoped user can never widen the filter to another location.
+  if (user.locationScoped) where.locationId = user.locationId ?? -1;
   if (departmentId) where.departmentId = Number(departmentId);
   if (from || to) {
     where.createdAt = {

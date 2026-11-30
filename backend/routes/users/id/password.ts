@@ -1,3 +1,4 @@
+import { assertCanManageUser } from "../../../lib/access";
 import { NextRequest } from "next/server";
 import { hash } from "@node-rs/argon2";
 import { prisma } from "../../../lib/db";
@@ -11,8 +12,9 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const userId = Number(id);
   const data = passwordResetSchema.parse(await parseJson(req));
 
-  const target = await prisma.user.findUnique({ where: { id: userId } });
+  const target = await prisma.user.findUnique({ where: { id: userId }, include: { role: { select: { code: true } } } });
   if (!target) throw new HttpError(404, "User not found");
+  assertCanManageUser(actor, target.role.code);
 
   const passwordHash = await hash(data.password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
   await prisma.$transaction([

@@ -37,7 +37,7 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
     );
   }
 
-  if (user.roleCode === "LOCATION_MANAGER" && qr.employee.locationId !== user.locationId) {
+  if (user.locationScoped && qr.employee.locationId !== user.locationId) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
         <div className="card w-full max-w-md p-8 text-center">

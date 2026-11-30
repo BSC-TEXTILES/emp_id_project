@@ -5,6 +5,7 @@ import { getSettings } from "@bsc/backend/lib/settings";
 import { getI18n } from "@bsc/backend/lib/i18n/server";
 import { RegistrationForm } from "@/components/registration/registration-form";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +21,7 @@ export default async function RegisterPage() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-800 text-sm font-bold text-white">
-              BSC
-            </div>
+            <BrandLogo className="h-9 sm:h-11" priority />
             <div>
               <p className="text-sm font-semibold text-slate-900">{settings.companyName}</p>
               <p className="text-xs text-slate-500">{t("register.selfRegistration")}</p>

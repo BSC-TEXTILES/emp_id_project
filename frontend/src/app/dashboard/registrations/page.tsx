@@ -26,6 +26,7 @@ export default async function RegistrationsPage({
   const where: Prisma.EmployeeRegistrationWhereInput = {};
   if (status) where.statusCode = status;
   if (locationId) where.locationId = Number(locationId);
+  if (user.locationScoped) where.locationId = user.locationId ?? -1;
   if (departmentId) where.departmentId = Number(departmentId);
   if (from || to) {
     where.createdAt = {

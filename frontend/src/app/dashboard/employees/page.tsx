@@ -33,7 +33,7 @@ export default async function EmployeesPage({
   if (designationId) where.designationId = Number(designationId);
   if (employmentTypeId) where.employmentTypeId = Number(employmentTypeId);
   if (locationId) where.locationId = Number(locationId);
-  if (user.roleCode === "LOCATION_MANAGER") where.locationId = user.locationId ?? -1;
+  if (user.locationScoped) where.locationId = user.locationId ?? -1;
   if (statusCode) where.statusCode = statusCode;
   if (from || to) {
     where.joiningDate = {
@@ -76,7 +76,7 @@ export default async function EmployeesPage({
     prisma.employeeSection.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, departmentId: true } }),
     prisma.designation.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.location.findMany({
-      where: user.roleCode === "LOCATION_MANAGER" ? { id: user.locationId ?? -1 } : { isActive: true },
+      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

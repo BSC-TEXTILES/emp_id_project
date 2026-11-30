@@ -3,56 +3,81 @@ import { prisma } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
 import { userUpdateSchema } from "../../lib/validation";
 import { writeAudit } from "../../lib/audit";
+import {
+  SUPER_ADMIN,
+  activeSuperAdminCount,
+  assertCanAssignRole,
+  assertCanAssignTeam,
+  assertCanManageUser,
+  assertNotLastSuperAdmin,
+} from "../../lib/access";
+import { optionalId } from "../users";
+
+async function loadTarget(id: string) {
+  const userId = Number(id);
+  const target = await prisma.user.findUnique({ where: { id: userId }, include: { role: { select: { code: true, name: true } } } });
+  if (!target) throw new HttpError(404, "User not found");
+  return target;
+}
 
 export const PATCH = handler(async (req: NextRequest, ctx) => {
   const actor = await requireApiUser("users.manage");
   const { id } = await ctx.params;
-  const userId = Number(id);
-  const target = await prisma.user.findUnique({ where: { id: userId } });
-  if (!target) throw new HttpError(404, "User not found");
+  const target = await loadTarget(id);
+  assertCanManageUser(actor, target.role.code);
 
   const body = await parseJson(req);
   const data = userUpdateSchema.parse(body);
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
 
   if (data.email && data.email !== target.email) {
     const clash = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
     if (clash) throw new HttpError(409, "Another user already uses this email address");
   }
 
-  // Prevent locking yourself out of user management.
-  if (userId === actor.id && (data.status && data.status !== "ACTIVE" || data.roleId)) {
-    if (data.roleId) {
-      const role = await prisma.role.findUnique({ where: { id: data.roleId } });
-      if (!role?.code.includes("SUPER_ADMIN")) {
-        throw new HttpError(400, "You cannot remove your own super administrator role");
-      }
-    }
-    if (data.status && data.status !== "ACTIVE") throw new HttpError(400, "You cannot deactivate your own account");
+  const roleChanging = data.roleId !== undefined && data.roleId !== target.roleId;
+  const deactivating = data.status !== undefined && data.status !== "ACTIVE" && target.status === "ACTIVE";
+  if (target.id === actor.id && (roleChanging || deactivating)) {
+    throw new HttpError(400, "You cannot change your own role or deactivate your own account");
   }
+  if (roleChanging) await assertCanAssignRole(actor, data.roleId!);
+  if ((roleChanging || deactivating) && target.role.code === SUPER_ADMIN) await assertNotLastSuperAdmin(target.id);
+
+  const teamId = has("teamId") ? optionalId(body.teamId) : undefined;
+  if (teamId && teamId !== target.teamId) await assertCanAssignTeam(actor, teamId);
+  const reportingManagerId = has("reportingManagerId") ? optionalId(body.reportingManagerId) : undefined;
+  if (reportingManagerId === target.id) throw new HttpError(422, "A user cannot report to themselves");
 
   await prisma.user.update({
-    where: { id: userId },
+    where: { id: target.id },
     data: {
       name: data.name,
       email: data.email,
       phone: data.phone,
       roleId: data.roleId,
-      locationId: data.locationId ?? null,
+      locationId: has("locationId") ? (data.locationId ?? null) : undefined,
       status: data.status,
+      teamId,
+      departmentId: has("departmentId") ? optionalId(body.departmentId) : undefined,
+      reportingManagerId,
     },
   });
 
-  if (data.status && data.status !== "ACTIVE") {
-    await prisma.session.deleteMany({ where: { userId } });
-  }
+  if (deactivating) await prisma.session.deleteMany({ where: { userId: target.id } });
+
+  const changes: string[] = [];
+  if (roleChanging) changes.push(`role ${target.role.name} → #${data.roleId}`);
+  if (teamId !== undefined && teamId !== target.teamId) changes.push(`team #${target.teamId ?? "none"} → #${teamId ?? "none"}`);
+  if (has("locationId") && (data.locationId ?? null) !== target.locationId) changes.push(`location #${target.locationId ?? "all"} → #${data.locationId ?? "all"}`);
+  if (data.status && data.status !== target.status) changes.push(`status ${target.status} → ${data.status}`);
 
   await writeAudit({
     actorId: actor.id,
     actorName: actor.name,
-    action: "USER_UPDATED",
+    action: roleChanging || (teamId !== undefined && teamId !== target.teamId) ? "USER_ACCESS_CHANGED" : "USER_UPDATED",
     entity: "user",
-    entityId: userId,
-    details: data.email,
+    entityId: target.id,
+    details: `${data.email ?? target.email}${changes.length ? ` · ${changes.join("; ")}` : ""}`,
     ip: clientIp(req),
   });
 
@@ -62,16 +87,15 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 export const DELETE = handler(async (req: NextRequest, ctx) => {
   const actor = await requireApiUser("users.manage");
   const { id } = await ctx.params;
-  const userId = Number(id);
-  if (userId === actor.id) throw new HttpError(400, "You cannot delete your own account");
-
-  const target = await prisma.user.findUnique({ where: { id: userId } });
-  if (!target) throw new HttpError(404, "User not found");
+  const target = await loadTarget(id);
+  if (target.id === actor.id) throw new HttpError(400, "You cannot deactivate your own account");
+  assertCanManageUser(actor, target.role.code);
+  await assertNotLastSuperAdmin(target.id);
 
   // Deactivate rather than delete so audit history keeps its author.
   await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { status: "INACTIVE" } }),
-    prisma.session.deleteMany({ where: { userId } }),
+    prisma.user.update({ where: { id: target.id }, data: { status: "INACTIVE" } }),
+    prisma.session.deleteMany({ where: { userId: target.id } }),
   ]);
 
   await writeAudit({
@@ -79,10 +103,29 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
     actorName: actor.name,
     action: "USER_DEACTIVATED",
     entity: "user",
-    entityId: userId,
+    entityId: target.id,
     details: target.email,
     ip: clientIp(req),
   });
 
+  return json({ ok: true, remainingSuperAdmins: await activeSuperAdminCount() });
+});
+
+/** Reactivates a deactivated or suspended account. */
+export const POST = handler(async (req: NextRequest, ctx) => {
+  const actor = await requireApiUser("users.manage");
+  const { id } = await ctx.params;
+  const target = await loadTarget(id);
+  assertCanManageUser(actor, target.role.code);
+  await prisma.user.update({ where: { id: target.id }, data: { status: "ACTIVE", failedLoginCount: 0, lockedUntil: null } });
+  await writeAudit({
+    actorId: actor.id,
+    actorName: actor.name,
+    action: "USER_ACTIVATED",
+    entity: "user",
+    entityId: target.id,
+    details: target.email,
+    ip: clientIp(req),
+  });
   return json({ ok: true });
 });

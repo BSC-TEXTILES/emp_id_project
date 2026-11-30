@@ -1,3 +1,4 @@
+import { employeeWhereFor } from "../../lib/scope";
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
 import { prisma } from "../../lib/db";
@@ -9,6 +10,7 @@ export const POST = handler(async (_req: NextRequest) => {
   const employeesWithoutQr = await prisma.employee.findMany({
     where: {
       qrTokens: { none: { isActive: true } },
+      ...employeeWhereFor(user),
     },
     select: { id: true, employeeCode: true },
   });

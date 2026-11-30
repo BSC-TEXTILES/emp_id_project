@@ -78,14 +78,16 @@ enum LeaveStatus {
 // Access Control
 // ============================================================================
 model Role {
-  id          Int              @id @default(autoincrement())
-  code        String           @unique @db.VarChar(40)
-  name        String           @db.VarChar(80)
-  description String?          @db.VarChar(255)
-  permissions RolePermission[]
-  users       User[]
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  id           Int                @id @default(autoincrement())
+  code         String             @unique @db.VarChar(40)
+  name         String             @db.VarChar(80)
+  description  String?            @db.VarChar(255)
+  isSystem     Boolean            @default(false)
+  permissions  RolePermission[]
+  moduleAccess RoleModuleAccess[]
+  users        User[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@map("roles")
 }
@@ -112,22 +114,31 @@ model RolePermission {
 }
 
 model User {
-  id                Int        @id @default(autoincrement())
-  name              String     @db.VarChar(120)
-  email             String     @unique @db.VarChar(160)
-  passwordHash      String     @db.VarChar(255)
-  phone             String?    @db.VarChar(20)
-  roleId            Int
-  locationId        Int?
-  status            UserStatus @default(ACTIVE)
-  language          String     @default("en") @db.VarChar(8)
-  lastLoginAt       DateTime?
-  passwordChangedAt DateTime   @default(now())
-  failedLoginCount  Int        @default(0)
-  lockedUntil       DateTime?
-  createdAt         DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
+  id                 Int        @id @default(autoincrement())
+  name               String     @db.VarChar(120)
+  email              String     @unique @db.VarChar(160)
+  passwordHash       String     @db.VarChar(255)
+  phone              String?    @db.VarChar(20)
+  roleId             Int
+  locationId         Int?
+  status             UserStatus @default(ACTIVE)
+  language           String     @default("en") @db.VarChar(8)
+  lastLoginAt        DateTime?
+  passwordChangedAt  DateTime   @default(now())
+  failedLoginCount   Int        @default(0)
+  lockedUntil        DateTime?
+  teamId             Int?
+  departmentId       Int?
+  reportingManagerId Int?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
+  team                  Team?                         @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
+  managedTeams          Team[]                        @relation("TeamManager")
+  department            Department?                   @relation("UserDepartment", fields: [departmentId], references: [id], onDelete: SetNull)
+  reportingManager      User?                         @relation("UserReportingManager", fields: [reportingManagerId], references: [id], onDelete: SetNull)
+  directReports         User[]                        @relation("UserReportingManager")
+  moduleAccess          UserModuleAccess[]
   role                  Role                          @relation(fields: [roleId], references: [id])
   location              Location?                     @relation(fields: [locationId], references: [id])
   sessions              Session[]
@@ -159,7 +170,64 @@ model User {
   @@index([roleId])
   @@index([locationId])
   @@index([status])
+  @@index([teamId])
+  @@index([departmentId])
+  @@index([reportingManagerId])
   @@map("users")
+}
+
+enum AccessEffect {
+  GRANT
+  DENY
+}
+
+model Team {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(80)
+  description String?  @db.VarChar(255)
+  managerId   Int?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  manager      User?              @relation("TeamManager", fields: [managerId], references: [id], onDelete: SetNull)
+  members      User[]             @relation("TeamMembers")
+  moduleAccess TeamModuleAccess[]
+
+  @@index([managerId])
+  @@map("teams")
+}
+
+/// Module action ("module:action") granted to every user with this role.
+model RoleModuleAccess {
+  roleId Int
+  grant  String @db.VarChar(60)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, grant])
+  @@map("role_module_access")
+}
+
+/// Module action granted to every member of the team.
+model TeamModuleAccess {
+  teamId Int
+  grant  String @db.VarChar(60)
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, grant])
+  @@map("team_module_access")
+}
+
+/// Individual override: GRANT adds access, DENY removes it whatever the role or team gives.
+model UserModuleAccess {
+  userId    Int
+  grant     String       @db.VarChar(60)
+  effect    AccessEffect
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, grant])
+  @@map("user_module_access")
 }
 
 model Session {
@@ -268,6 +336,7 @@ model Department {
   assignments       EmployeeDepartmentAssignment[]
   historyFrom       DepartmentAssignmentHistory[]  @relation("HistoryFromDepartment")
   historyTo         DepartmentAssignmentHistory[]  @relation("HistoryToDepartment")
+  users             User[]                         @relation("UserDepartment")
 
   @@index([storeId])
   @@index([floorId])

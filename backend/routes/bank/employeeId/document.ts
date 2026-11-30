@@ -1,3 +1,4 @@
+import { assertEmployeeIdInScope } from "../../../lib/scope";
 import { NextRequest } from "next/server";
 import { prisma } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
@@ -7,6 +8,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
   const user = await requireApiUser("bank.manage");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
+  await assertEmployeeIdInScope(user, employeeId);
 
   const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
   if (!employee) throw new HttpError(404, "Employee not found");

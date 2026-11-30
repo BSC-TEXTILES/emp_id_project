@@ -9,6 +9,9 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Sampled from the official BSC logo (backend/lib/brand.ts).
+        "bsc-red": "#cc0404",
+        "bsc-blue": "#0454cc",
         brand: {
           50: "#eff7ff",
           100: "#dbedfe",

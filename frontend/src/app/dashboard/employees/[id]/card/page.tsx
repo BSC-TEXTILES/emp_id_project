@@ -23,7 +23,7 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
   }).catch(() => null);
 
   if (!employee) notFound();
-  if (user.roleCode === "LOCATION_MANAGER" && employee.locationId !== user.locationId) {
+  if (user.locationScoped && employee.locationId !== user.locationId) {
     notFound();
   }
 

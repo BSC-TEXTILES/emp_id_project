@@ -1,0 +1,213 @@
+/**
+ * Module registry for role/team/user access control.
+ *
+ * Every protected page and API checks a server permission key (e.g.
+ * "employees.edit"). Administrators configure access per module and action;
+ * each granted module action expands to the server keys listed here.
+ *
+ * To register a new module, add it to MODULES with the actions it supports.
+ * It then appears automatically in every permission screen. Client-safe: this
+ * file must not import the database.
+ */
+
+export const ACTIONS = ["view", "create", "edit", "delete", "approve", "export", "upload", "manage"] as const;
+export type ModuleAction = (typeof ACTIONS)[number];
+
+export const ACTION_LABELS: Record<ModuleAction, string> = {
+  view: "View",
+  create: "Create",
+  edit: "Edit",
+  delete: "Delete",
+  approve: "Approve",
+  export: "Export",
+  upload: "Upload",
+  manage: "Manage",
+};
+
+export type ModuleDef = {
+  key: string;
+  label: string;
+  group: string;
+  description: string;
+  /** Supported actions → server permission keys they grant. */
+  actions: Partial<Record<ModuleAction, string[]>>;
+};
+
+export const MODULE_GROUPS = ["Dashboard", "Employee Management", "Organisation", "Administration"] as const;
+
+export const MODULES: ModuleDef[] = [
+  // Dashboard
+  { key: "dashboard", label: "Dashboard", group: "Dashboard", description: "Home dashboard and headline counts", actions: { view: ["dashboard.view"] } },
+  { key: "analytics", label: "Analytics", group: "Dashboard", description: "Charts and breakdowns on the dashboard", actions: { view: ["analytics.view"] } },
+  { key: "activity", label: "Activity Overview", group: "Dashboard", description: "Recent activity feed on the dashboard", actions: { view: ["activity.view"] } },
+
+  // Employee management
+  { key: "registration", label: "Employee Registration", group: "Employee Management", description: "Register new employees", actions: { create: ["registrations.create"] } },
+  {
+    key: "pending_registrations",
+    label: "Pending Registrations",
+    group: "Employee Management",
+    description: "Review submitted registrations",
+    actions: { view: ["registrations.view"], approve: ["registrations.review"] },
+  },
+  {
+    key: "employee_directory",
+    label: "Employee Directory",
+    group: "Employee Management",
+    description: "Search and list employees",
+    actions: { view: ["employees.view"], create: ["employees.create"], export: ["exports.view"] },
+  },
+  {
+    key: "employee_profile",
+    label: "Employee Profile",
+    group: "Employee Management",
+    description: "Employee details, status and records",
+    actions: {
+      view: ["employees.view"],
+      edit: ["employees.edit"],
+      delete: ["employees.delete"],
+      manage: ["employees.status"],
+    },
+  },
+  {
+    key: "employee_documents",
+    label: "Employee Documents",
+    group: "Employee Management",
+    description: "Employee document library",
+    actions: {
+      view: ["documents.view"],
+      upload: ["documents.upload"],
+      approve: ["documents.verify"],
+      delete: ["documents.delete"],
+      manage: ["documents.manage_categories"],
+    },
+  },
+  { key: "pf_esi", label: "PF & ESI", group: "Employee Management", description: "Statutory PF and ESI records", actions: { view: ["pf_esi.view"], edit: ["pf_esi.manage"] } },
+  {
+    key: "bank_details",
+    label: "Bank Details",
+    group: "Employee Management",
+    description: "Employee bank records",
+    actions: { view: ["bank.view"], edit: ["bank.manage"], manage: ["bank.view_unmasked"] },
+  },
+  {
+    key: "job_applications",
+    label: "Job Applications",
+    group: "Employee Management",
+    description: "Candidate applications",
+    actions: { view: ["job_applications.view"], approve: ["job_applications.manage"] },
+  },
+  { key: "self_service", label: "Self-Service Portal", group: "Employee Management", description: "Employee's own portal", actions: { view: ["employee.self_service"] } },
+  { key: "qr_scanner", label: "QR Code Scanner", group: "Employee Management", description: "Scan employee QR codes", actions: { view: ["scan.use"] } },
+  {
+    key: "qr_cards",
+    label: "Employee QR Cards",
+    group: "Employee Management",
+    description: "ID cards and QR codes",
+    actions: { view: ["qr.view"], manage: ["qr.manage"] },
+  },
+  { key: "reports", label: "Reports & Exports", group: "Employee Management", description: "Reports and Excel/PDF exports", actions: { view: ["exports.view"], export: ["exports.view"] } },
+
+  // Organisation
+  { key: "departments", label: "Departments & Sections", group: "Organisation", description: "Department, section and master data", actions: { manage: ["masters.manage"] } },
+  { key: "locations", label: "Locations", group: "Organisation", description: "Store locations", actions: { manage: ["masters.manage"] } },
+  { key: "teams", label: "Team Management", group: "Organisation", description: "Teams, members and team permissions", actions: { view: ["teams.view"], manage: ["teams.manage"] } },
+
+  // Administration
+  { key: "notifications", label: "Notifications", group: "Administration", description: "In-app notifications", actions: { view: ["notifications.view"] } },
+  { key: "users", label: "User Management", group: "Administration", description: "User accounts and individual access", actions: { manage: ["users.manage"] } },
+  { key: "roles", label: "Roles & Permissions", group: "Administration", description: "Role templates and access overview", actions: { manage: ["roles.manage"] } },
+  { key: "audit_logs", label: "Audit Logs", group: "Administration", description: "System audit trail", actions: { view: ["audit.view"] } },
+  { key: "settings", label: "System Settings", group: "Administration", description: "Company and system configuration", actions: { manage: ["settings.manage"] } },
+];
+
+/** "module:action" identifier stored in the database. */
+export type Grant = string;
+
+export const grantKey = (module: string, action: string): Grant => `${module}:${action}`;
+
+const MODULE_MAP = new Map(MODULES.map((m) => [m.key, m]));
+
+export function isValidGrant(grant: string): boolean {
+  const [module, action] = grant.split(":");
+  return !!MODULE_MAP.get(module)?.actions[action as ModuleAction];
+}
+
+export const ALL_GRANTS: Grant[] = MODULES.flatMap((m) =>
+  (Object.keys(m.actions) as ModuleAction[]).map((a) => grantKey(m.key, a)),
+);
+
+/** Every server permission key referenced by any module. */
+export const ALL_PERMISSION_KEYS: string[] = [
+  ...new Set(MODULES.flatMap((m) => Object.values(m.actions).flat() as string[])),
+];
+
+/** Expands module grants to the server permission keys the APIs check. */
+export function grantsToPermissionKeys(grants: Iterable<Grant>): string[] {
+  const keys = new Set<string>();
+  for (const grant of grants) {
+    const [module, action] = grant.split(":");
+    for (const key of MODULE_MAP.get(module)?.actions[action as ModuleAction] ?? []) keys.add(key);
+  }
+  return [...keys];
+}
+
+/** Converts legacy role permission keys into module grants (used once when migrating roles). */
+export function permissionKeysToGrants(keys: Iterable<string>): Grant[] {
+  const have = new Set(keys);
+  // Before module access existed, the dashboard always showed charts and recent activity.
+  if (have.has("dashboard.view")) {
+    have.add("analytics.view");
+    have.add("activity.view");
+  }
+  return ALL_GRANTS.filter((grant) => {
+    const [module, action] = grant.split(":");
+    const needed = MODULE_MAP.get(module)?.actions[action as ModuleAction] ?? [];
+    return needed.length > 0 && needed.every((k) => have.has(k));
+  });
+}
+
+export type EffectiveInput = {
+  isSuperAdmin: boolean;
+  role: Grant[];
+  teams: Grant[];
+  userGrants: Grant[];
+  userDenies: Grant[];
+};
+
+/**
+ * Permission precedence:
+ *   1. Super Admin: every grant.
+ *   2. Role grants are the default.
+ *   3. Team grants add to them.
+ *   4. Individual grants add to them.
+ *   5. Individual denies remove a grant, whatever the role or team gave.
+ */
+export function resolveGrants(input: EffectiveInput): Grant[] {
+  if (input.isSuperAdmin) return [...ALL_GRANTS];
+  const deny = new Set(input.userDenies);
+  const out = new Set<Grant>();
+  for (const g of [...input.role, ...input.teams, ...input.userGrants]) {
+    if (isValidGrant(g) && !deny.has(g)) out.add(g);
+  }
+  return ALL_GRANTS.filter((g) => out.has(g));
+}
+
+/** Where each effective grant came from, for the access overview. */
+export function grantSources(input: EffectiveInput): Record<Grant, ("super" | "role" | "team" | "user")[]> {
+  const result: Record<Grant, ("super" | "role" | "team" | "user")[]> = {};
+  const deny = new Set(input.userDenies);
+  for (const g of ALL_GRANTS) {
+    if (input.isSuperAdmin) {
+      result[g] = ["super"];
+      continue;
+    }
+    if (deny.has(g)) continue;
+    const s: ("role" | "team" | "user")[] = [];
+    if (input.role.includes(g)) s.push("role");
+    if (input.teams.includes(g)) s.push("team");
+    if (input.userGrants.includes(g)) s.push("user");
+    if (s.length) result[g] = s;
+  }
+  return result;
+}

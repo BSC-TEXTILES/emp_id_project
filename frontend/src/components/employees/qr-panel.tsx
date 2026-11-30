@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Download, FileText, Printer, RefreshCcw, ShieldOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 export function QrPanel({
   employeeId,
@@ -62,7 +63,9 @@ export function QrPanel({
     <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
       <div className="card p-4">
         <div className="rounded-lg bg-gradient-to-br from-brand-800 to-brand-950 p-4 text-white">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-brand-200">BSC Textiles</p>
+          <div className="w-fit rounded-md bg-white px-2 py-1">
+            <BrandLogo className="h-7" />
+          </div>
           <p className="mt-1 text-xs text-brand-100">Employee identity</p>
           <div className="mt-3 rounded-lg bg-white p-2">
             {hasActiveQr ? (

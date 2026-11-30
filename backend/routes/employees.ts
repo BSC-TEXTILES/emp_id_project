@@ -20,7 +20,7 @@ export const GET = handler(async (req: NextRequest) => {
   if (departmentId) where.departmentId = Number(departmentId);
   if (locationId) {
     where.locationId = Number(locationId);
-    if (user.roleCode === "LOCATION_MANAGER") where.locationId = user.locationId ?? -1;
+    if (user.locationScoped) where.locationId = user.locationId ?? -1;
   }
   if (statusCode) where.statusCode = statusCode;
   if (from || to) {

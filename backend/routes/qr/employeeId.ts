@@ -1,3 +1,4 @@
+import { assertEmployeeIdInScope } from "../../lib/scope";
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
 import QRCode from "qrcode";
@@ -5,9 +6,10 @@ import { prisma } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 
 export const GET = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
-  await requireApiUser("qr.view");
+  const user = await requireApiUser("qr.view");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
+  await assertEmployeeIdInScope(user, employeeId);
 
   const employee = await prisma.employee.findUnique({
     where: { id: employeeId },
@@ -53,6 +55,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
   const user = await requireApiUser("qr.manage");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
+  await assertEmployeeIdInScope(user, employeeId);
 
   const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
   if (!employee) throw new HttpError(404, "Employee not found");

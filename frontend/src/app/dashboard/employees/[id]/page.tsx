@@ -96,7 +96,7 @@ export default async function EmployeeProfilePage({
   }
 
   if (!employee) notFound();
-  if (user.roleCode === "LOCATION_MANAGER" && employee.locationId !== user.locationId) {
+  if (user.locationScoped && employee.locationId !== user.locationId) {
     notFound();
   }
 
@@ -111,7 +111,7 @@ export default async function EmployeeProfilePage({
   const verifiedDocs = currentDocs.filter((d) => d.verificationStatus === "VERIFIED").length;
   const defaultTab = typeof search.tab === "string" ? search.tab : "personal";
   const canEdit = can(user, "employees.edit");
-  const canEditSensitive = canEdit && user.roleCode !== "LOCATION_MANAGER";
+  const canEditSensitive = canEdit && !user.locationScoped;
   const activeQr = employee.qrTokens[0];
 
   return (

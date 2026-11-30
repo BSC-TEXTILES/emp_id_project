@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "../../../lib/db";
-import { handler } from "../../../lib/http";
+import { handler, requireApiUser } from "../../../lib/http";
+import { assertRegistrationInScope } from "../../../lib/scope";
 import { tryReadLocal } from "../../../lib/storage";
 
 function placeholderPhoto(fullName: string): Response {
@@ -26,6 +27,9 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   const { id } = await ctx.params;
   const regId = Number(id);
   if (!regId || isNaN(regId)) return placeholderPhoto("Unknown");
+  // Applicant photographs are personal data: HR access only, within location scope.
+  const user = await requireApiUser("registrations.view");
+  await assertRegistrationInScope(user, regId);
 
   let reg: { photoPath: string | null; fullName: string } | null = null;
   try {

@@ -21,7 +21,7 @@ export default async function QrCardsPage({
 
   const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
   if (locationId) where.locationId = Number(locationId);
-  if (user.roleCode === "LOCATION_MANAGER") where.locationId = user.locationId ?? -1;
+  if (user.locationScoped) where.locationId = user.locationId ?? -1;
   if (q) {
     where.OR = [{ employeeCode: { contains: q } }, { fullName: { contains: q } }];
   }
@@ -46,7 +46,7 @@ export default async function QrCardsPage({
     }),
     prisma.employee.count({ where }),
     prisma.location.findMany({
-      where: user.roleCode === "LOCATION_MANAGER" ? { id: user.locationId ?? -1 } : { isActive: true },
+      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

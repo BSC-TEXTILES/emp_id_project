@@ -2,6 +2,72 @@ import { PrismaClient } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
 import { seedTextileCatalog } from "./catalog-data";
 import { kn } from "../../backend/lib/i18n/dictionary";
+import { ALL_GRANTS, permissionKeysToGrants } from "../../backend/lib/modules";
+
+/** Role templates in "module:action" form. Applied only to roles with no module access yet. */
+const v = (...modules: string[]) => modules.map((m) => `${m}:view`);
+const HR_CORE = [
+  ...v("dashboard", "analytics", "activity", "pending_registrations", "employee_directory", "employee_profile", "employee_documents", "qr_cards", "reports", "notifications", "qr_scanner", "pf_esi", "bank_details", "job_applications"),
+  "registration:create",
+  "employee_profile:edit",
+  "employee_documents:upload",
+  "reports:export",
+  "employee_directory:export",
+];
+const ROLE_TEMPLATES: Record<string, { name: string; description: string; grants: string[] | "ALL" }> = {
+  SUPER_ADMIN: { name: "Super Admin", description: "System-wide authority over every module, user and setting.", grants: "ALL" },
+  ADMIN: {
+    name: "Admin",
+    description: "Administers users, teams, masters and settings. Cannot change Super Admin accounts.",
+    grants: ALL_GRANTS.filter((g) => g !== "roles:manage"),
+  },
+  HR_ADMIN: {
+    name: "HR Manager",
+    description: "Manages employee records, registrations, documents, QR codes and exports.",
+    grants: [
+      ...HR_CORE,
+      "pending_registrations:approve", "employee_directory:create", "employee_profile:delete", "employee_profile:manage",
+      "employee_documents:approve", "employee_documents:delete", "employee_documents:manage", "qr_cards:manage",
+      "pf_esi:edit", "bank_details:edit", "job_applications:approve", "departments:manage", "locations:manage", "teams:view",
+    ],
+  },
+  HR_EXECUTIVE: {
+    name: "HR Executive",
+    description: "Registers employees, updates details, uploads documents and scans QR codes.",
+    grants: [
+      ...v("dashboard", "analytics", "activity", "pending_registrations", "employee_directory", "employee_profile", "employee_documents", "qr_cards", "qr_scanner", "notifications"),
+      "registration:create",
+      "employee_profile:edit",
+      "employee_documents:upload",
+    ],
+  },
+  LOCATION_MANAGER: {
+    name: "Location Manager",
+    description: "Read-only access to employees and documents of the assigned location.",
+    grants: v("dashboard", "employee_directory", "employee_profile", "employee_documents", "qr_cards", "notifications"),
+  },
+  DEPARTMENT_MANAGER: {
+    name: "Department Manager",
+    description: "Views employees, documents and reports for their department.",
+    grants: [...v("dashboard", "analytics", "employee_directory", "employee_profile", "employee_documents", "reports", "notifications")],
+  },
+  TEAM_MANAGER: {
+    name: "Team Manager",
+    description: "Views team information and employee records.",
+    grants: v("dashboard", "activity", "employee_directory", "employee_profile", "teams", "notifications"),
+  },
+  EMPLOYEE: { name: "Employee", description: "Self-service portal only.", grants: v("self_service", "notifications") },
+};
+
+const DEFAULT_TEAMS: { name: string; description: string; grants: string[] }[] = [
+  { name: "IT Team", description: "Systems, devices and access support", grants: ["qr_scanner:view", "qr_cards:view"] },
+  { name: "HR Team", description: "Recruitment, onboarding and employee records", grants: ["pending_registrations:view", "registration:create", "employee_documents:upload"] },
+  { name: "CRM Team", description: "Customer relationship management", grants: [] },
+  { name: "Store Management Team", description: "Store operations and staffing", grants: ["employee_directory:view"] },
+  { name: "Accounts Team", description: "Payroll, PF/ESI and bank records", grants: ["pf_esi:view", "bank_details:view", "reports:view", "reports:export"] },
+  { name: "Operations Team", description: "Day-to-day operations", grants: ["employee_directory:view"] },
+  { name: "Visual Merchandising Team", description: "Store display and merchandising", grants: [] },
+];
 
 const prisma = new PrismaClient();
 
@@ -116,6 +182,30 @@ async function main() {
       data: allPermissions
         .filter((p) => keys.includes(p.key))
         .map((p) => ({ roleId: created.id, permissionId: p.id })),
+    });
+  }
+
+  // Module access templates (non-destructive: never overwrites a role an admin has configured)
+  for (const [code, tpl] of Object.entries(ROLE_TEMPLATES)) {
+    const role = await prisma.role.upsert({
+      where: { code },
+      update: { isSystem: true },
+      create: { code, name: tpl.name, description: tpl.description, isSystem: true },
+    });
+    const configured = await prisma.roleModuleAccess.count({ where: { roleId: role.id } });
+    if (configured > 0) continue;
+    // Existing roles keep the access they had before module permissions existed.
+    const legacy = await prisma.rolePermission.findMany({ where: { roleId: role.id }, select: { permission: { select: { key: true } } } });
+    const fromLegacy = permissionKeysToGrants(legacy.map((l) => l.permission.key));
+    const grants = tpl.grants === "ALL" ? ALL_GRANTS : [...new Set([...tpl.grants, ...fromLegacy])];
+    await prisma.roleModuleAccess.createMany({ data: grants.map((grant) => ({ roleId: role.id, grant })), skipDuplicates: true });
+  }
+
+  for (const team of DEFAULT_TEAMS) {
+    const exists = await prisma.team.findUnique({ where: { name: team.name } });
+    if (exists) continue;
+    await prisma.team.create({
+      data: { name: team.name, description: team.description, moduleAccess: { create: team.grants.map((grant) => ({ grant })) } },
     });
   }
 

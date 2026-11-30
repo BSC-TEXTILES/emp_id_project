@@ -16,6 +16,7 @@ import {
   ShieldCheck, 
   Loader2
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 interface EmployeePortalData {
   employee: {
@@ -626,7 +627,9 @@ export function EmployeePortalView() {
           <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
             {/* ID Card Header */}
             <div className="bg-gradient-to-r from-blue-900 to-indigo-900 p-5 text-center text-white">
-              <div className="text-xs tracking-widest uppercase font-extrabold text-blue-200">BSC TEXTILES</div>
+              <div className="mx-auto mb-2 w-fit rounded-lg bg-white px-3 py-1.5">
+                <BrandLogo className="h-9" />
+              </div>
               <div className="text-sm font-bold mt-0.5">OFFICIAL EMPLOYEE ID CARD</div>
             </div>
 

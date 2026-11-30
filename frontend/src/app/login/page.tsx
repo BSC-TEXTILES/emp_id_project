@@ -6,6 +6,7 @@ import { getSettings } from "@bsc/backend/lib/settings";
 import { LoginForm, type DemoAccount } from "@/components/auth/login-form";
 import { getI18n } from "@bsc/backend/lib/i18n/server";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +41,8 @@ export default async function LoginPage() {
         <div>
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-lg font-bold tracking-tight ring-1 ring-white/20">
-                BSC
+              <div className="rounded-xl bg-white px-3 py-2 shadow-sm ring-1 ring-white/20">
+                <BrandLogo className="h-10 sm:h-12" priority />
               </div>
               <div>
                 <p className="text-lg font-semibold leading-tight">{settings.companyName}</p>
@@ -85,9 +86,7 @@ export default async function LoginPage() {
         <div className="w-full max-w-md">
           <div className="mb-6 lg:hidden">
             <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-800 text-xs font-bold text-white">
-                BSC
-              </div>
+              <BrandLogo className="h-10" priority />
               <p className="text-sm font-semibold text-slate-900">{settings.companyName}</p>
             </div>
           </div>

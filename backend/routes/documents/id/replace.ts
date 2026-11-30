@@ -1,3 +1,4 @@
+import { assertDocumentInScope } from "../../../lib/scope";
 import { NextRequest } from "next/server";
 import { prisma } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
@@ -7,6 +8,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
   const user = await requireApiUser("documents.upload");
   const params = await ctx.params;
   const id = Number(params.id);
+  await assertDocumentInScope(user, id);
 
   const current = await prisma.employeeDocument.findUnique({
     where: { id },

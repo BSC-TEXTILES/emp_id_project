@@ -46,11 +46,12 @@ export default async function DashboardPage({
     ...(departmentId ? { departmentId: Number(departmentId) } : {}),
     ...(locationId ? { locationId: Number(locationId) } : {}),
   };
-  if (user.roleCode === "LOCATION_MANAGER") employeeWhere.locationId = user.locationId ?? -1;
+  if (user.locationScoped) employeeWhere.locationId = user.locationId ?? -1;
 
   const registrationWhere: Prisma.EmployeeRegistrationWhereInput = {};
   if (departmentId) registrationWhere.departmentId = Number(departmentId);
   if (locationId) registrationWhere.locationId = Number(locationId);
+  if (user.locationScoped) registrationWhere.locationId = user.locationId ?? -1;
   if (from || to) {
     registrationWhere.createdAt = {
       ...(from ? { gte: new Date(from) } : {}),
@@ -125,15 +126,15 @@ export default async function DashboardPage({
     prisma.employee.count({ where: { ...employeeWhere, documents: { none: { isCurrent: true } } } }),
     prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.location.findMany({
-      where: user.roleCode === "LOCATION_MANAGER" ? { id: user.locationId ?? -1 } : { isActive: true },
+      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    prisma.employeePfDetail.count(),
-    prisma.employeeEsiDetail.count(),
-    prisma.employeeBankDetail.count({ where: { verificationStatus: "VERIFIED" } }),
+    prisma.employeePfDetail.count({ where: { employee: { is: employeeWhere } } }),
+    prisma.employeeEsiDetail.count({ where: { employee: { is: employeeWhere } } }),
+    prisma.employeeBankDetail.count({ where: { verificationStatus: "VERIFIED", employee: { is: employeeWhere } } }),
     prisma.jobApplication.count(),
-    prisma.employeeQrToken.count({ where: { revokedAt: null } }),
+    prisma.employeeQrToken.count({ where: { revokedAt: null, employee: { is: employeeWhere } } }),
   ]);
 
   const departmentNames = await prisma.department.findMany({ select: { id: true, name: true } });
@@ -143,19 +144,19 @@ export default async function DashboardPage({
   const maxDept = Math.max(1, ...byDepartment.map((d) => d._count._all));
 
   const cards = [
-    { label: "Total employees", value: total, icon: Users, tone: "bg-brand-50 text-brand-700", href: "/dashboard/employees" },
-    { label: "Active employees", value: active, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/employees?statusCode=ACTIVE" },
-    { label: "Pending registrations", value: pendingRegs, icon: ClipboardList, tone: "bg-amber-50 text-amber-700", href: "/dashboard/registrations?status=PENDING" },
-    { label: "Approved registrations", value: approvedRegs, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/registrations?status=APPROVED" },
-    { label: "Rejected registrations", value: rejectedRegs, icon: XCircle, tone: "bg-red-50 text-red-700", href: "/dashboard/registrations?status=REJECTED" },
-    { label: "Documents pending verification", value: pendingDocs, icon: FolderOpen, tone: "bg-amber-50 text-amber-700", href: "/dashboard/documents?status=PENDING" },
-    { label: "Employees without documents", value: employeesWithoutDocs, icon: FileWarning, tone: "bg-red-50 text-red-700", href: "/dashboard/documents" },
-    { label: "PF Enrolled", value: pfCount, icon: ShieldCheck, tone: "bg-indigo-50 text-indigo-700", href: "/dashboard/pf-esi" },
-    { label: "ESI Enrolled", value: esiCount, icon: ShieldCheck, tone: "bg-cyan-50 text-cyan-700", href: "/dashboard/pf-esi" },
-    { label: "Bank Accounts Verified", value: bankVerifiedCount, icon: CreditCard, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/bank-details" },
-    { label: "Job Applications", value: jobAppsCount, icon: Briefcase, tone: "bg-blue-50 text-blue-700", href: "/dashboard/job-applications" },
-    { label: "QR Codes Active", value: qrGeneratedCount, icon: QrCode, tone: "bg-purple-50 text-purple-700", href: "/dashboard/employees" },
-    { label: "Inactive employees", value: inactive, icon: UserX, tone: "bg-slate-100 text-slate-600", href: "/dashboard/employees?statusCode=INACTIVE" },
+    { permission: "employees.view", label: "Total employees", value: total, icon: Users, tone: "bg-brand-50 text-brand-700", href: "/dashboard/employees" },
+    { permission: "employees.view", label: "Active employees", value: active, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/employees?statusCode=ACTIVE" },
+    { permission: "registrations.view", label: "Pending registrations", value: pendingRegs, icon: ClipboardList, tone: "bg-amber-50 text-amber-700", href: "/dashboard/registrations?status=PENDING" },
+    { permission: "registrations.view", label: "Approved registrations", value: approvedRegs, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/registrations?status=APPROVED" },
+    { permission: "registrations.view", label: "Rejected registrations", value: rejectedRegs, icon: XCircle, tone: "bg-red-50 text-red-700", href: "/dashboard/registrations?status=REJECTED" },
+    { permission: "documents.view", label: "Documents pending verification", value: pendingDocs, icon: FolderOpen, tone: "bg-amber-50 text-amber-700", href: "/dashboard/documents?status=PENDING" },
+    { permission: "documents.view", label: "Employees without documents", value: employeesWithoutDocs, icon: FileWarning, tone: "bg-red-50 text-red-700", href: "/dashboard/documents" },
+    { permission: "pf_esi.view", label: "PF Enrolled", value: pfCount, icon: ShieldCheck, tone: "bg-indigo-50 text-indigo-700", href: "/dashboard/pf-esi" },
+    { permission: "pf_esi.view", label: "ESI Enrolled", value: esiCount, icon: ShieldCheck, tone: "bg-cyan-50 text-cyan-700", href: "/dashboard/pf-esi" },
+    { permission: "bank.view", label: "Bank Accounts Verified", value: bankVerifiedCount, icon: CreditCard, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/bank-details" },
+    { permission: "job_applications.view", label: "Job Applications", value: jobAppsCount, icon: Briefcase, tone: "bg-blue-50 text-blue-700", href: "/dashboard/job-applications" },
+    { permission: "qr.view", label: "QR Codes Active", value: qrGeneratedCount, icon: QrCode, tone: "bg-purple-50 text-purple-700", href: "/dashboard/employees" },
+    { permission: "employees.view", label: "Inactive employees", value: inactive, icon: UserX, tone: "bg-slate-100 text-slate-600", href: "/dashboard/employees?statusCode=INACTIVE" },
   ];
 
   return (
@@ -174,12 +175,12 @@ export default async function DashboardPage({
 
       {denied ? (
         <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-          <AlertCircle className="h-4 w-4" /> Your role does not have access to that module.
+          <AlertCircle className="h-4 w-4" /> You do not have access to that module. Ask an administrator if you need it.
         </div>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((card) => (
+        {cards.filter((card) => can(user, card.permission)).map((card) => (
           <Link key={card.label} href={card.href} className="card p-4 transition hover:border-brand-200 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
@@ -194,6 +195,7 @@ export default async function DashboardPage({
         ))}
       </div>
 
+      {can(user, "analytics.view") ? (
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Employees by department" description="Top departments by headcount" />
@@ -232,8 +234,11 @@ export default async function DashboardPage({
           </div>
         </Card>
       </div>
+      ) : null}
 
+      {can(user, "activity.view") ? (
       <div className="grid gap-4 lg:grid-cols-2">
+        {can(user, "employees.view") ? (
         <Card>
           <CardHeader
             title="Recently registered employees"
@@ -264,7 +269,9 @@ export default async function DashboardPage({
             <EmptyState title="No employees yet" description="Approved registrations will appear here." />
           )}
         </Card>
+        ) : null}
 
+        {can(user, "registrations.view") ? (
         <Card>
           <CardHeader
             title="Pending registrations"
@@ -295,7 +302,9 @@ export default async function DashboardPage({
             <EmptyState title="No pending registrations" description="New employee submissions will appear here for verification." />
           )}
         </Card>
+        ) : null}
       </div>
+      ) : null}
     </div>
   );
 }

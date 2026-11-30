@@ -1,3 +1,4 @@
+import { assertEmployeeIdInScope } from "../../lib/scope";
 import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
@@ -7,6 +8,7 @@ export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Reco
   const user = await requireApiUser("bank.view");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
+  await assertEmployeeIdInScope(user, employeeId);
 
   const canViewUnmasked = user.permissions.includes("bank.view_unmasked") || user.roleCode === "SUPER_ADMIN";
 
@@ -57,9 +59,10 @@ export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Reco
 });
 
 export const PUT = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
-  await requireApiUser("bank.manage");
+  const user = await requireApiUser("bank.manage");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
+  await assertEmployeeIdInScope(user, employeeId);
 
   const body = (await req.json()) as any;
   const { bankName, accountHolderName, accountNumber, ifscCode, branchName, accountType } = body;

@@ -1,3 +1,4 @@
+import { BRAND as BRAND_ASSETS, loadLogoPng } from "../brand";
 import { exportPhoto } from "./photo";
 import { PDFDocument, PDFFont, rgb, StandardFonts } from "pdf-lib";
 import QRCode from "qrcode";
@@ -312,14 +313,22 @@ export async function createEmployeeCardPdf(options: {
     const fitted = Math.min(size, (w - 20) / Math.max(1, face.widthOfTextAtSize(text, 1)));
     page.drawText(text, { x: (w - face.widthOfTextAtSize(text, fitted)) / 2, y, size: fitted, font: face, color });
   }
+  // Official logo (backend/lib/brand.ts). 84pt wide keeps it clear of the corner
+  // triangle; its bottom edge (h - 58) stays above the department line (h - 72).
+  const logoBytes = await loadLogoPng();
+  const logo = logoBytes ? await doc.embedPng(logoBytes) : null;
+  const logoW = 84, logoH = logoW / BRAND_ASSETS.aspect;
   for (const page of [front, back]) {
     page.drawRectangle({ x: 0, y: 0, width: w, height: h, color: rgb(1,1,1) });
     page.drawSvgPath('M 0 0 L 42 0 L 0 42 Z', { x: 0, y: h, color: navy });
     page.drawSvgPath('M 0 0 L 7 0 L 0 7 Z', { x: 0, y: h - 40, color: red });
     page.drawRectangle({ x: 0, y: 0, width: w, height: 18, color: navy });
-    centered(page, 'BSC', h - 40, 30, serif, red);
-    centered(page, 'T E X T I L E S', h - 51, 9, bold);
-    centered(page, 'SINCE 1938', h - 59, 4.5);
+    if (logo) {
+      page.drawImage(logo, { x: (w - logoW) / 2, y: h - 12 - logoH, width: logoW, height: logoH });
+    } else {
+      centered(page, 'BSC', h - 40, 30, serif, red);
+      centered(page, 'SINCE 1938', h - 52, 5);
+    }
   }
   centered(front, options.employee.department ?? '', h - 72, 6, bold);
   if (options.photo) {
@@ -342,4 +351,7 @@ export async function createEmployeeCardPdf(options: {
   return doc.save();
 }
 
-async function embedPhoto(doc: PDFDocument, photo: Buffer) { const bytes = await exportPhoto(photo); return bytes[0] === 0xff ? doc.embedJpg(bytes) : doc.embedPng(bytes); }
+async function embedPhoto(doc: PDFDocument, photo: Buffer) {
+  const { buffer, extension } = await exportPhoto(photo);
+  return extension === "jpeg" ? doc.embedJpg(buffer) : doc.embedPng(buffer);
+}

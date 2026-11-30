@@ -12,32 +12,38 @@ if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
 
 let syncStarted = false;
 
+async function columnExists(table: string, column: string): Promise<boolean> {
+  const rows = await prisma.$queryRawUnsafe<{ n: bigint }[]>(
+    "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+    table,
+    column,
+  );
+  return Number(rows[0]?.n ?? 0) > 0;
+}
+
+async function addColumn(table: string, column: string, definition: string) {
+  if (!(await columnExists(table, column))) {
+    await prisma.$executeRawUnsafe(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+  }
+}
+
+const CHARSET = "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci";
+
 /**
- * Self-healing schema sync: automatically applies new columns and tables to the
- * live MySQL database if migrations were skipped during build. Safe and idempotent.
+ * Safety net for deployments where `prisma migrate deploy` could not run
+ * during the build: adds missing columns and tables (never drops anything).
+ * The migrations in database/migrations remain the source of truth.
  */
 export async function ensureDbSynced(): Promise<void> {
   if (syncStarted) return;
   syncStarted = true;
 
   try {
-    // 1. Ensure new columns on employees table
-    await prisma.$executeRawUnsafe(
-      "ALTER TABLE `employees` ADD COLUMN `certifications` TEXT NULL"
-    ).catch(() => undefined);
-    await prisma.$executeRawUnsafe(
-      "ALTER TABLE `employees` ADD COLUMN `otherInformation` TEXT NULL"
-    ).catch(() => undefined);
+    for (const table of ["employees", "employee_registrations"]) {
+      await addColumn(table, "certifications", "TEXT NULL");
+      await addColumn(table, "otherInformation", "TEXT NULL");
+    }
 
-    // 2. Ensure new columns on employee_registrations table
-    await prisma.$executeRawUnsafe(
-      "ALTER TABLE `employee_registrations` ADD COLUMN `certifications` TEXT NULL"
-    ).catch(() => undefined);
-    await prisma.$executeRawUnsafe(
-      "ALTER TABLE `employee_registrations` ADD COLUMN `otherInformation` TEXT NULL"
-    ).catch(() => undefined);
-
-    // 3. Ensure registration_documents table exists
     await prisma.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`registration_documents\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,
@@ -51,10 +57,66 @@ export async function ensureDbSynced(): Promise<void> {
         \`uploadedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
         INDEX \`registration_documents_registrationId_idx\`(\`registrationId\`),
         PRIMARY KEY (\`id\`)
-      ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    `).catch(() => undefined);
-  } catch {
-    // Ignore errors during build or when database is unreachable
+      ) ${CHARSET}`);
+
+    // Role, team and individual module access (migration 20261202000000).
+    await addColumn("roles", "isSystem", "BOOLEAN NOT NULL DEFAULT false");
+    await addColumn("users", "teamId", "INTEGER NULL");
+    await addColumn("users", "departmentId", "INTEGER NULL");
+    await addColumn("users", "reportingManagerId", "INTEGER NULL");
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`teams\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`name\` VARCHAR(80) NOT NULL,
+        \`description\` VARCHAR(255) NULL,
+        \`managerId\` INTEGER NULL,
+        \`isActive\` BOOLEAN NOT NULL DEFAULT true,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE INDEX \`teams_name_key\`(\`name\`),
+        INDEX \`teams_managerId_idx\`(\`managerId\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`role_module_access\` (
+        \`roleId\` INTEGER NOT NULL,
+        \`grant\` VARCHAR(60) NOT NULL,
+        PRIMARY KEY (\`roleId\`, \`grant\`)
+      ) ${CHARSET}`);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`team_module_access\` (
+        \`teamId\` INTEGER NOT NULL,
+        \`grant\` VARCHAR(60) NOT NULL,
+        PRIMARY KEY (\`teamId\`, \`grant\`)
+      ) ${CHARSET}`);
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`user_module_access\` (
+        \`userId\` INTEGER NOT NULL,
+        \`grant\` VARCHAR(60) NOT NULL,
+        \`effect\` ENUM('GRANT', 'DENY') NOT NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (\`userId\`, \`grant\`)
+      ) ${CHARSET}`);
+
+    // If roles have never been given module access (seed did not run), carry
+    // over their previous permissions so nobody loses access.
+    if ((await prisma.roleModuleAccess.count()) === 0) {
+      const { permissionKeysToGrants, ALL_GRANTS } = await import("./modules");
+      const roles = await prisma.role.findMany({
+        select: { id: true, code: true, permissions: { select: { permission: { select: { key: true } } } } },
+      });
+      for (const role of roles) {
+        const grants =
+          role.code === "SUPER_ADMIN" ? ALL_GRANTS : permissionKeysToGrants(role.permissions.map((p) => p.permission.key));
+        if (grants.length) {
+          await prisma.roleModuleAccess.createMany({ data: grants.map((grant) => ({ roleId: role.id, grant })), skipDuplicates: true });
+        }
+      }
+    }
+  } catch (error) {
+    // Database unreachable (e.g. during build); the next server start retries.
+    syncStarted = false;
+    if (process.env.NODE_ENV !== "production") console.warn("[db] schema sync skipped:", (error as Error).message);
   }
 }
 
@@ -62,4 +124,3 @@ export async function ensureDbSynced(): Promise<void> {
 if (typeof window === "undefined") {
   ensureDbSynced().catch(() => undefined);
 }
-

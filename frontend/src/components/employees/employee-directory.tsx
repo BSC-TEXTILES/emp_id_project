@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   Download,
   FileDown,
+  FileSpreadsheet,
   FileText,
   IdCard,
   LayoutGrid,
@@ -14,10 +15,12 @@ import {
   QrCode,
   Search,
   SlidersHorizontal,
+  Table2,
   Trash2,
   Users,
   X,
 } from "lucide-react";
+import { CsvImportDialog } from "@/components/employees/csv-import-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -161,6 +164,34 @@ export function EmployeeDirectory({
               <span className="ml-1 rounded-full bg-brand-700 px-1.5 text-[10px] font-semibold text-white">{activeFilters}</span>
             ) : null}
           </Button>
+
+          {permissions.export ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <a
+                href={`/api/exports?report=master&format=csv${Object.entries(filters).filter(([_, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-emerald-700 shadow-sm"
+                title="Export Master Report as CSV"
+              >
+                <Table2 className="h-3.5 w-3.5 text-emerald-600" /> CSV
+              </a>
+              <a
+                href={`/api/exports?report=master&format=xlsx${Object.entries(filters).filter(([_, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-green-800 shadow-sm"
+                title="Export Master Workbook with embedded photos as Excel"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-green-700" /> Excel
+              </a>
+              <a
+                href={`/api/exports?report=master&format=zip${Object.entries(filters).filter(([_, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 shadow-sm"
+                title="Download complete Master Export (CSV, Excel, Photos, Documents, Manifest)"
+              >
+                <Download className="h-3.5 w-3.5 text-emerald-700" /> ZIP Package
+              </a>
+            </div>
+          ) : null}
+
+          {permissions.edit ? <CsvImportDialog canImport={permissions.edit} /> : null}
           <div className="ml-auto flex overflow-hidden rounded-lg border border-slate-300">
             <button
               onClick={() => setView("table")}

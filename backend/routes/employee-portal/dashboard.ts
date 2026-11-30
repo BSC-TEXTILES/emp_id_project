@@ -3,7 +3,7 @@ import { prisma } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 
 export const GET = handler(async (_req: NextRequest) => {
-  const user = await requireApiUser();
+  const user = await requireApiUser("employee.self_service");
 
   // Find linked employee
   let employee = null;

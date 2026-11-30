@@ -52,7 +52,7 @@ function buildEmployeeWhere(user: SessionUser, p: URLSearchParams): Prisma.Emplo
   if (sectionId) where.sectionId = Number(sectionId);
   if (designationId) where.designationId = Number(designationId);
   if (locationId) where.locationId = Number(locationId);
-  if (user.roleCode === "LOCATION_MANAGER") where.locationId = user.locationId ?? -1;
+  if (user.locationScoped) where.locationId = user.locationId ?? -1;
   if (statusCode) where.statusCode = statusCode;
   if (from || to) {
     where.joiningDate = {
@@ -90,7 +90,7 @@ export async function loadFullEmployees(user: SessionUser, p: URLSearchParams) {
       esiDetail: { include: { verifiedBy: true } },
       bankDetail: { include: { verifiedBy: true } },
       qrTokens: { where: { isActive: true }, take: 1 },
-      documents: { where: { isCurrent: true } },
+      documents: { where: { isCurrent: true }, include: { category: true } },
     },
   });
 }
@@ -259,106 +259,121 @@ export const GET = handler(async (req: NextRequest) => {
     // 1. Comprehensive Employee Master Report (ALL fields in MySQL)
     const rows = await loadFullEmployees(user, p);
     const columns: Column[] = [
-      { header: "Employee ID", key: "employeeCode", width: 85 },
-      { header: "Full Name", key: "fullName", width: 130 },
-      { header: "Father's Name", key: "fatherName", width: 110 },
-      { header: "Mother's Name", key: "motherName", width: 100 },
-      { header: "Date of Birth", key: "dateOfBirth", width: 85 },
-      { header: "Gender", key: "gender", width: 60 },
-      { header: "Blood Group", key: "bloodGroup", width: 60 },
-      { header: "Marital Status", key: "maritalStatus", width: 75 },
-      { header: "Photo Reference", key: "photoStatus", width: 80 },
-      { header: "Mobile Number", key: "mobile", width: 90 },
-      { header: "Alternate Mobile", key: "altMobile", width: 90 },
-      { header: "Email Address", key: "email", width: 130 },
-      { header: "Permanent Address", key: "permanentAddress", width: 160 },
-      { header: "Permanent District", key: "district", width: 90 },
-      { header: "Permanent State", key: "state", width: 85 },
-      { header: "Permanent PIN", key: "pincode", width: 65 },
-      { header: "Present Address", key: "presentAddress", width: 160 },
-      { header: "Store Location", key: "location", width: 95 },
-      { header: "Store Code", key: "locationCode", width: 65 },
-      { header: "Floor", key: "floor", width: 70 },
-      { header: "Department", key: "department", width: 100 },
-      { header: "Section", key: "section", width: 90 },
-      { header: "Subsection", key: "subsection", width: 85 },
-      { header: "Designation", key: "designation", width: 105 },
-      { header: "Employment Type", key: "employmentType", width: 85 },
-      { header: "Joining Date", key: "joiningDate", width: 85 },
-      { header: "Status", key: "status", width: 70 },
-      { header: "Reporting Manager", key: "manager", width: 110 },
-      { header: "Highest Qualification", key: "qualification", width: 100 },
-      { header: "Total Experience", key: "experience", width: 80 },
-      { header: "Previous Company", key: "prevCompany", width: 100 },
-      { header: "Emergency Contact", key: "emergencyName", width: 100 },
-      { header: "Emergency Mobile", key: "emergencyPhone", width: 90 },
-      { header: "PF UAN", key: "uan", width: 90 },
-      { header: "PF Member ID", key: "pfMemberId", width: 90 },
-      { header: "PF Status", key: "pfStatus", width: 75 },
-      { header: "ESIC Number", key: "esic", width: 90 },
-      { header: "ESI Eligible", key: "esiEligible", width: 70 },
-      { header: "ESI Status", key: "esiStatus", width: 75 },
-      { header: "Bank Name", key: "bankName", width: 100 },
-      { header: "Account Holder", key: "accountHolder", width: 110 },
-      { header: "Account Number (Masked)", key: "accountNumber", width: 100 },
-      { header: "IFSC Code", key: "ifscCode", width: 80 },
-      { header: "Branch", key: "branch", width: 85 },
-      { header: "Bank Verification", key: "bankStatus", width: 80 },
-      { header: "Active QR Code", key: "qrStatus", width: 75 },
-      { header: "Documents Count", key: "docCount", width: 65 },
-      { header: "Created Date", key: "createdAt", width: 85 },
+      { header: "Employee ID", key: "employeeCode", width: 16 },
+      { header: "Photograph", key: "photo", width: 16 },
+      { header: "Full Name", key: "fullName", width: 24 },
+      { header: "Father's Name", key: "fatherName", width: 22 },
+      { header: "Mother's Name", key: "motherName", width: 20 },
+      { header: "Date of Birth", key: "dateOfBirth", width: 16 },
+      { header: "Gender", key: "gender", width: 12 },
+      { header: "Blood Group", key: "bloodGroup", width: 12 },
+      { header: "Marital Status", key: "maritalStatus", width: 15 },
+      { header: "Mobile Number", key: "mobile", width: 18 },
+      { header: "Alternate Mobile", key: "altMobile", width: 18 },
+      { header: "Email Address", key: "email", width: 26 },
+      { header: "Permanent Address", key: "permanentAddress", width: 34 },
+      { header: "Permanent District", key: "district", width: 20 },
+      { header: "Permanent State", key: "state", width: 18 },
+      { header: "Permanent PIN", key: "pincode", width: 15 },
+      { header: "Present Address", key: "presentAddress", width: 34 },
+      { header: "Location (Showroom)", key: "location", width: 22 },
+      { header: "Location Code", key: "locationCode", width: 15 },
+      { header: "Department", key: "department", width: 22 },
+      { header: "Section", key: "section", width: 20 },
+      { header: "Subsection", key: "subsection", width: 20 },
+      { header: "Designation", key: "designation", width: 24 },
+      { header: "Employment Type", key: "employmentType", width: 18 },
+      { header: "Joining Date", key: "joiningDate", width: 16 },
+      { header: "Employment Status", key: "status", width: 16 },
+      { header: "Reporting Manager", key: "manager", width: 22 },
+      { header: "Highest Qualification", key: "qualification", width: 22 },
+      { header: "Education Details", key: "educationDetails", width: 26 },
+      { header: "Total Experience", key: "experience", width: 18 },
+      { header: "Previous Company", key: "prevCompany", width: 22 },
+      { header: "Previous Experience", key: "previousExperience", width: 24 },
+      { header: "Skills", key: "skills", width: 24 },
+      { header: "Certifications", key: "certifications", width: 22 },
+      { header: "Other Information", key: "otherInformation", width: 22 },
+      { header: "Emergency Contact", key: "emergencyName", width: 22 },
+      { header: "Emergency Mobile", key: "emergencyPhone", width: 18 },
+      { header: "Emergency Relation", key: "emergencyRelation", width: 18 },
+      { header: "PF UAN", key: "uan", width: 18 },
+      { header: "PF Member ID", key: "pfMemberId", width: 22 },
+      { header: "PF Status", key: "pfStatus", width: 16 },
+      { header: "ESIC Number", key: "esic", width: 20 },
+      { header: "ESI Eligibility", key: "esiEligible", width: 16 },
+      { header: "ESI Status", key: "esiStatus", width: 16 },
+      { header: "Bank Name", key: "bankName", width: 22 },
+      { header: "Account Holder Name", key: "accountHolder", width: 24 },
+      { header: "Account Number", key: "accountNumber", width: 22 },
+      { header: "IFSC Code", key: "ifscCode", width: 16 },
+      { header: "Branch Name", key: "branch", width: 20 },
+      { header: "Bank Verification", key: "bankStatus", width: 18 },
+      { header: "Active QR Status", key: "qrStatus", width: 16 },
+      { header: "Document Count", key: "docCount", width: 15 },
+      { header: "Created Date", key: "createdAt", width: 18 },
+      { header: "Updated Date", key: "updatedAt", width: 18 },
     ];
 
-    const data = rows.map((r) => ({
-      employeeCode: r.employeeCode,
-      fullName: r.fullName,
-      fatherName: r.fatherName,
-      motherName: r.motherName ?? "",
-      dateOfBirth: formatDate(r.dateOfBirth),
-      gender: r.gender ?? "",
-      bloodGroup: r.bloodGroup ?? "",
-      maritalStatus: r.maritalStatus ?? "",
-      photoStatus: r.photoPath ? "Available" : "Not uploaded",
-      mobile: r.mobile,
-      altMobile: r.altMobile ?? "",
-      email: r.email ?? "",
-      permanentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "permanent")) || r.permanentAddress || "",
-      district: r.district ?? "",
-      state: r.state ?? "",
-      pincode: r.pincode ?? "",
-      presentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "present")) || r.currentAddress || "",
-      location: r.location?.name ?? "",
-      locationCode: r.location?.code ?? "",
-      floor: r.floor?.name ?? r.assignedFloor ?? "",
-      department: r.department?.name ?? "",
-      section: r.section?.name ?? "",
-      subsection: r.subsection?.name ?? "",
-      designation: r.designation?.name ?? "",
-      employmentType: r.employmentType?.name ?? "",
-      joiningDate: formatDate(r.joiningDate),
-      status: r.status.name,
-      manager: r.reportingManager?.name ?? "",
-      qualification: r.highestQualification ?? "",
-      experience: r.totalExperience ?? "",
-      prevCompany: r.previousCompany ?? "",
-      emergencyName: r.emergencyContactName ?? "",
-      emergencyPhone: r.emergencyContactPhone ?? "",
-      uan: r.uanNumber || r.pfDetail?.uanNumber || "",
-      pfMemberId: r.pfMemberId || r.pfDetail?.pfMemberId || "",
-      pfStatus: r.pfDetail?.verificationStatus ?? (r.uanNumber ? "RECORDED" : "—"),
-      esic: r.esicNumber || r.esiDetail?.esicNumber || "",
-      esiEligible: r.esiDetail?.isEligible !== false ? "Yes" : "No",
-      esiStatus: r.esiDetail?.verificationStatus ?? (r.esicNumber ? "RECORDED" : "—"),
-      bankName: r.bankName || r.bankDetail?.bankName || "",
-      accountHolder: r.accountHolderName || r.bankDetail?.accountHolderName || "",
-      accountNumber: r.bankDetail?.accountNumberMasked || maskAccount(decryptSecret(r.accountNumberEnc)) || "",
-      ifscCode: r.ifscCode || r.bankDetail?.ifscCode || "",
-      branch: r.branch || r.bankDetail?.branchName || "",
-      bankStatus: r.bankDetail?.verificationStatus ?? (r.bankName ? "RECORDED" : "—"),
-      qrStatus: r.qrTokens.length ? "Active" : "Not Issued",
-      docCount: String(r.documents.length),
-      createdAt: formatDate(r.createdAt),
-    }));
+    const data = rows.map((r) => {
+      const ext = r.photoPath ? r.photoPath.split(".").pop() || "jpg" : "jpg";
+      return {
+        employeeCode: r.employeeCode,
+        photo: r.photoPath ? `photos/${r.employeeCode}.${ext}` : "Not Available",
+        fullName: r.fullName,
+        fatherName: r.fatherName,
+        motherName: r.motherName ?? "",
+        dateOfBirth: formatDate(r.dateOfBirth),
+        gender: r.gender ?? "",
+        bloodGroup: r.bloodGroup ?? "",
+        maritalStatus: r.maritalStatus ?? "",
+        mobile: r.mobile,
+        altMobile: r.altMobile ?? "",
+        email: r.email ?? "",
+        permanentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "permanent")) || r.permanentAddress || "",
+        district: r.district ?? "",
+        state: r.state ?? "",
+        pincode: r.pincode ?? "",
+        presentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "present")) || r.currentAddress || "",
+        location: r.location?.name ?? "",
+        locationCode: r.location?.code ?? "",
+        department: r.department?.name ?? "",
+        section: r.section?.name ?? "",
+        subsection: r.subsection?.name ?? "",
+        designation: r.designation?.name ?? "",
+        employmentType: r.employmentType?.name ?? "",
+        joiningDate: formatDate(r.joiningDate),
+        status: r.status.name,
+        manager: r.reportingManager?.name ?? "",
+        qualification: r.highestQualification ?? "",
+        educationDetails: r.educationDetails ?? "",
+        experience: r.totalExperience ?? "",
+        prevCompany: r.previousCompany ?? "",
+        previousExperience: r.previousExperience ?? "",
+        skills: r.skills ?? "",
+        certifications: r.certifications ?? "",
+        otherInformation: r.otherInformation ?? "",
+        emergencyName: r.emergencyContactName ?? "",
+        emergencyPhone: r.emergencyContactPhone ?? "",
+        emergencyRelation: r.emergencyContactRelation ?? "",
+        uan: r.uanNumber || r.pfDetail?.uanNumber || "",
+        pfMemberId: r.pfMemberId || r.pfDetail?.pfMemberId || "",
+        pfStatus: r.pfDetail?.verificationStatus ?? (r.uanNumber ? "RECORDED" : "—"),
+        esic: r.esicNumber || r.esiDetail?.esicNumber || "",
+        esiEligible: r.esiDetail?.isEligible !== false ? "Yes" : "No",
+        esiStatus: r.esiDetail?.verificationStatus ?? (r.esicNumber ? "RECORDED" : "—"),
+        bankName: r.bankName || r.bankDetail?.bankName || "",
+        accountHolder: r.accountHolderName || r.bankDetail?.accountHolderName || "",
+        accountNumber: r.bankDetail?.accountNumberMasked || maskAccount(decryptSecret(r.accountNumberEnc)) || "",
+        ifscCode: r.ifscCode || r.bankDetail?.ifscCode || "",
+        branch: r.branch || r.bankDetail?.branchName || "",
+        bankStatus: r.bankDetail?.verificationStatus ?? (r.bankName ? "RECORDED" : "—"),
+        qrStatus: r.qrTokens.length ? "Active" : "Not Issued",
+        docCount: String(r.documents.length),
+        createdAt: formatDate(r.createdAt),
+        updatedAt: formatDate(r.updatedAt),
+      };
+    });
 
     table = { columns, data };
     title = "BSC Textiles — Employee Master Report";
@@ -717,73 +732,265 @@ export const GET = handler(async (req: NextRequest) => {
     );
   }
   if (format === "xlsx") {
-    // Load employee photos for master and idcard reports
-    let photoData: Map<number, Uint8Array> | undefined;
-    let photoColumnKey: string | undefined;
-    
-    if ((report === "master" || report === "employees" || report === "idcard" || report === "id-card-details") && table.data.length > 0) {
-      const rows = await loadFullEmployees(user, p);
-      const photosById = await loadEmployeePhotos(rows.map(r => r.id));
-      photoData = new Map(rows.map((row, index) => [index + 1, photosById.get(row.id)]).filter((entry): entry is [number, Uint8Array] => entry[1] instanceof Uint8Array));
-      photoColumnKey = "photoStatus"; // Embed in the photo status column
-    }
-    
-    const buffer = await createWorkbook(
-      [{
-        name: title.slice(0, 28),
-        columns: table.columns.map((c) => ({ header: c.header, key: c.key })),
+    const rows = await loadFullEmployees(user, p);
+    const photosById = await loadEmployeePhotos(rows.map((r) => r.id));
+    const photoData = new Map<number, Uint8Array>();
+    rows.forEach((r, idx) => {
+      const buf = photosById.get(r.id);
+      if (buf) photoData.set(idx + 1, buf);
+    });
+
+    if (report === "master" || report === "employees") {
+      // 4 Comprehensive Worksheets for Master Report
+      const categoriesCount = await prisma.documentCategory.count({ where: { isActive: true } });
+
+      // Sheet 1: Master Report
+      const sheet1 = {
+        name: "Employee Master Report",
+        columns: table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width })),
         rows: table.data,
-        photoColumnKey,
+        photoColumnKey: "photo",
         photoData,
-      }],
+        rowHeight: 65,
+        freezeCols: 3,
+      };
+
+      // Sheet 2: Photo & Profile Gallery
+      const sheet2 = {
+        name: "Photo & Profile Gallery",
+        columns: [
+          { header: "Employee ID", key: "employeeCode", width: 16 },
+          { header: "Photograph", key: "photo", width: 16 },
+          { header: "Full Name", key: "fullName", width: 24 },
+          { header: "Department", key: "department", width: 22 },
+          { header: "Designation", key: "designation", width: 24 },
+          { header: "Location", key: "location", width: 22 },
+          { header: "Mobile", key: "mobile", width: 18 },
+          { header: "Email", key: "email", width: 26 },
+          { header: "Status", key: "status", width: 16 },
+          { header: "QR Status", key: "qrStatus", width: 16 },
+        ],
+        rows: table.data.map((r) => ({
+          employeeCode: r.employeeCode,
+          photo: "",
+          fullName: r.fullName,
+          department: r.department,
+          designation: r.designation,
+          location: r.location,
+          mobile: r.mobile,
+          email: r.email,
+          status: r.status,
+          qrStatus: r.qrStatus,
+        })),
+        photoColumnKey: "photo",
+        photoData,
+        rowHeight: 65,
+        freezeCols: 3,
+      };
+
+      // Sheet 3: Documents Compliance Summary
+      const sheet3 = {
+        name: "Documents Summary",
+        columns: [
+          { header: "Employee ID", key: "employeeCode", width: 16 },
+          { header: "Full Name", key: "fullName", width: 24 },
+          { header: "Department", key: "department", width: 22 },
+          { header: "Location", key: "location", width: 22 },
+          { header: "Total Uploaded", key: "totalDocs", width: 18 },
+          { header: "Verified Documents", key: "verifiedDocs", width: 20 },
+          { header: "Pending Verification", key: "pendingDocs", width: 20 },
+          { header: "Missing Categories", key: "missingCategories", width: 20 },
+        ],
+        rows: rows.map((r) => {
+          const uniqueCats = new Set(r.documents.map((d) => d.categoryId)).size;
+          return {
+            employeeCode: r.employeeCode,
+            fullName: r.fullName,
+            department: r.department?.name ?? "",
+            location: r.location?.name ?? "",
+            totalDocs: r.documents.length,
+            verifiedDocs: r.documents.filter((d) => d.verificationStatus === "VERIFIED").length,
+            pendingDocs: r.documents.filter((d) => d.verificationStatus === "PENDING").length,
+            missingCategories: Math.max(0, categoriesCount - uniqueCats),
+          };
+        }),
+        rowHeight: 24,
+        freezeCols: 2,
+      };
+
+      // Sheet 4: Employment & Statutory Details
+      const sheet4 = {
+        name: "Employment & Statutory",
+        columns: [
+          { header: "Employee ID", key: "employeeCode", width: 16 },
+          { header: "Full Name", key: "fullName", width: 24 },
+          { header: "Joining Date", key: "joiningDate", width: 16 },
+          { header: "Employment Type", key: "employmentType", width: 18 },
+          { header: "Status", key: "status", width: 16 },
+          { header: "Reporting Manager", key: "manager", width: 22 },
+          { header: "PF UAN", key: "uan", width: 18 },
+          { header: "PF Member ID", key: "pfMemberId", width: 22 },
+          { header: "ESIC Number", key: "esic", width: 20 },
+          { header: "Bank Name", key: "bankName", width: 22 },
+          { header: "Account Holder Name", key: "accountHolder", width: 24 },
+          { header: "Account Number", key: "accountNumber", width: 22 },
+          { header: "IFSC Code", key: "ifscCode", width: 16 },
+          { header: "Branch Name", key: "branch", width: 20 },
+        ],
+        rows: table.data.map((r) => ({
+          employeeCode: r.employeeCode,
+          fullName: r.fullName,
+          joiningDate: r.joiningDate,
+          employmentType: r.employmentType,
+          status: r.status,
+          manager: r.manager,
+          uan: r.uan,
+          pfMemberId: r.pfMemberId,
+          esic: r.esic,
+          bankName: r.bankName,
+          accountHolder: r.accountHolder,
+          accountNumber: r.accountNumber,
+          ifscCode: r.ifscCode,
+          branch: r.branch,
+        })),
+        rowHeight: 24,
+        freezeCols: 2,
+      };
+
+      const buffer = await createWorkbook([sheet1, sheet2, sheet3, sheet4], {
+        title: "Employee Master Management Workbook",
+        company: settings.companyName,
+      });
+      return xlsxResponse(buffer, `${baseFilename}_${dateStamp}.xlsx`);
+    }
+
+    // Single-sheet report for other sections
+    const buffer = await createWorkbook(
+      [
+        {
+          name: title.slice(0, 28),
+          columns: table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width })),
+          rows: table.data,
+          photoColumnKey: report.includes("idcard") ? "photoStatus" : undefined,
+          photoData,
+          rowHeight: report.includes("idcard") ? 65 : 24,
+        },
+      ],
       { title, company: settings.companyName },
     );
     return xlsxResponse(buffer, `${baseFilename}_${dateStamp}.xlsx`);
   }
-  
+
   if (format === "zip") {
-    // ZIP export with CSV + photos for master report
-    if (report !== "master" && report !== "employees") {
-      throw new HttpError(422, "ZIP export with photos is only available for the Employee Master Report");
-    }
-    
-    const archiverModule = await import("archiver") as unknown as { default: (format: string, options: { zlib: { level: number } }) => any };
+    // Complete ZIP export: CSV + Excel + Photos + Documents + Manifest
+    const archiverModule = (await import("archiver")) as unknown as {
+      default: (format: string, options: { zlib: { level: number } }) => any;
+    };
     const archive = archiverModule.default("zip", { zlib: { level: 9 } });
     const { PassThrough } = await import("stream");
     const stream = new PassThrough();
-    
+
     archive.pipe(stream);
-    
-    // Add CSV
+
+    // 1. Add employees.csv
     const csv = createCsv(
       table.columns.map((c) => c.header),
       table.data.map((row) => table.columns.map((c) => row[c.key] ?? "")),
     );
-    archive.append(csv, { name: `${baseFilename}_${dateStamp}.csv` });
-    
-    // Add photos
+    archive.append(csv, { name: "employees.csv" });
+
+    // 2. Add employees.xlsx with embedded photos
     const rows = await loadFullEmployees(user, p);
+    const photosById = await loadEmployeePhotos(rows.map((r) => r.id));
+    const photoData = new Map<number, Uint8Array>();
+    rows.forEach((r, idx) => {
+      const buf = photosById.get(r.id);
+      if (buf) photoData.set(idx + 1, buf);
+    });
+
+    const xlsxBuffer = await createWorkbook(
+      [
+        {
+          name: "Employee Master Report",
+          columns: table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width })),
+          rows: table.data,
+          photoColumnKey: "photo",
+          photoData,
+          rowHeight: 65,
+          freezeCols: 3,
+        },
+      ],
+      { title: "Employee Master Report", company: settings.companyName },
+    );
+    archive.append(xlsxBuffer, { name: "employees.xlsx" });
+
+    // 3. Add Photos folder
     for (const r of rows) {
       if (r.photoPath) {
         try {
           const photo = await tryReadLocal(r.photoPath);
-          if (photo) {
-            const filename = r.photoPath.split("/").pop() ?? `photo_${r.employeeCode}.jpg`;
-            const safeFilename = `${r.employeeCode}_${filename}`;
-            archive.append(photo, { name: `photos/${safeFilename}` });
+          if (photo && photo.length > 0) {
+            const ext = r.photoPath.split(".").pop() || "jpg";
+            archive.append(photo, { name: `photos/${r.employeeCode}.${ext}` });
           }
         } catch {
-          // Skip photos that can't be read
+          // Continue if photo cannot be read
         }
       }
     }
-    
+
+    // 4. Add Documents folder
+    for (const r of rows) {
+      if (r.documents && r.documents.length > 0) {
+        for (const doc of r.documents) {
+          if (doc.filePath) {
+            try {
+              const docBuf = await tryReadLocal(doc.filePath);
+              if (docBuf && docBuf.length > 0) {
+                const catName = doc.category?.name?.replace(/[^a-zA-Z0-9_-]/g, "_") || "doc";
+                const cleanFileName = doc.fileName ? doc.fileName.replace(/[^a-zA-Z0-9._-]/g, "_") : `${doc.id}.pdf`;
+                archive.append(docBuf, { name: `documents/${r.employeeCode}/${catName}_${cleanFileName}` });
+              }
+            } catch {
+              // Continue next doc
+            }
+          }
+        }
+      }
+    }
+
+    // 5. Add manifest.json
+    const manifest = {
+      exportTitle: "BSC Textiles Employee Master Package",
+      exportedAt: new Date().toISOString(),
+      company: settings.companyName,
+      totalEmployees: rows.length,
+      files: {
+        csv: "employees.csv",
+        excel: "employees.xlsx",
+      },
+      employees: rows.map((r) => {
+        const ext = r.photoPath ? r.photoPath.split(".").pop() || "jpg" : "jpg";
+        return {
+          employeeCode: r.employeeCode,
+          fullName: r.fullName,
+          photo: r.photoPath ? `photos/${r.employeeCode}.${ext}` : null,
+          documents: r.documents.map((d) => {
+            const catName = d.category?.name?.replace(/[^a-zA-Z0-9_-]/g, "_") || "doc";
+            const cleanFileName = d.fileName ? d.fileName.replace(/[^a-zA-Z0-9._-]/g, "_") : `${d.id}.pdf`;
+            return `documents/${r.employeeCode}/${catName}_${cleanFileName}`;
+          }),
+        };
+      }),
+    };
+    archive.append(JSON.stringify(manifest, null, 2), { name: "manifest.json" });
+
     archive.finalize();
-    
+
     return new Response(stream as unknown as ReadableStream, {
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="${baseFilename}_${dateStamp}_with_photos.zip"`,
+        "Content-Disposition": `attachment; filename="${baseFilename}_${dateStamp}_Complete_Export.zip"`,
         "Cache-Control": "no-store",
       },
     });

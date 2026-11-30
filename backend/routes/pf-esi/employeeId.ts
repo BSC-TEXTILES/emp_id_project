@@ -1,11 +1,13 @@
+import { assertEmployeeIdInScope } from "../../lib/scope";
 import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 
 export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
-  await requireApiUser("pf_esi.view");
+  const user = await requireApiUser("pf_esi.view");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
+  await assertEmployeeIdInScope(user, employeeId);
 
   const employee = await prisma.employee.findUnique({
     where: { id: employeeId },
@@ -41,6 +43,7 @@ export const PUT = handler(async (req: NextRequest, ctx: { params: Promise<Recor
   const user = await requireApiUser("pf_esi.manage");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
+  await assertEmployeeIdInScope(user, employeeId);
 
   const body = (await req.json()) as any;
   const { pf, esi } = body;

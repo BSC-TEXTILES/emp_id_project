@@ -1,7 +1,28 @@
-/** Preserve JPEG/PNG bytes; convert WebP only when the export format needs it. */
-export async function exportPhoto(photo: Uint8Array): Promise<Buffer> {
+import { detectMime } from "../storage";
+
+/**
+ * Ensures photos are in standard PNG or JPEG format for embedding into Excel and PDFs.
+ * Converts WebP files to PNG using Sharp if needed.
+ */
+export async function exportPhoto(photo: Uint8Array): Promise<{ buffer: Buffer; extension: "jpeg" | "png" }> {
   const buffer = Buffer.from(photo);
-  if (buffer.subarray(0, 4).toString() !== "RIFF") return buffer;
-  const { default: sharp } = await import("sharp");
-  return sharp(buffer).rotate().png().toBuffer();
+  const mime = detectMime(buffer);
+
+  if (mime === "image/jpeg") {
+    return { buffer, extension: "jpeg" };
+  }
+
+  if (mime === "image/png") {
+    return { buffer, extension: "png" };
+  }
+
+  // If WebP or unknown, convert to PNG via Sharp
+  try {
+    const { default: sharp } = await import("sharp");
+    const pngBuffer = await sharp(buffer).rotate().png({ quality: 90 }).toBuffer();
+    return { buffer: pngBuffer, extension: "png" };
+  } catch (err) {
+    console.warn("[exportPhoto] Failed to convert image to PNG with Sharp:", err);
+    return { buffer, extension: buffer[0] === 0xff ? "jpeg" : "png" };
+  }
 }

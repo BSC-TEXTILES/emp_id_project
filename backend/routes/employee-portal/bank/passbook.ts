@@ -4,7 +4,7 @@ import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
 import { saveUploadedFile, ALLOWED_DOC_TYPES } from "../../../lib/storage";
 
 export const POST = handler(async (req: NextRequest) => {
-  const user = await requireApiUser();
+  const user = await requireApiUser("employee.self_service");
 
   const userRecord = await prisma.user.findUnique({
     where: { id: user.id },

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { prisma } from "./db";
 import { randomToken, sha256 } from "./crypto";
+import { grantsToPermissionKeys, resolveGrants, type Grant } from "./modules";
 
 export const SESSION_COOKIE = "bsc_session";
 
@@ -18,6 +19,12 @@ export type SessionUser = {
   roleCode: string;
   roleName: string;
   locationId: number | null;
+  /** True when the user may only see their own location's data. */
+  locationScoped: boolean;
+  teamId: number | null;
+  /** Effective module grants ("module:action"). */
+  grants: Grant[];
+  /** Server permission keys derived from the grants; checked by every API. */
   permissions: string[];
   sessionId: string;
 };
@@ -78,7 +85,9 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     include: {
       user: {
         include: {
-          role: { include: { permissions: { include: { permission: true } } } },
+          role: { select: { code: true, name: true, moduleAccess: { select: { grant: true } } } },
+          team: { select: { isActive: true, moduleAccess: { select: { grant: true } } } },
+          moduleAccess: { select: { grant: true, effect: true } },
         },
       },
     },
@@ -101,6 +110,18 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     });
   }
 
+  // Resolved on every request, so permission changes apply immediately to
+  // existing sessions.
+  const u = session.user;
+  const isSuperAdmin = u.role.code === "SUPER_ADMIN";
+  const grants = resolveGrants({
+    isSuperAdmin,
+    role: u.role.moduleAccess.map((r) => r.grant),
+    teams: u.team?.isActive ? u.team.moduleAccess.map((t) => t.grant) : [],
+    userGrants: u.moduleAccess.filter((m) => m.effect === "GRANT").map((m) => m.grant),
+    userDenies: u.moduleAccess.filter((m) => m.effect === "DENY").map((m) => m.grant),
+  });
+
   return {
     id: session.user.id,
     name: session.user.name,
@@ -109,13 +130,21 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     roleCode: session.user.role.code,
     roleName: session.user.role.name,
     locationId: session.user.locationId,
-    permissions: session.user.role.permissions.map((p) => p.permission.key),
+    locationScoped: !isSuperAdmin && session.user.locationId != null,
+    teamId: session.user.teamId,
+    grants,
+    permissions: grantsToPermissionKeys(grants),
     sessionId: session.id,
   };
 });
 
 export function can(user: SessionUser | null, permission: string): boolean {
   return !!user && (user.roleCode === "SUPER_ADMIN" || user.permissions.includes(permission));
+}
+
+/** True when the user holds a module action, e.g. hasGrant(user, "reports:export"). */
+export function hasGrant(user: SessionUser | null, grant: Grant): boolean {
+  return !!user && (user.roleCode === "SUPER_ADMIN" || user.grants.includes(grant));
 }
 
 export async function requirePageUser(permission?: string): Promise<SessionUser> {

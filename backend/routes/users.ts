@@ -4,37 +4,63 @@ import { prisma } from "../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../lib/http";
 import { userCreateSchema } from "../lib/validation";
 import { writeAudit } from "../lib/audit";
+import { assertCanAssignRole, assertCanAssignTeam, assertCanDelegate, cleanGrants } from "../lib/access";
+
+export const USER_LIST_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  status: true,
+  lastLoginAt: true,
+  createdAt: true,
+  role: { select: { id: true, code: true, name: true } },
+  location: { select: { id: true, name: true, code: true } },
+  team: { select: { id: true, name: true } },
+  department: { select: { id: true, name: true } },
+  reportingManager: { select: { id: true, name: true } },
+  _count: { select: { moduleAccess: true } },
+} as const;
 
 export const GET = handler(async () => {
   await requireApiUser("users.manage");
-  const users = await prisma.user.findMany({
-    orderBy: { name: "asc" },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      status: true,
-      lastLoginAt: true,
-      createdAt: true,
-      role: { select: { id: true, code: true, name: true } },
-      location: { select: { id: true, name: true } },
-    },
-  });
-  const roles = await prisma.role.findMany({ orderBy: { name: "asc" }, select: { id: true, code: true, name: true, description: true } });
-  const locations = await prisma.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
-  return json({ users, roles, locations });
+  const [users, roles, locations, teams, departments] = await Promise.all([
+    prisma.user.findMany({ orderBy: { name: "asc" }, select: USER_LIST_SELECT }),
+    prisma.role.findMany({ orderBy: { name: "asc" }, select: { id: true, code: true, name: true, description: true } }),
+    prisma.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.team.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
+  return json({ users, roles, locations, teams, departments });
 });
+
+/** Parses an optional foreign key: "", null or undefined → null. */
+export function optionalId(value: unknown): number | null {
+  if (value === "" || value === null || value === undefined) return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n <= 0) throw new HttpError(422, "Invalid selection");
+  return n;
+}
 
 export const POST = handler(async (req: NextRequest) => {
   const actor = await requireApiUser("users.manage");
-  const data = userCreateSchema.parse(await parseJson(req));
+  const body = await parseJson(req);
+  const data = userCreateSchema.parse(body);
+  const teamId = optionalId(body.teamId);
+  const departmentId = optionalId(body.departmentId);
+  const reportingManagerId = optionalId(body.reportingManagerId);
+  // Optional individual overrides chosen in the Add User window.
+  const grants = body.grants === undefined ? [] : cleanGrants(body.grants);
+  const denies = body.denies === undefined ? [] : cleanGrants(body.denies);
 
   const existing = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
   if (existing) throw new HttpError(409, "A user with this email address already exists");
 
   const role = await prisma.role.findUnique({ where: { id: data.roleId } });
   if (!role) throw new HttpError(422, "Select a valid role");
+  await assertCanAssignRole(actor, data.roleId);
+  if (teamId) await assertCanAssignTeam(actor, teamId);
+  if (actor.roleCode !== "SUPER_ADMIN") assertCanDelegate(actor.grants, grants);
 
   const passwordHash = await hash(data.password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
   const created = await prisma.user.create({
@@ -46,7 +72,16 @@ export const POST = handler(async (req: NextRequest) => {
       roleId: data.roleId,
       locationId: data.locationId ?? null,
       status: data.status,
+      teamId,
+      departmentId,
+      reportingManagerId,
       createdById: actor.id,
+      moduleAccess: {
+        create: [
+          ...grants.map((grant) => ({ grant, effect: "GRANT" as const })),
+          ...denies.filter((d) => !grants.includes(d)).map((grant) => ({ grant, effect: "DENY" as const })),
+        ],
+      },
     },
     select: { id: true, name: true, email: true },
   });
@@ -57,7 +92,7 @@ export const POST = handler(async (req: NextRequest) => {
     action: "USER_CREATED",
     entity: "user",
     entityId: created.id,
-    details: `${created.email} (${role.name})`,
+    details: `${created.email} (${role.name})${grants.length || denies.length ? ` · overrides: +${grants.length} / -${denies.length}` : ""}`,
     ip: clientIp(req),
   });
 

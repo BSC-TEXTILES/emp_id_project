@@ -1,3 +1,4 @@
+import { assertDocumentInScope } from "../../../lib/scope";
 import { NextRequest } from "next/server";
 import { prisma } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
@@ -6,6 +7,7 @@ export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Rec
   const user = await requireApiUser("documents.verify");
   const params = await ctx.params;
   const id = Number(params.id);
+  await assertDocumentInScope(user, id);
 
   const body = (await req.json()) as any;
   const { status, remarks } = body;

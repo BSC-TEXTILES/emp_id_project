@@ -1,3 +1,4 @@
+import { assertRegistrationInScope } from "../../lib/scope";
 import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
@@ -6,8 +7,9 @@ import { reviewRegistration } from "../../lib/services/registration";
 import { decryptSecret, maskAccount, maskAadhaar, maskPan } from "../../lib/crypto";
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
-  await requireApiUser("registrations.view");
+  const user = await requireApiUser("registrations.view");
   const { id } = await ctx.params;
+  await assertRegistrationInScope(user, Number(id));
   const registration = await prisma.employeeRegistration.findUnique({
     where: { id: Number(id) },
     include: {
@@ -40,6 +42,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
 export const PATCH = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("registrations.review");
   const { id } = await ctx.params;
+  await assertRegistrationInScope(user, Number(id));
   const body = await parseJson(req);
   const data = reviewRegistrationSchema.parse(body);
   const result = await reviewRegistration(Number(id), user, data, clientIp(req));

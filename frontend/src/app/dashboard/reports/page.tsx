@@ -47,7 +47,7 @@ export default async function ReportsPage({
   const [departments, locations, employees, categories] = await Promise.all([
     prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.location.findMany({
-      where: user.roleCode === "LOCATION_MANAGER" ? { id: user.locationId ?? -1 } : { isActive: true },
+      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -391,7 +391,7 @@ export default async function ReportsPage({
                   title="Download CSV + Photos ZIP"
                 >
                   <Download className="h-3.5 w-3.5 text-emerald-700" />
-                  Master Report + Photos (ZIP)
+                  Master Report Complete Package (ZIP)
                 </a>
                 <GenerateQrButton query={base.toString()} />
                 <a

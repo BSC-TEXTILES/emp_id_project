@@ -2,12 +2,21 @@ import { exportPhoto } from "./photo";
 import ExcelJS from "exceljs";
 import { tryReadLocal } from "../storage";
 
+export type SheetColumn = {
+  header: string;
+  key: string;
+  width?: number;
+  numFmt?: string;
+};
+
 export type SheetSpec = {
   name: string;
-  columns: { header: string; key: string; width?: number }[];
-  rows: Record<string, string | number | null | undefined>[];
+  columns: SheetColumn[];
+  rows: Record<string, unknown>[];
   photoColumnKey?: string;
   photoData?: Map<number, Uint8Array>;
+  rowHeight?: number;
+  freezeCols?: number;
 };
 
 export async function createWorkbook(
@@ -16,76 +25,175 @@ export async function createWorkbook(
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = meta.company;
+  workbook.lastModifiedBy = meta.company;
   workbook.created = new Date();
+  workbook.modified = new Date();
 
   for (const sheetSpec of sheets) {
+    const hasPhotos = Boolean(sheetSpec.photoColumnKey && sheetSpec.photoData && sheetSpec.photoData.size > 0);
+    const freezeCols = sheetSpec.freezeCols ?? (sheetSpec.columns.length > 5 ? 2 : 0);
+
     const sheet = workbook.addWorksheet(sheetSpec.name.slice(0, 31), {
-      views: [{ state: "frozen", ySplit: 3 }],
-      pageSetup: { orientation: "landscape", fitToPage: true },
+      views: [
+        {
+          state: "frozen",
+          xSplit: freezeCols,
+          ySplit: 3,
+          showGridLines: true,
+        },
+      ],
+      pageSetup: {
+        orientation: "landscape",
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        paperSize: 9, // A4
+      },
     });
 
     const photoColumnIdx = sheetSpec.photoColumnKey
       ? sheetSpec.columns.findIndex((c) => c.key === sheetSpec.photoColumnKey)
       : -1;
 
-    sheet.columns = sheetSpec.columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22 }));
-
-    sheet.mergeCells(1, 1, 1, Math.max(1, sheetSpec.columns.length));
-    const title = sheet.getCell(1, 1);
-    title.value = `${meta.company} — ${meta.title}`;
-    title.font = { bold: true, size: 14, color: { argb: "FF1E438A" } };
-    title.alignment = { vertical: "middle" };
-
-    sheet.mergeCells(2, 1, 2, Math.max(1, sheetSpec.columns.length));
-    const subtitle = sheet.getCell(2, 1);
-    subtitle.value = `Generated ${new Date().toLocaleString("en-IN")}`;
-    subtitle.font = { size: 9, color: { argb: "FF64748B" } };
-
-    const headerRow = sheet.getRow(3);
-    headerRow.values = sheetSpec.columns.map((c) => c.header);
-    headerRow.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 10 };
-    headerRow.alignment = { vertical: "middle" };
-    headerRow.height = 22;
-    headerRow.eachCell((cell) => {
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E438A" } };
-      cell.border = { bottom: { style: "thin", color: { argb: "FFCBD5E1" } } };
+    // Apply column widths with reasonable defaults and room for headers
+    sheet.columns = sheetSpec.columns.map((c) => {
+      // Calculate width based on header length and explicit width
+      const headerLength = c.header.length;
+      const calcWidth = Math.max(c.width ?? 18, Math.min(35, Math.ceil(headerLength * 1.25)));
+      return {
+        header: c.header,
+        key: c.key,
+        width: calcWidth,
+      };
     });
 
-    let rowIndex = 0;
-    for (const row of sheetSpec.rows) {
-      rowIndex++;
-      const addedRow = sheet.addRow(row);
+    // Row 1: Title Banner
+    sheet.mergeCells(1, 1, 1, Math.max(1, sheetSpec.columns.length));
+    const title = sheet.getCell(1, 1);
+    title.value = `${meta.company.toUpperCase()} — ${meta.title}`;
+    title.font = { bold: true, size: 13, color: { argb: "FF0F2B5C" }, name: "Arial" };
+    title.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    title.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFF0F4FA" },
+    };
+    sheet.getRow(1).height = 28;
 
+    // Row 2: Subtitle with timestamp & record count
+    sheet.mergeCells(2, 1, 2, Math.max(1, sheetSpec.columns.length));
+    const subtitle = sheet.getCell(2, 1);
+    subtitle.value = `Official Confidential HR Master Data  |  Generated on ${new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}  |  Total Records: ${sheetSpec.rows.length}`;
+    subtitle.font = { italic: true, size: 9, color: { argb: "FF64748B" }, name: "Arial" };
+    subtitle.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    subtitle.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFF8FAFC" },
+    };
+    sheet.getRow(2).height = 20;
+
+    // Row 3: Header Row (White text, navy blue background, wrapped, centered)
+    const headerRow = sheet.getRow(3);
+    headerRow.values = sheetSpec.columns.map((c) => c.header);
+    headerRow.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 9.5, name: "Arial" };
+    headerRow.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    headerRow.height = 36;
+    headerRow.eachCell((cell) => {
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
+      cell.border = {
+        top: { style: "medium", color: { argb: "FF0F2B5C" } },
+        bottom: { style: "medium", color: { argb: "FF0F2B5C" } },
+        left: { style: "thin", color: { argb: "FF3B82F6" } },
+        right: { style: "thin", color: { argb: "FF3B82F6" } },
+      };
+    });
+
+    // Populate Data Rows
+    const defaultRowHeight = hasPhotos ? (sheetSpec.rowHeight ?? 65) : 22;
+    let rowIndex = 0;
+
+    for (const rawRow of sheetSpec.rows) {
+      rowIndex++;
+      const rowNum = rowIndex + 3; // 1-indexed Excel row number
+
+      // If this row has a photo, ensure cell value doesn't clash with the image
+      const rowCopy: Record<string, unknown> = { ...rawRow };
+      if (photoColumnIdx >= 0 && sheetSpec.photoColumnKey) {
+        rowCopy[sheetSpec.photoColumnKey] = "";
+      }
+
+      const addedRow = sheet.addRow(rowCopy);
+      addedRow.height = defaultRowHeight;
+
+      // Embed photo into cell if photo data exists
       if (photoColumnIdx >= 0 && sheetSpec.photoData) {
         const photoBuffer = sheetSpec.photoData.get(rowIndex);
-        if (photoBuffer) {
+        if (photoBuffer && photoBuffer.length > 0) {
           try {
+            const { buffer, extension } = await exportPhoto(photoBuffer);
             const imageId = workbook.addImage({
-              buffer: await exportPhoto(photoBuffer) as any,
-              extension: photoBuffer[0] === 0xff ? "jpeg" : "png",
+              buffer: buffer as any,
+              extension,
             });
-            const colLetter = String.fromCharCode(65 + photoColumnIdx);
+
+            // Position photo neatly centered inside the cell
             sheet.addImage(imageId, {
-              tl: { col: photoColumnIdx, row: rowIndex + 2 },
-              ext: { width: 60, height: 80 },
+              tl: { col: photoColumnIdx + 0.1, row: rowNum - 1 + 0.08 },
+              ext: { width: 52, height: 62 },
+              editAs: "oneCell",
             });
-            // Set row height for photo
-            const targetRow = sheet.getRow(rowIndex + 3);
-            targetRow.height = 60;
-          } catch {
-            // Skip if image cannot be embedded
+          } catch (err) {
+            console.warn(`[createWorkbook] Failed to embed photo for row ${rowIndex}:`, err);
           }
         }
       }
 
-      addedRow.eachCell((cell) => {
-        cell.font = { size: 10 };
-        cell.alignment = { vertical: "middle", wrapText: false };
-        cell.border = { bottom: { style: "hair", color: { argb: "FFE2E8F0" } } };
+      // Style every data cell
+      addedRow.eachCell((cell, colNumber) => {
+        const colDef = sheetSpec.columns[colNumber - 1];
+        cell.font = { size: 9.5, name: "Arial" };
+        cell.border = {
+          top: { style: "hair", color: { argb: "FFE2E8F0" } },
+          bottom: { style: "hair", color: { argb: "FFE2E8F0" } },
+          left: { style: "thin", color: { argb: "FFF1F5F9" } },
+          right: { style: "thin", color: { argb: "FFF1F5F9" } },
+        };
+
+        // Alignments based on data type / column key
+        const key = colDef?.key ?? "";
+        if (key === "employeeCode" || key === "photo" || key === "photoStatus" || key === "gender" || key === "bloodGroup" || key === "status" || key === "joiningDate" || key === "dateOfBirth" || key === "docCount" || key === "qrStatus") {
+          cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+        } else {
+          cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+        }
+
+        // Zebra striping for readability
+        if (rowIndex % 2 === 0) {
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: "FFF9FAFB" },
+          };
+        }
+
+        // Format dates, IDs, and phone numbers explicitly as string text to prevent ####
+        if (colDef?.numFmt) {
+          cell.numFmt = colDef.numFmt;
+        } else if (typeof cell.value === "string" && /^\d{10,}$/.test(cell.value)) {
+          // Explicit text format for phone numbers, UAN, account numbers
+          cell.numFmt = "@";
+        }
       });
     }
 
-    sheet.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: sheetSpec.columns.length } };
+    // Enable Excel auto-filter across all columns
+    if (sheetSpec.columns.length > 0) {
+      sheet.autoFilter = {
+        from: { row: 3, column: 1 },
+        to: { row: 3, column: sheetSpec.columns.length },
+      };
+    }
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
@@ -103,12 +211,12 @@ export async function loadEmployeePhotos(employeeIds: number[]): Promise<Map<num
       });
       if (employee?.photoPath) {
         const photo = await tryReadLocal(employee.photoPath);
-        if (photo) {
+        if (photo && photo.length > 0) {
           photoMap.set(id, new Uint8Array(photo));
         }
       }
     } catch {
-      // Skip if photo cannot be loaded
+      // Continue next employee
     }
   }
   return photoMap;

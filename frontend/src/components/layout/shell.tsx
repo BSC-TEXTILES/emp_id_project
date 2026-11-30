@@ -27,11 +27,15 @@ import {
   Landmark,
   FileText,
   UserCheck,
+  UsersRound,
+  KeySquare,
+  LayoutGrid,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChangePasswordDialog } from "./change-password";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useI18n } from "@/components/i18n/i18n-provider";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string };
 
@@ -44,14 +48,17 @@ const NAV: NavItem[] = [
   { labelKey: "nav.pfEsi", href: "/dashboard/pf-esi", icon: FileText, permission: "pf_esi.view" },
   { labelKey: "nav.bankDetails", href: "/dashboard/bank-details", icon: Landmark, permission: "bank.view" },
   { labelKey: "nav.jobApplications", href: "/dashboard/job-applications", icon: Briefcase, permission: "job_applications.view" },
-  { labelKey: "nav.employeePortal", href: "/employee/portal", icon: UserCheck },
+  { labelKey: "nav.employeePortal", href: "/employee/portal", icon: UserCheck, permission: "employee.self_service" },
   { labelKey: "nav.scan", href: "/dashboard/scan", icon: ScanLine, permission: "scan.use" },
   { labelKey: "nav.qrCards", href: "/dashboard/qr-cards", icon: QrCode, permission: "qr.view" },
   { labelKey: "nav.reports", href: "/dashboard/reports", icon: FileSpreadsheet, permission: "exports.view" },
   { labelKey: "nav.org", href: "/dashboard/departments", icon: Network, permission: "masters.manage" },
   { labelKey: "nav.locations", href: "/dashboard/locations", icon: MapPin, permission: "masters.manage" },
+  { labelKey: "nav.teams", href: "/dashboard/teams", icon: UsersRound, permission: "teams.view" },
   { labelKey: "nav.notifications", href: "/dashboard/notifications", icon: Bell, permission: "notifications.view" },
   { labelKey: "nav.users", href: "/dashboard/users", icon: ShieldCheck, permission: "users.manage" },
+  { labelKey: "nav.roles", href: "/dashboard/roles", icon: KeySquare, permission: "roles.manage" },
+  { labelKey: "nav.access", href: "/dashboard/access", icon: LayoutGrid, permission: "users.manage" },
   { labelKey: "nav.audit", href: "/dashboard/audit-logs", icon: History, permission: "audit.view" },
   { labelKey: "nav.settings", href: "/dashboard/settings", icon: Settings, permission: "settings.manage" },
 ];
@@ -93,9 +100,7 @@ export function Shell({
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-800 text-xs font-bold text-white">
-          BSC
-        </div>
+        <BrandLogo className="h-9 shrink-0" priority />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-slate-900">{companyName}</p>
           <p className="text-[11px] uppercase tracking-wide text-slate-400">HRMS</p>

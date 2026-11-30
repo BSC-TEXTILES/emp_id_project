@@ -11,6 +11,7 @@ import {
   Mail, 
   Phone
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 export default function PublicJobApplicationPage() {
   const [formData, setFormData] = useState({
@@ -85,8 +86,8 @@ export default function PublicJobApplicationPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="mx-auto w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg mb-4">
-          <Briefcase className="w-6 h-6" />
+        <div className="mb-4 flex justify-center">
+          <BrandLogo className="h-14 sm:h-16" priority />
         </div>
         <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
           BSC Textiles Careers

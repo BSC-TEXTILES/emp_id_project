@@ -26,6 +26,9 @@ export const en = {
   "nav.locations": "Locations",
   "nav.notifications": "Notifications",
   "nav.users": "User Management",
+  "nav.teams": "Team Management",
+  "nav.roles": "Roles & Permissions",
+  "nav.access": "Access Overview",
   "nav.audit": "Audit Logs",
   "nav.settings": "System Settings",
 
@@ -272,6 +275,9 @@ export const kn: Record<MessageKey, string> = {
   "nav.locations": "ಸ್ಥಳಗಳು",
   "nav.notifications": "ಅಧಿಸೂಚನೆಗಳು",
   "nav.users": "ಬಳಕೆದಾರ ನಿರ್ವಹಣೆ",
+  "nav.teams": "ತಂಡ ನಿರ್ವಹಣೆ",
+  "nav.roles": "ಪಾತ್ರಗಳು ಮತ್ತು ಅನುಮತಿಗಳು",
+  "nav.access": "ಪ್ರವೇಶ ಅವಲೋಕನ",
   "nav.audit": "ಆಡಿಟ್ ದಾಖಲೆಗಳು",
   "nav.settings": "ಸಿಸ್ಟಂ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
 

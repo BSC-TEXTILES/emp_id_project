@@ -1,3 +1,4 @@
+import { getEffectiveAccess } from "../../lib/access";
 import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { verify } from "@node-rs/argon2";
@@ -40,7 +41,7 @@ export const POST = handler(async (req: NextRequest) => {
         { employee: { employeeCode: identifier.toUpperCase() } },
       ],
     },
-    include: { role: { include: { permissions: { include: { permission: true } } } } },
+    include: { role: { select: { code: true } } },
   });
 
   const userAgent = req.headers.get("user-agent")?.slice(0, 250) ?? null;
@@ -105,7 +106,7 @@ export const POST = handler(async (req: NextRequest) => {
       name: user.name,
       role: user.role.code,
       language: user.language,
-      permissions: user.role.permissions.map((p) => p.permission.key),
+      permissions: (await getEffectiveAccess(user.id))?.permissions ?? [],
     },
   });
 });
