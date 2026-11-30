@@ -29,6 +29,8 @@ export default async function AuditLogsPage({
       { actorName: { contains: q } },
       { details: { contains: q } },
       { entityId: { contains: q } },
+      { employeeCode: { contains: q } },
+      { referenceId: { contains: q } },
     ];
   }
 
@@ -94,15 +96,27 @@ export default async function AuditLogsPage({
                 {rows.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/70">
                     <td className="table-cell text-xs">{formatDateTime(row.createdAt)}</td>
-                    <td className="table-cell">{row.actorName ?? "System"}</td>
+                    <td className="table-cell">
+                      {row.actorName ?? "System"}
+                      {row.actorRole ? <span className="block text-[11px] text-slate-400">{row.actorRole}</span> : null}
+                    </td>
                     <td className="table-cell">
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">{row.action}</span>
                     </td>
                     <td className="table-cell text-xs">
                       {row.entity}
                       {row.entityId ? <span className="text-slate-400"> #{row.entityId}</span> : null}
+                      {row.employeeCode ? <span className="block font-mono text-[11px] text-slate-500">Emp {row.employeeCode}</span> : null}
                     </td>
-                    <td className="table-cell max-w-[320px] truncate text-xs">{row.details ?? "—"}</td>
+                    <td className="table-cell max-w-[320px] text-xs">
+                      {row.result ? (
+                        <span className={`mr-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${row.result === "SUCCESS" ? "bg-emerald-50 text-emerald-700" : row.result === "PARTIAL" ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700"}`}>
+                          {row.result}
+                        </span>
+                      ) : null}
+                      <span className="line-clamp-2" title={row.details ?? undefined}>{row.details ?? "—"}</span>
+                      {row.referenceId ? <span className="block font-mono text-[10px] text-slate-400">{row.referenceId}</span> : null}
+                    </td>
                     <td className="table-cell text-xs">{row.ip ?? "—"}</td>
                   </tr>
                 ))}

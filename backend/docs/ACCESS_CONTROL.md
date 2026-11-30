@@ -86,3 +86,30 @@ On first run, roles that have no module access are converted from their previous
 - `backend/tests/rbac.integration.test.ts`: end-to-end against a running app. It covers creating a user with a role and team, saving individual permissions, blocked URLs and APIs, location scope, team inheritance, individual restriction over a team grant, immediate revocation, audit entries, escalation and Super Admin protection, and role create/duplicate/edit/delete.
 
 Run with the app started (`npm run dev`): `npx vitest run`.
+
+## Deletion management
+
+All permanent deletions go through `backend/lib/deletion.ts`.
+
+| Record | API | Permission (module action) |
+|---|---|---|
+| Employee (complete) | `DELETE /api/employees/{id}` body `{ "confirmEmployeeCode": "<Employee ID>" }` | `employees.delete` (Employee Profile: Delete) |
+| Registration | `DELETE /api/registrations/{id}` | `registrations.delete` (Pending Registrations: Delete) |
+| Employee document | `DELETE /api/documents/{id}` | `documents.delete` (Employee Documents: Delete) |
+| Department / section / subsection / floor | `DELETE /api/org/{entity}?id=` | `masters.delete` (Departments & Sections: Delete) |
+| Designation, location and other masters | `DELETE /api/masters/{type}?id=` | `masters.delete` |
+
+Defaults: Super Admin, HR Admin and HR Executive hold every delete action (migration `20261203000000_deletion_management` and the seed). Other roles get none unless an administrator grants it.
+
+Every delete:
+- checks the permission on the server; a refusal returns 403 and is audited as `DELETE_DENIED`;
+- is rate-limited (20 per user per minute) and locked per record, so a duplicate request gets 409;
+- runs the database work in one transaction; if it fails, nothing changes and a `FAILED` audit row with a reference ID is written;
+- removes files only after the commit, only inside the storage root, and only when no remaining row still uses them. A file that cannot be removed marks the audit row `PARTIAL`; paths are never returned to the browser;
+- writes an audit row with the record type, record ID, Employee ID, user, role, time, IP, result and reference ID. Audit rows cannot be edited or deleted through the application.
+
+**Complete employee deletion** removes the employee, photographs, documents (and verification history), QR tokens, bank details, leave, birthday, assignment and activity rows, and the employee's registration(s) and their uploads. User accounts, job applications and assets that pointed at the employee are unlinked, not deleted.
+
+**Retention:** if the employee has loans, payslips or PF/ESI records, they are *anonymised* instead: personal data, photos, documents, QR codes, bank details and registration data are removed; the employee ID, name, joining date, UAN/PF/ESIC numbers and the financial/statutory rows are kept, and the status becomes Inactive.
+
+**Masters** that are still used by employees, registrations or users cannot be deleted (409). Deactivate them instead.

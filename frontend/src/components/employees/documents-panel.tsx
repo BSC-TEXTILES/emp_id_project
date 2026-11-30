@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
-import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -134,24 +135,6 @@ export function DocumentsPanel({
     }
     toast.success("Document verification updated");
     setReviewTarget(null);
-    router.refresh();
-  }
-
-  async function remove() {
-    if (!deleteTarget) return;
-    setSaving(true);
-    const res = await fetch(`/api/documents/${deleteTarget.id}`, {
-      method: "DELETE",
-      headers: { "x-requested-with": "bsc-hrms" },
-    }).catch(() => null);
-    const data = await res?.json().catch(() => ({}));
-    setSaving(false);
-    if (!res || !res.ok) {
-      toast.error(data?.error ?? "Could not delete the document");
-      return;
-    }
-    toast.success("Document deleted");
-    setDeleteTarget(null);
     router.refresh();
   }
 
@@ -340,14 +323,18 @@ export function DocumentsPanel({
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog
+      <DeleteConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="Delete document?"
-        description={`"${deleteTarget?.title ?? ""}" will be removed from this employee's records. This action is audited.`}
-        confirmLabel="Delete document"
-        onConfirm={remove}
-        loading={saving}
+        recordType="Employee document"
+        recordName={`${deleteTarget?.title ?? ""}${deleteTarget ? ` (v${deleteTarget.version})` : ""}`}
+        recordId={deleteTarget?.id ?? ""}
+        endpoint={`/api/documents/${deleteTarget?.id ?? 0}`}
+        consequences={["The stored file is removed. An earlier version, if any, becomes the current one."]}
+        onDeleted={() => {
+          setDeleteTarget(null);
+          router.refresh();
+        }}
       />
     </div>
   );

@@ -19,6 +19,7 @@ export default async function DepartmentsPage() {
       <OrgManager
         initialHierarchy={hierarchy}
         canManage={can(user, "masters.manage")}
+        canDelete={can(user, "masters.delete")}
         canTransfer={can(user, "employees.edit")}
       />
     </div>

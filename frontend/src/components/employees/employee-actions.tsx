@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Camera, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { ComboSelect } from "@/components/ui/combo-select";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { AddressSection } from "@/components/registration/address-section";
@@ -166,36 +167,12 @@ export function EmployeeActions({
   const [editOpen, setEditOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [remarks, setRemarks] = useState("");
   const [photoLoading, setPhotoLoading] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<Record<string, string>>(() => initialForm(employee));
-
-  async function deleteEmployee() {
-    setDeleting(true);
-    try {
-      const response = await fetch(`/api/employees/${employee.id}`, {
-        method: "DELETE",
-        headers: { "x-requested-with": "bsc-hrms" },
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        toast.error(data?.error ?? "Could not delete employee");
-        return;
-      }
-      toast.success(`Employee ${employee.fullName} deleted successfully`);
-      setDeleteOpen(false);
-      router.push("/dashboard/employees");
-      router.refresh();
-    } catch {
-      toast.error("Network error while deleting employee");
-    } finally {
-      setDeleting(false);
-    }
-  }
 
   function set(name: string, value: string) {
     setForm((previous) => ({ ...previous, [name]: value }));
@@ -599,41 +576,23 @@ export function EmployeeActions({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteOpen} onOpenChange={(open) => !open && !deleting && setDeleteOpen(false)}>
-        <DialogContent
-          title="Delete Employee Record"
-          description="Are you sure you want to permanently delete this employee? This action cannot be undone."
-        >
-          <div className="space-y-4">
-            <div className="rounded-lg border border-rose-200 bg-rose-50 p-4">
-              <div className="flex items-start gap-3">
-                <div className="rounded-full bg-rose-100 p-2 text-rose-600">
-                  <Trash2 className="h-5 w-5" />
-                </div>
-                <div>
-                  <h4 className="font-semibold text-rose-900">{employee.fullName}</h4>
-                  <p className="text-xs text-rose-700 mt-1">
-                    All associated documents, identity QR tokens, bank records, and assignment histories will be removed permanently.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={deleting}>
-                {t("action.cancel")}
-              </Button>
-              <Button
-                onClick={deleteEmployee}
-                loading={deleting}
-                className="bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500"
-              >
-                <Trash2 className="h-4 w-4" /> {t("action.delete")} Employee
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <DeleteConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        recordType="Employee"
+        recordName={employee.fullName}
+        recordId={employee.employeeCode ?? employee.id}
+        endpoint={`/api/employees/${employee.id}`}
+        typedConfirmation={employee.employeeCode}
+        consequences={["Profile, photographs, documents, QR codes and registration data are removed.","Loan, payroll and PF/ESI records are kept as legally required; if any exist the employee is anonymised instead."]}
+        onDeleted={(data) => {
+          if (data.mode === "ANONYMIZED") router.refresh();
+          else {
+            router.push("/dashboard/employees");
+            router.refresh();
+          }
+        }}
+      />
     </div>
   );
 }

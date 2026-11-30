@@ -23,6 +23,7 @@ export default async function LocationsPage() {
         description={`${data.locations.length} location(s)`}
         addLabel="Add location"
         canManage={can(user, "masters.manage")}
+        canDelete={can(user, "masters.delete")}
         items={data.locations.map((l) => ({
           id: l.id,
           name: l.name,

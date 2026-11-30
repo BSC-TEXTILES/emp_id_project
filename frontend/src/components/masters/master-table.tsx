@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
@@ -30,6 +31,7 @@ export function MasterTable({
   columns,
   canManage,
   allowDelete = true,
+  canDelete = false,
   addLabel = "Add item",
 }: {
   type: string;
@@ -41,6 +43,8 @@ export function MasterTable({
   columns?: { key: string; label: string; render?: (item: MasterItem) => React.ReactNode }[];
   canManage: boolean;
   allowDelete?: boolean;
+  /** Holds the masters.delete permission (checked again by the server). */
+  canDelete?: boolean;
   addLabel?: string;
 }) {
   const router = useRouter();
@@ -120,24 +124,6 @@ export function MasterTable({
     return out;
   }
 
-  async function remove() {
-    if (!deleteTarget) return;
-    setSaving(true);
-    const res = await fetch(`/api/masters/${type}?id=${encodeURIComponent(String(deleteTarget[idKey]))}`, {
-      method: "DELETE",
-      headers: { "x-requested-with": "bsc-hrms" },
-    }).catch(() => null);
-    const data = await res?.json().catch(() => ({}));
-    setSaving(false);
-    if (!res || !res.ok) {
-      toast.error(data?.error ?? "Could not delete the item");
-      return;
-    }
-    toast.success("Item deleted");
-    setDeleteTarget(null);
-    router.refresh();
-  }
-
   return (
     <Card>
       <CardHeader
@@ -189,7 +175,7 @@ export function MasterTable({
                         <Button size="sm" variant="ghost" onClick={() => openEdit(item)}>
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
-                        {allowDelete ? (
+                        {allowDelete && canDelete ? (
                           <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(item)}>
                             <Trash2 className="h-3.5 w-3.5 text-red-600" />
                           </Button>
@@ -233,14 +219,18 @@ export function MasterTable({
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog
+      <DeleteConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="Delete this item?"
-        description={`"${deleteTarget?.name ?? ""}" will be removed from the master list. Items already used by employees cannot be deleted.`}
-        confirmLabel="Delete"
-        onConfirm={remove}
-        loading={saving}
+        recordType={title.replace(/s$/, "")}
+        recordName={String(deleteTarget?.name ?? "")}
+        recordId={String(deleteTarget?.[idKey] ?? "")}
+        endpoint={`/api/masters/${type}?id=${encodeURIComponent(String(deleteTarget?.[idKey] ?? ""))}`}
+        consequences={["Items used by employees or registrations cannot be deleted; deactivate them instead."]}
+        onDeleted={() => {
+          setDeleteTarget(null);
+          router.refresh();
+        }}
       />
     </Card>
   );

@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { CheckCircle2, Eye, RefreshCcw, Search, ThumbsDown, UserCheck } from "lucide-react";
+import { CheckCircle2, Eye, RefreshCcw, Search, ThumbsDown, Trash2, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/card";
 import { formatDate, formatDateTime } from "@bsc/backend/lib/format";
@@ -80,6 +81,7 @@ type Detail = Row & {
 export function RegistrationTable({
   rows,
   canReview,
+  canDelete = false,
   locations,
   departments,
   filters,
@@ -89,6 +91,7 @@ export function RegistrationTable({
 }: {
   rows: Row[];
   canReview: boolean;
+  canDelete?: boolean;
   locations: { id: number; name: string }[];
   departments: { id: number; name: string }[];
   filters: Record<string, string>;
@@ -98,6 +101,7 @@ export function RegistrationTable({
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [remarks, setRemarks] = useState("");
@@ -253,6 +257,19 @@ export function RegistrationTable({
         {dateError ? <p className="mt-2 text-xs text-red-600">{dateError}</p> : null}
       </div>
 
+        <DeleteConfirmDialog
+          open={!!deleteTarget}
+          onOpenChange={(open) => !open && setDeleteTarget(null)}
+          recordType="Registration"
+          recordName={deleteTarget?.fullName ?? ""}
+          recordId={deleteTarget?.referenceNo ?? ""}
+          endpoint={`/api/registrations/${deleteTarget?.id ?? 0}`}
+          consequences={["The registration and its uploaded photo and documents are removed.", "If it was already approved, the employee record is not affected."]}
+          onDeleted={() => {
+            setDeleteTarget(null);
+            router.refresh();
+          }}
+        />
       <div className="card overflow-hidden">
         {rows.length === 0 ? (
           <EmptyState
@@ -292,6 +309,11 @@ export function RegistrationTable({
                       <Button size="sm" variant="outline" onClick={() => setSelected(row.id)}>
                         <Eye className="h-3.5 w-3.5" /> Review
                       </Button>
+                      {canDelete ? (
+                        <Button size="sm" variant="ghost" className="ml-1" aria-label={`Delete registration ${row.referenceNo}`} onClick={() => setDeleteTarget(row)}>
+                          <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                        </Button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

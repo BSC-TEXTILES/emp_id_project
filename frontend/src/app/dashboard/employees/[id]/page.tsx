@@ -33,6 +33,7 @@ import { PhotoUploadDialog } from "@/components/employees/photo-upload-dialog";
 import { DocumentsPanel } from "@/components/employees/documents-panel";
 import { QrPanel } from "@/components/employees/qr-panel";
 import { SensitiveReveal } from "@/components/employees/sensitive-reveal";
+import { BirthdayWishes } from "@/components/employees/birthday-wishes";
 import { getRegistrationOptions } from "@bsc/backend/lib/masters";
 import { composeAddress, readAddress } from "@bsc/backend/lib/address";
 
@@ -302,6 +303,7 @@ export default async function EmployeeProfilePage({
             <TabsTrigger value="idCard">8. Employee ID Card</TabsTrigger>
             <TabsTrigger value="activity">9. Activity History</TabsTrigger>
             <TabsTrigger value="additional">10. Additional Information</TabsTrigger>
+            <TabsTrigger value="birthday">🎂 Birthday Wishes</TabsTrigger>
           </TabsList>
 
           {/* Tab 1: Personal Information */}
@@ -409,6 +411,21 @@ export default async function EmployeeProfilePage({
               <Item label="Skills & Competencies" value={employee.skills ?? "—"} className="sm:col-span-2 lg:col-span-3" />
               <Item label="Education Details" value={employee.educationDetails ?? "—"} className="sm:col-span-2 lg:col-span-3" />
             </div>
+          </TabsContent>
+
+          {/* Birthday Wishes Tab */}
+          <TabsContent value="birthday" className="p-6">
+            <div className="mb-4">
+              <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <span className="text-xl">🎂</span> Birthday Wishes
+              </h2>
+              <p className="text-xs text-slate-500">Send and view birthday wishes for this employee.</p>
+            </div>
+            <BirthdayWishes
+              employeeId={employee.id}
+              employeeName={employee.fullName}
+              canSend={can(user, "employees.edit")}
+            />
           </TabsContent>
 
           {/* Tab 4: Department & Section */}

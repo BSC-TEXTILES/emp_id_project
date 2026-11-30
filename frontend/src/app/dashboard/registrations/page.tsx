@@ -80,6 +80,7 @@ export default async function RegistrationsPage({
       <RegistrationTable
         rows={rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }))}
         canReview={can(user, "registrations.review")}
+        canDelete={can(user, "registrations.delete")}
         locations={locations}
         departments={departments}
         filters={{ q, status, locationId, departmentId, from, to }}

@@ -27,6 +27,7 @@ export default async function SettingsPage() {
           description={`${data.designations.length} designation(s)`}
           addLabel="Add designation"
           canManage={manage}
+          canDelete={can(user, "masters.delete")}
           items={data.designations.map((d) => ({ id: d.id, name: d.name, isActive: d.isActive, employees: d._count.employees }))}
           fields={[{ key: "name", label: "Designation name", required: true }]}
           columns={[{ key: "employees", label: "Employees" }]}
@@ -37,6 +38,7 @@ export default async function SettingsPage() {
           title="Employment Types"
           addLabel="Add employment type"
           canManage={manage}
+          canDelete={can(user, "masters.delete")}
           items={data.employmentTypes.map((t) => ({ id: t.id, name: t.name, isActive: t.isActive }))}
           fields={[{ key: "name", label: "Employment type", required: true }]}
         />
@@ -46,6 +48,7 @@ export default async function SettingsPage() {
           title="Reporting Managers"
           addLabel="Add manager"
           canManage={manage}
+          canDelete={can(user, "masters.delete")}
           items={data.reportingManagers.map((m) => ({ id: m.id, name: m.name, isActive: m.isActive, mobile: m.mobile ?? "" }))}
           fields={[
             { key: "name", label: "Manager name", required: true },
@@ -59,6 +62,7 @@ export default async function SettingsPage() {
           title="Document Categories"
           addLabel="Add category"
           canManage={manage}
+          canDelete={can(user, "masters.delete")}
           items={data.documentCategories.map((c) => ({ id: c.id, name: c.name, isActive: c.isActive, sortOrder: c.sortOrder }))}
           fields={[
             { key: "name", label: "Category name", required: true },
@@ -73,6 +77,7 @@ export default async function SettingsPage() {
           description="Lifecycle statuses available on employee records."
           addLabel="Add status"
           canManage={manage}
+          canDelete={can(user, "masters.delete")}
           allowDelete={false}
           items={data.employeeStatuses.map((s) => ({ id: s.code, name: s.name, isActive: s.isActive, sortOrder: s.sortOrder }))}
           fields={[
@@ -89,6 +94,7 @@ export default async function SettingsPage() {
           description="Labels shown on employee registrations."
           addLabel="Add status"
           canManage={manage}
+          canDelete={can(user, "masters.delete")}
           allowDelete={false}
           items={data.registrationStatuses.map((s) => ({ id: s.code, name: s.name, isActive: s.isActive, sortOrder: s.sortOrder }))}
           fields={[

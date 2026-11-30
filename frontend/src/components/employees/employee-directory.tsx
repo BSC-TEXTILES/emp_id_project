@@ -25,6 +25,7 @@ import { calculateExactExperience } from "@/lib/experience";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDate, initials } from "@/lib/format";
@@ -76,7 +77,6 @@ export function EmployeeDirectory({
   const [showFilters, setShowFilters] = useState(false);
   const [statusTarget, setStatusTarget] = useState<Row | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [newStatus, setNewStatus] = useState("");
   const [remarks, setRemarks] = useState("");
   const [saving, setSaving] = useState(false);
@@ -87,29 +87,6 @@ export function EmployeeDirectory({
     for (const [key, value] of Object.entries(merged)) if (value) params.set(key, value);
     if (!("page" in next)) params.delete("page");
     router.push(`/dashboard/employees?${params.toString()}`);
-  }
-
-  async function deleteEmployee() {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      const res = await fetch(`/api/employees/${deleteTarget.id}`, {
-        method: "DELETE",
-        headers: { "x-requested-with": "bsc-hrms" },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(data?.error ?? "Could not delete employee");
-        return;
-      }
-      toast.success(`Employee ${deleteTarget.fullName} (${deleteTarget.employeeCode}) deleted successfully`);
-      setDeleteTarget(null);
-      router.refresh();
-    } catch {
-      toast.error("Network error while deleting employee");
-    } finally {
-      setDeleting(false);
-    }
   }
 
   async function changeStatus() {
@@ -510,47 +487,20 @@ export function EmployeeDirectory({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
-        <DialogContent
-          title="Delete Employee Record"
-          description="Are you sure you want to permanently delete this employee? This action cannot be undone."
-        >
-          {deleteTarget ? (
-            <div className="space-y-4">
-              <div className="rounded-lg border border-rose-200 bg-rose-50 p-4">
-                <div className="flex items-start gap-3">
-                  <div className="rounded-full bg-rose-100 p-2 text-rose-600">
-                    <Trash2 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-rose-900">{deleteTarget.fullName}</h4>
-                    <p className="text-xs text-rose-700 font-mono mt-0.5">ID: {deleteTarget.employeeCode}</p>
-                    <p className="text-xs text-rose-600 mt-1">
-                      {deleteTarget.designation?.name ?? "Staff"} · {deleteTarget.department?.name ?? "General"}
-                    </p>
-                  </div>
-                </div>
-                <p className="mt-3 text-xs text-rose-800 leading-relaxed border-t border-rose-200/60 pt-2">
-                  All associated records including identity QR tokens, uploaded documents, bank details, PF/ESI records, and assignment history will be permanently deleted from the database.
-                </p>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
-                  Cancel
-                </Button>
-                <Button
-                  onClick={deleteEmployee}
-                  loading={deleting}
-                  className="bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500"
-                >
-                  <Trash2 className="h-4 w-4" /> Delete Employee
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <DeleteConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        recordType="Employee"
+        recordName={deleteTarget?.fullName ?? ""}
+        recordId={deleteTarget?.employeeCode ?? ""}
+        endpoint={`/api/employees/${deleteTarget?.id ?? 0}`}
+        typedConfirmation={deleteTarget?.employeeCode ?? ""}
+        consequences={["Profile, photographs, documents, QR codes and registration data are removed.","Loan, payroll and PF/ESI records are kept as legally required; if any exist the employee is anonymised instead."]}
+        onDeleted={() => {
+          setDeleteTarget(null);
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

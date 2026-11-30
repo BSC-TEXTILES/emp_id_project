@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ComboSelect } from "@/components/ui/combo-select";
@@ -133,10 +134,12 @@ export function OrgManager({
   initialHierarchy,
   canManage,
   canTransfer,
+  canDelete = false,
 }: {
   initialHierarchy: Hierarchy;
   canManage: boolean;
   canTransfer: boolean;
+  canDelete?: boolean;
 }) {
   const router = useRouter();
   const { t, locale } = useI18n();
@@ -235,24 +238,6 @@ export function OrgManager({
       return;
     }
     toast.success(record.isActive ? "Record deactivated" : "Record activated");
-    await refresh();
-  }
-
-  async function removeRecord() {
-    if (!deleteTarget) return;
-    setSaving(true);
-    const response = await fetch(`/api/org/${deleteTarget.entity}?id=${deleteTarget.record.id}`, {
-      method: "DELETE",
-      headers: { "x-requested-with": "bsc-hrms" },
-    }).catch(() => null);
-    const data = await response?.json().catch(() => ({}));
-    setSaving(false);
-    if (!response || !response.ok) {
-      toast.error(data?.error ?? t("org.inUse"));
-      return;
-    }
-    toast.success("Record deleted");
-    setDeleteTarget(null);
     await refresh();
   }
 
@@ -426,9 +411,11 @@ export function OrgManager({
                       <Button size="sm" variant="ghost" onClick={() => toggleActive("departments", selected as unknown as Record<string, unknown>)}>
                         {selected.isActive ? t("action.deactivate") : t("action.activate")}
                       </Button>
+                      {canDelete ? (
                       <Button size="sm" variant="ghost" onClick={() => setDeleteTarget({ entity: "departments", record: selected as unknown as Record<string, unknown> })}>
                         <Trash2 className="h-3.5 w-3.5 text-red-600" />
                       </Button>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -460,9 +447,11 @@ export function OrgManager({
                               <Button size="sm" variant="ghost" onClick={() => toggleActive("sections", section as unknown as Record<string, unknown>)}>
                                 {section.isActive ? t("action.deactivate") : t("action.activate")}
                               </Button>
+                              {canDelete ? (
                               <Button size="sm" variant="ghost" onClick={() => setDeleteTarget({ entity: "sections", record: section as unknown as Record<string, unknown> })}>
                                 <Trash2 className="h-3.5 w-3.5 text-red-600" />
                               </Button>
+                              ) : null}
                             </div>
                           ) : null}
                         </div>
@@ -485,9 +474,11 @@ export function OrgManager({
                                     <Button size="sm" variant="ghost" onClick={() => toggleActive("subsections", subsection as unknown as Record<string, unknown>)}>
                                       {subsection.isActive ? t("action.deactivate") : t("action.activate")}
                                     </Button>
+                                    {canDelete ? (
                                     <Button size="sm" variant="ghost" onClick={() => setDeleteTarget({ entity: "subsections", record: subsection as unknown as Record<string, unknown> })}>
                                       <Trash2 className="h-3.5 w-3.5 text-red-600" />
                                     </Button>
+                                    ) : null}
                                   </div>
                                 ) : null}
                               </li>
@@ -683,14 +674,18 @@ export function OrgManager({
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog
+      <DeleteConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title={`${t("action.delete")}?`}
-        description={`${t("org.confirmDelete")} ${t("org.inUse")}`}
-        confirmLabel={t("action.delete")}
-        onConfirm={removeRecord}
-        loading={saving}
+        recordType={{ departments: "Department", sections: "Section", subsections: "Subsection", floors: "Floor" }[deleteTarget?.entity ?? "departments"] ?? "Record"}
+        recordName={String(deleteTarget?.record.name ?? "")}
+        recordId={String(deleteTarget?.record.code ?? deleteTarget?.record.id ?? "")}
+        endpoint={`/api/org/${deleteTarget?.entity ?? "departments"}?id=${String(deleteTarget?.record.id ?? 0)}`}
+        consequences={[t("org.inUse")]}
+        onDeleted={() => {
+          setDeleteTarget(null);
+          void refresh();
+        }}
       />
 
       <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
