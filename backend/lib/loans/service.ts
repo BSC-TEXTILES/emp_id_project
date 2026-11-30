@@ -44,3 +44,17 @@ export async function recordRepayment(input: { loanId: number; actorId: number; 
     return { repaymentId: payment.id, ...summary };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
+
+export async function reverseRepayment(input: { loanId: number; repaymentId: number; actorId: number; reason: string }) {
+  if (!input.reason.trim()) throw new HttpError(422, "A reversal reason is required");
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
+    const payment = await tx.loanRepayment.findFirst({ where: { id: input.repaymentId, loanId: input.loanId } });
+    if (!payment) throw new HttpError(404, "Repayment not found");
+    if (payment.reversedAt) throw new HttpError(409, "Repayment was already reversed");
+    await tx.loanRepayment.update({ where: { id: payment.id }, data: { reversedAt: new Date(), reversedById: input.actorId, reversalReason: input.reason } });
+    await tx.loan.update({ where: { id: input.loanId }, data: { status: "ACTIVE" } });
+    await tx.loanAuditEvent.create({ data: { loanId: input.loanId, actorId: input.actorId, action: "REPAYMENT_REVERSED", details: { repaymentId: payment.id, originalAmountPaise: payment.amount.toString(), reason: input.reason } } });
+    return { repaymentId: payment.id, reversed: true };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}

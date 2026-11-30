@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
-import { employeeWhereFor } from "@bsc/backend/lib/scope";
+import { redactRows, sectionAccess, allowedFilters, employeeSearchOr } from "@bsc/backend/lib/sections";
+import { employeeWhereFor, locationWhereFor, narrow } from "@bsc/backend/lib/scope";
 import { EmployeeDirectory } from "@/components/employees/employee-directory";
 
 export const dynamic = "force-dynamic";
@@ -27,28 +28,27 @@ export default async function EmployeesPage({
   const page = Math.max(1, Number(get("page") || 1));
   const pageSize = 25;
 
+  const access = sectionAccess(user);
+  const filters = allowedFilters(access);
   const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
-  if (departmentId) where.departmentId = Number(departmentId);
-  if (sectionId) where.sectionId = Number(sectionId);
-  if (designationId) where.designationId = Number(designationId);
-  if (employmentTypeId) where.employmentTypeId = Number(employmentTypeId);
-  if (locationId) where.locationId = Number(locationId);
-  if (user.locationScoped) where.locationId = user.locationId ?? -1;
+  if (filters.organisation) {
+    if (departmentId) where.departmentId = Number(departmentId);
+    if (sectionId) where.sectionId = Number(sectionId);
+    if (locationId) where.locationId = Number(locationId);
+  }
+  if (filters.employment) {
+    if (designationId) where.designationId = Number(designationId);
+    if (employmentTypeId) where.employmentTypeId = Number(employmentTypeId);
+  }
+  narrow(where, employeeWhereFor(user));
   if (statusCode) where.statusCode = statusCode;
-  if (from || to) {
+  if ((from || to) && filters.employment) {
     where.joiningDate = {
       ...(from ? { gte: new Date(from) } : {}),
       ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
     };
   }
-  if (q) {
-    where.OR = [
-      { employeeCode: { contains: q } },
-      { fullName: { contains: q } },
-      { fatherName: { contains: q } },
-      { mobile: { contains: q } },
-    ];
-  }
+  if (q) where.OR = employeeSearchOr(q, access);
 
   const [rows, total, departments, sections, designations, locations, statuses] = await Promise.all([
     prisma.employee.findMany({
@@ -76,7 +76,7 @@ export default async function EmployeesPage({
     prisma.employeeSection.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, departmentId: true } }),
     prisma.designation.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.location.findMany({
-      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
+      where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -93,7 +93,7 @@ export default async function EmployeesPage({
       </div>
 
       <EmployeeDirectory
-        rows={rows.map((r) => ({ ...r, joiningDate: r.joiningDate ? r.joiningDate.toISOString() : null }))}
+        rows={redactRows(rows, access).map((r) => ({ ...r, joiningDate: r.joiningDate ? r.joiningDate.toISOString() : null }))}
         departments={departments}
         sections={sections}
         designations={designations}

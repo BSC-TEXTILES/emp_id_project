@@ -187,32 +187,42 @@ export function IdentityCardPreview({
               <div className="mx-auto mt-1.5 h-[1.5px] w-16 bg-[#cc0404]" />
             </div>
 
-            {/* Bottom Metadata (ID, Team, Location) */}
-            <div className="relative z-10 mb-2 w-full px-4 text-[7px] text-slate-700">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <IdCard className="h-2.5 w-2.5 text-[#082c4c]" />
-                  <span className="font-semibold text-slate-500">ID</span>
-                  <span>:</span>
-                  <span className="font-bold text-[#082c4c]">{employee.employeeCode}</span>
+            {/* Bottom Metadata & Compact Front QR Code */}
+            <div className="relative z-10 mb-2 w-full px-3 text-[7px] text-slate-700 flex items-end justify-between gap-1">
+              <div className="space-y-0.5 flex-1 min-w-0">
+                <div className="flex items-center gap-1">
+                  <IdCard className="h-2.5 w-2.5 text-[#082c4c] shrink-0" />
+                  <span className="font-semibold text-slate-500">ID:</span>
+                  <span className="font-black text-[#082c4c] text-[8px]">{employee.employeeCode}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Phone className="h-2.5 w-2.5 text-[#082c4c]" />
-                  <span className="font-semibold text-slate-500">Mobile</span>
-                  <span>:</span>
-                  <span className="font-bold text-[#082c4c]">{employee.mobile || "—"}</span>
+                <div className="flex items-center gap-1 truncate">
+                  <span className="font-semibold text-slate-500">Role:</span>
+                  <span className="font-medium text-slate-800 truncate">{employee.designation || "Staff"}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Users className="h-2.5 w-2.5 text-[#082c4c]" />
-                  <span className="font-semibold text-slate-500">Team</span>
-                  <span>:</span>
-                  <span className="font-medium text-slate-800">{employee.department || "General"}</span>
+                <div className="flex items-center gap-1 truncate">
+                  <span className="font-semibold text-slate-500">Dept:</span>
+                  <span className="font-medium text-slate-800 truncate">{employee.department || "General"}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <MapPin className="h-2.5 w-2.5 text-[#082c4c]" />
-                  <span className="font-semibold text-slate-500">Location</span>
-                  <span>:</span>
-                  <span className="font-medium text-slate-800">{employee.location || "Davanagere"}</span>
+                <div className="flex items-center gap-1 truncate">
+                  <MapPin className="h-2 w-2 text-[#082c4c] shrink-0" />
+                  <span className="font-semibold text-slate-500">Store:</span>
+                  <span className="font-medium text-slate-800 truncate">{employee.location || "Showroom"}</span>
+                </div>
+                <div className="flex items-center gap-1 truncate">
+                  <Phone className="h-2 w-2 text-[#082c4c] shrink-0" />
+                  <span className="font-bold text-[#082c4c] text-[6.5px] truncate">{employee.mobile || "—"}</span>
+                </div>
+              </div>
+
+              {/* Compact Corner QR Code */}
+              <div className="shrink-0 flex flex-col items-center">
+                <div className="rounded-md border border-slate-200 bg-white p-0.5 shadow-sm">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qr}
+                    alt={`Front QR ${employee.employeeCode}`}
+                    className="h-[10mm] w-[10mm] object-contain"
+                  />
                 </div>
               </div>
             </div>

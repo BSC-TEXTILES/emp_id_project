@@ -4,13 +4,14 @@ import { prisma } from "../../lib/db";
 import { can } from "../../lib/auth";
 import { handler, requireApiUser, HttpError, json } from "../../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope } from "../../lib/scope";
-import { registerLoan, recordRepayment } from "../../lib/loans/service";
+import { registerLoan, recordRepayment, reverseRepayment } from "../../lib/loans/service";
 import { calendarDate, loanSummary, parseMoney } from "../../lib/loans/accounting";
 
 const date = z.string().refine(value => { try { calendarDate(value); return true; } catch { return false; } }, "Invalid date");
 const amount = z.string().regex(/^\d+(\.\d{1,2})?$/).transform(parseMoney).refine(n => n > 0 && n <= 100000000000, "Amount is outside the supported range");
 const create = z.object({ action: z.literal("CREATE"), employeeId: z.number().int().positive(), category: z.enum(["PERSONAL","EMERGENCY","MEDICAL","SALARY_ADVANCE","FESTIVAL_ADVANCE","OTHER"]), purpose: z.string().trim().min(3).max(2000), amount, tenure: z.number().int().min(1).max(600), applicationDate: date, firstDate: date, monthlyInstallment: amount.optional(), remarks: z.string().max(2000).optional() });
 const recover = z.object({ action: z.literal("REPAY"), loanId: z.number().int().positive(), amount, date, reference: z.string().trim().min(1).max(100), remarks: z.string().max(2000).optional() });
+const reversal = z.object({ action: z.literal("REVERSE"), loanId: z.number().int().positive(), repaymentId: z.number().int().positive(), reason: z.string().trim().min(1).max(2000) });
 const transition = z.object({ action: z.enum(["APPROVE","REJECT","DISBURSE"]), loanId: z.number().int().positive(), date, remarks: z.string().trim().min(1).max(2000) });
 function serializable(value: unknown) { return JSON.parse(JSON.stringify(value, (_, item) => typeof item === "bigint" ? item.toString() : item)); }
 export const GET = handler(async req => {
@@ -40,8 +41,8 @@ export const GET = handler(async req => {
   return json(serializable({loans,total,page}));
 });
 export const POST = handler(async req => {
-  const input=z.discriminatedUnion("action",[create,recover,transition]).parse(await req.json());
-  const user=await requireApiUser(input.action==="CREATE"?"loans.create":input.action==="REPAY"?"loans.repay":"loans.approve");
+  const input=z.discriminatedUnion("action",[create,recover,transition,reversal]).parse(await req.json());
+  const user=await requireApiUser(input.action==="CREATE"?"loans.create":input.action==="REPAY"?"loans.repay":input.action==="REVERSE"?"loans.reverse":"loans.approve");
   if(input.action==="CREATE") {
     await assertEmployeeIdInScope(user,input.employeeId);
     if(input.firstDate<input.applicationDate) throw new HttpError(422,"First repayment precedes application");
@@ -53,6 +54,7 @@ export const POST = handler(async req => {
   if(!loan) throw new HttpError(404,"Loan not found");
   await assertEmployeeIdInScope(user,loan.employeeId);
   if(input.action==="REPAY") return json(await recordRepayment({...input,actorId:user.id}));
+  if(input.action==="REVERSE") return json(await reverseRepayment({...input,actorId:user.id}));
   const result=await prisma.$transaction(async tx=>{
     await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
     const current=await tx.loan.findUniqueOrThrow({where:{id:input.loanId}});

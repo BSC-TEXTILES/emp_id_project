@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
-import { assertEmployeeInScope } from "../../lib/scope";
+import {assertEmployeeIdInScope} from "../../lib/scope";
 import { employeeUpdateSchema } from "../../lib/validation";
 import { encryptSecret, decryptSecret, maskAccount, maskAadhaar, maskPan } from "../../lib/crypto";
 import { HR_ROLES, logActivity, notifyRoles, writeAudit } from "../../lib/audit";
@@ -9,6 +9,7 @@ import { resolveOrgAssignment } from "../../lib/org";
 import { resolveAddressPayload } from "../../lib/services/address-payload";
 import { broadcast } from "../../lib/realtime";
 import { deleteEmployeeCompletely, parseId, requireDeleteUser } from "../../lib/deletion";
+import { keepLocked, redactEmployee, sectionAccess } from "../../lib/sections";
 import { calculateWorkExperience } from "../../lib/work-experience";
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
@@ -35,9 +36,9 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
     },
   });
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
-  return json({
+  return json(redactEmployee({
     ...employee,
     accountNumberMasked: maskAccount(decryptSecret(employee.accountNumberEnc)),
     aadhaarMasked: maskAadhaar(decryptSecret(employee.aadhaarEnc)),
@@ -47,7 +48,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
     panEnc: undefined,
     photoUrl: employee.photoPath ? `/api/employees/${employee.id}/photo` : null,
     workExperience: calculateWorkExperience(employee.joiningDate),
-  });
+  }, sectionAccess(user)));
 });
 
 export const PATCH = handler(async (req: NextRequest, ctx) => {
@@ -63,9 +64,13 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     },
   });
   if (!existing) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, existing.locationId);
+  await assertEmployeeIdInScope(user, existing.id);
 
   const body = await parseJson(req);
+  // Fields of sections this user may not edit keep their stored values.
+  const access = sectionAccess(user);
+  if (!access.edit.size) throw new HttpError(403, "You do not have permission to edit any section of this profile");
+  const locked = keepLocked(body, existing as unknown as Record<string, unknown>, access);
   const data = employeeUpdateSchema.parse(body);
 
   if (data.mobile) {
@@ -262,7 +267,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       action: "EMPLOYEE_UPDATED",
       entity: "employee",
       entityId: employeeId,
-      details: `${existing.employeeCode} details edited${codeChanged ? `; Employee ID changed to ${newEmployeeCode}` : ""}${orgChanged ? `; assignment ${fromPath} → ${toPath}` : ""}`,
+      details: `${existing.employeeCode} details edited${codeChanged ? `; Employee ID changed to ${newEmployeeCode}` : ""}${orgChanged ? `; assignment ${fromPath} → ${toPath}` : ""}${locked.length ? `; ignored  field(s) in sections without edit access` : ""}`,
       ip: clientIp(req),
     }),
   ]);
@@ -287,9 +292,9 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   const employeeId = parseId(id, "employee");
   const user = await requireDeleteUser(req, "employees.delete", { entity: "employee", entityId: employeeId });
 
-  const scoped = await prisma.employee.findUnique({ where: { id: employeeId }, select: { locationId: true } });
+  const scoped = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, locationId: true } });
   if (!scoped) throw new HttpError(404, "Employee not found or already deleted");
-  assertEmployeeInScope(user, scoped.locationId);
+  await assertEmployeeIdInScope(user, scoped.id);
 
   const body = await parseJson(req).catch(() => ({}) as Record<string, unknown>);
   const confirm = typeof body.confirmEmployeeCode === "string" ? body.confirmEmployeeCode.slice(0, 40) : "";

@@ -145,7 +145,8 @@ export async function tryReadLocal(relativePath: string | null): Promise<Buffer 
   ];
   for (const abs of candidates) {
     try {
-      return await fs.readFile(abs);
+      const b = await fs.readFile(abs);
+      if (b && b.length > 0) return b;
     } catch {
       // try next path
     }

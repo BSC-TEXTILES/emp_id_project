@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
+import { allowedFilters, employeeSearchOr, redactRows, sectionAccess } from "../lib/sections";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/db";
 import { handler, json, requireApiUser } from "../lib/http";
-import { employeeWhereFor } from "../lib/scope";
+import { employeeWhereFor, locationWhereFor, narrow } from "../lib/scope";
 import { calculateWorkExperience } from "../lib/work-experience";
 
 export const GET = handler(async (req: NextRequest) => {
@@ -17,27 +18,22 @@ export const GET = handler(async (req: NextRequest) => {
   const page = Math.max(1, Number(p.get("page") ?? 1));
   const pageSize = Math.min(100, Math.max(10, Number(p.get("pageSize") ?? 25)));
 
+  const access = sectionAccess(user);
+  const filters = allowedFilters(access);
   const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
-  if (departmentId) where.departmentId = Number(departmentId);
-  if (locationId) {
+  if (departmentId && filters.organisation) where.departmentId = Number(departmentId);
+  if (locationId && filters.organisation) {
     where.locationId = Number(locationId);
-    if (user.locationScoped) where.locationId = user.locationId ?? -1;
+    narrow(where, employeeWhereFor(user));
   }
   if (statusCode) where.statusCode = statusCode;
-  if (from || to) {
+  if ((from || to) && filters.employment) {
     where.joiningDate = {
       ...(from ? { gte: new Date(from) } : {}),
       ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
     };
   }
-  if (q) {
-    where.OR = [
-      { employeeCode: { contains: q } },
-      { fullName: { contains: q } },
-      { fatherName: { contains: q } },
-      { mobile: { contains: q } },
-    ];
-  }
+  if (q) where.OR = employeeSearchOr(q, access);
 
   const [rows, total] = await Promise.all([
     prisma.employee.findMany({
@@ -65,7 +61,7 @@ export const GET = handler(async (req: NextRequest) => {
   ]);
 
   // Add work experience to each employee
-  const rowsWithExperience = rows.map((employee) => ({
+  const rowsWithExperience = redactRows(rows, access).map((employee) => ({
     ...employee,
     workExperience: calculateWorkExperience(employee.joiningDate),
   }));

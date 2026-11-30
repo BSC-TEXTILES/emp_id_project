@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, ensureDbSynced } from "../../../lib/db";
 import { requireApiUser, handler, parseJson, HttpError } from "../../../lib/http";
-import { assertEmployeeInScope } from "../../../lib/scope";
+import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { logActivity } from "../../../lib/audit";
 
 export const GET = handler(async (req: NextRequest, ctx) => {
@@ -43,7 +43,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   });
 
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   const wish = await prisma.birthdayWish.create({
     data: {

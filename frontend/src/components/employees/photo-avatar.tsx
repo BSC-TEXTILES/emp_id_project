@@ -64,6 +64,11 @@ export function EmployeePhotoAvatar({
       src={`/api/employees/${employeeId}/photo?t=${cacheBuster}`}
       alt={fullName}
       onError={() => setFailed(true)}
+      onLoad={(e) => {
+        if (e.currentTarget.naturalWidth === 0 || e.currentTarget.naturalHeight === 0) {
+          setFailed(true);
+        }
+      }}
       className={cn(
         "h-28 w-24 rounded-xl border-4 border-white bg-slate-100 object-cover shadow-md",
         className,

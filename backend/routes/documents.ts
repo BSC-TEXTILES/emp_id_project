@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { requireSection } from "../lib/section-guard";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/db";
 import { handler, json, requireApiUser } from "../lib/http";
@@ -6,6 +7,7 @@ import { employeeWhereFor } from "../lib/scope";
 
 export const GET = handler(async (req: NextRequest) => {
   const user = await requireApiUser("documents.view");
+  requireSection(user, "documents");
   const p = req.nextUrl.searchParams;
   const q = p.get("q")?.trim();
   const status = p.get("status");

@@ -130,6 +130,8 @@ model User {
   teamId             Int?
   departmentId       Int?
   reportingManagerId Int?
+  /// Record-level access: ALL | DEPARTMENTS | SELECTED | OWN (see backend/lib/scope.ts).
+  dataScope          String     @default("ALL") @db.VarChar(20)
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
@@ -139,6 +141,7 @@ model User {
   reportingManager      User?                         @relation("UserReportingManager", fields: [reportingManagerId], references: [id], onDelete: SetNull)
   directReports         User[]                        @relation("UserReportingManager")
   moduleAccess          UserModuleAccess[]
+  dataScopes            UserDataScope[]
   role                  Role                          @relation(fields: [roleId], references: [id])
   location              Location?                     @relation(fields: [locationId], references: [id])
   sessions              Session[]
@@ -230,6 +233,19 @@ model UserModuleAccess {
 
   @@id([userId, grant])
   @@map("user_module_access")
+}
+
+/// Locations, departments or employees a user is limited to.
+model UserDataScope {
+  userId    Int
+  kind      String   @db.VarChar(20) /// LOCATION | DEPARTMENT | EMPLOYEE
+  refId     Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind, refId])
+  @@index([kind, refId])
+  @@map("user_data_scopes")
 }
 
 model Session {

@@ -1,4 +1,6 @@
 import { Prisma } from "@prisma/client";
+import { sectionAccess } from "@bsc/backend/lib/sections";
+import { redirect } from "next/navigation";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
 import { employeeWhereFor } from "@bsc/backend/lib/scope";
@@ -12,6 +14,7 @@ export default async function DocumentsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requirePageUser("documents.view");
+  if (!sectionAccess(user).view.has("documents")) redirect("/dashboard?denied=1");
   const params = await searchParams;
   const get = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
   const q = get("q");

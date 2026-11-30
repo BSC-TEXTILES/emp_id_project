@@ -1,47 +1,73 @@
+/**
+ * Server-side record-level access (IDOR protection). Rules live in
+ * data-scope.ts; this file applies them to database lookups.
+ *
+ * Out-of-scope records answer 404, exactly like records that do not exist,
+ * so an ID typed into a URL or API call reveals nothing.
+ */
 import { Prisma } from "@prisma/client";
 import type { SessionUser } from "./auth";
 import { HttpError } from "./http";
+import {
+  employeeInScope,
+  employeeScopeWhere,
+  locationScopeWhere,
+  registrationScopeWhere,
+} from "./data-scope";
 
-/** Location managers may only access employees of their assigned location. */
 export function employeeWhereFor(user: SessionUser): Prisma.EmployeeWhereInput {
-  if (user.locationScoped) {
-    return { locationId: user.locationId ?? -1 };
-  }
-  return {};
+  return employeeScopeWhere(user);
 }
 
-export function assertEmployeeInScope(user: SessionUser, employeeLocationId: number | null) {
-  if (user.locationScoped && employeeLocationId !== user.locationId) {
-    throw new HttpError(403, "You can only access employees of your assigned location");
-  }
-}
-
-/** Location filter for registrations (pending registrations carry the chosen location). */
 export function registrationWhereFor(user: SessionUser): Prisma.EmployeeRegistrationWhereInput {
-  return user.locationScoped ? { locationId: user.locationId ?? -1 } : {};
+  return registrationScopeWhere(user);
 }
 
-/** Loads the employee's location and rejects out-of-scope access. 404 hides other locations' records. */
+/** Locations a user may pick in filters and dropdowns. */
+export function locationWhereFor(user: SessionUser): Prisma.LocationWhereInput {
+  return locationScopeWhere(user);
+}
+
+/** Checks an employee already loaded with id, locationId and departmentId. */
+export function assertEmployeeInScope(
+  user: SessionUser,
+  employee: { id: number; locationId: number | null; departmentId: number | null },
+) {
+  if (!employeeInScope(user, employee)) throw new HttpError(404, "Employee not found");
+}
+
+/** Loads the employee and rejects out-of-scope access with 404. No query for unrestricted users. */
 export async function assertEmployeeIdInScope(user: SessionUser, employeeId: number) {
-  if (!user.locationScoped) return;
+  if (!user.restricted) return;
   const { prisma } = await import("./db");
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { locationId: true } });
+  const employee = await prisma.employee.findUnique({
+    where: { id: employeeId },
+    select: { id: true, locationId: true, departmentId: true },
+  });
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  assertEmployeeInScope(user, employee);
 }
 
 export async function assertDocumentInScope(user: SessionUser, documentId: number) {
-  if (!user.locationScoped) return;
+  if (!user.restricted) return;
   const { prisma } = await import("./db");
-  const doc = await prisma.employeeDocument.findUnique({ where: { id: documentId }, select: { employee: { select: { locationId: true } } } });
+  const doc = await prisma.employeeDocument.findUnique({ where: { id: documentId }, select: { employeeId: true } });
   if (!doc) throw new HttpError(404, "Document not found");
-  assertEmployeeInScope(user, doc.employee.locationId);
+  await assertEmployeeIdInScope(user, doc.employeeId);
 }
 
 export async function assertRegistrationInScope(user: SessionUser, registrationId: number) {
-  if (!user.locationScoped) return;
+  if (!user.restricted) return;
   const { prisma } = await import("./db");
-  const reg = await prisma.employeeRegistration.findUnique({ where: { id: registrationId }, select: { locationId: true } });
-  if (!reg) throw new HttpError(404, "Registration not found");
-  if (reg.locationId !== user.locationId) throw new HttpError(403, "You can only access registrations of your assigned location");
+  const visible = await prisma.employeeRegistration.count({
+    where: { AND: [{ id: registrationId }, registrationScopeWhere(user)] },
+  });
+  if (!visible) throw new HttpError(404, "Registration not found");
+}
+
+/** Adds a restriction to a Prisma where object without overwriting existing AND clauses. */
+export function narrow<T extends { AND?: unknown }>(where: T, extra: object): T {
+  const prev = where.AND;
+  (where as { AND?: unknown }).AND = [...(Array.isArray(prev) ? prev : prev ? [prev] : []), extra];
+  return where;
 }

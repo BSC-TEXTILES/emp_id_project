@@ -4,6 +4,7 @@ import { cache } from "react";
 import { prisma } from "./db";
 import { randomToken, sha256 } from "./crypto";
 import { grantsToPermissionKeys, resolveGrants, type Grant } from "./modules";
+import { resolveDataScope, type DataScope } from "./data-scope";
 
 export const SESSION_COOKIE = "bsc_session";
 
@@ -19,8 +20,18 @@ export type SessionUser = {
   roleCode: string;
   roleName: string;
   locationId: number | null;
-  /** True when the user may only see their own location's data. */
+  /** True when the user is limited to one or more locations. */
   locationScoped: boolean;
+  /** Locations the user is limited to (empty = all). Includes users.locationId. */
+  scopeLocationIds: number[];
+  /** Record-level scope: ALL | DEPARTMENTS | SELECTED | OWN. */
+  dataScope: DataScope;
+  scopeDepartmentIds: number[];
+  scopeEmployeeIds: number[];
+  /** Employee record linked to this login (for "own records only"). */
+  employeeId: number | null;
+  /** True when any location or record restriction applies. */
+  restricted: boolean;
   teamId: number | null;
   /** Effective module grants ("module:action"). */
   grants: Grant[];
@@ -88,6 +99,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
           role: { select: { code: true, name: true, moduleAccess: { select: { grant: true } } } },
           team: { select: { isActive: true, moduleAccess: { select: { grant: true } } } },
           moduleAccess: { select: { grant: true, effect: true } },
+          dataScopes: { select: { kind: true, refId: true } },
         },
       },
     },
@@ -122,7 +134,16 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     userDenies: u.moduleAccess.filter((m) => m.effect === "DENY").map((m) => m.grant),
   });
 
+  const scope = resolveDataScope({
+    isSuperAdmin,
+    locationId: u.locationId,
+    dataScope: u.dataScope,
+    rows: u.dataScopes,
+  });
+
   return {
+    ...scope,
+    employeeId: u.employeeId,
     id: session.user.id,
     name: session.user.name,
     email: session.user.email,
@@ -130,7 +151,6 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     roleCode: session.user.role.code,
     roleName: session.user.role.name,
     locationId: session.user.locationId,
-    locationScoped: !isSuperAdmin && session.user.locationId != null,
     teamId: session.user.teamId,
     grants,
     permissions: grantsToPermissionKeys(grants),

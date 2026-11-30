@@ -1,4 +1,6 @@
 import { NextRequest } from "next/server";
+import { sectionAccess } from "../../lib/sections";
+import { employeeWhereFor } from "../../lib/scope";
 import { prisma } from "../../lib/db";
 import { requireApiUser, handler, json } from "../../lib/http";
 import { getBirthdayStats, getTodaysBirthdays, getUpcomingBirthdays } from "../../lib/birthday";
@@ -14,6 +16,7 @@ export const GET = handler(async (req: NextRequest) => {
       locationScoped: user.locationScoped,
       locationId: user.locationId,
       roleCode: user.roleCode,
+      scopeWhere: birthdayScope(user),
     });
     return json(stats);
   }
@@ -24,6 +27,7 @@ export const GET = handler(async (req: NextRequest) => {
       locationScoped: user.locationScoped,
       locationId: user.locationId,
       roleCode: user.roleCode,
+      scopeWhere: birthdayScope(user),
     });
     return json({ birthdays });
   }
@@ -36,6 +40,7 @@ export const GET = handler(async (req: NextRequest) => {
         locationScoped: user.locationScoped,
         locationId: user.locationId,
         roleCode: user.roleCode,
+        scopeWhere: birthdayScope(user),
       },
       days
     );
@@ -44,3 +49,7 @@ export const GET = handler(async (req: NextRequest) => {
 
   return json({ error: "Invalid type parameter" }, { status: 400 });
 });
+/** Record scope for birthday lists; nothing when the Personal Information section (date of birth) is hidden. */
+function birthdayScope(user: Parameters<typeof employeeWhereFor>[0]) {
+  return sectionAccess(user).view.has("personal") ? employeeWhereFor(user) : { id: -1 };
+}

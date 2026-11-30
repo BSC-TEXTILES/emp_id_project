@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
-import { employeeWhereFor } from "@bsc/backend/lib/scope";
+import { employeeWhereFor, locationWhereFor } from "@bsc/backend/lib/scope";
 import { ReportFilters } from "@/components/reports/report-filters";
 import { GenerateQrButton } from "@/components/reports/generate-qr-button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -47,7 +47,7 @@ export default async function ReportsPage({
   const [departments, locations, employees, categories] = await Promise.all([
     prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.location.findMany({
-      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
+      where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

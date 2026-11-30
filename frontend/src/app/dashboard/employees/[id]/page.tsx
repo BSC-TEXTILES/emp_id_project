@@ -1,3 +1,5 @@
+import { employeeInScope } from "@bsc/backend/lib/data-scope";
+import { redactEmployee, sectionAccess } from "@bsc/backend/lib/sections";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -99,9 +101,25 @@ export default async function EmployeeProfilePage({
   }
 
   if (!employee) notFound();
-  if (user.locationScoped && employee.locationId !== user.locationId) {
-    notFound();
-  }
+  // Record-level access: other employees' records look like they do not exist.
+  if (!employeeInScope(user, employee)) notFound();
+  // Section-level access: hidden sections are removed before anything renders
+  // or is passed to client components.
+  const sections = sectionAccess(user);
+  employee = redactEmployee(employee, sections);
+  const showTab: Record<string, boolean> = {
+    personal: sections.view.has("personal") || sections.view.has("family"),
+    contact: sections.view.has("contact") || sections.view.has("address"),
+    employment: sections.view.has("employment"),
+    organization: sections.view.has("department"),
+    documents: sections.view.has("documents"),
+    pfEsi: sections.view.has("salary"),
+    bank: sections.view.has("salary"),
+    idCard: sections.view.has("qr"),
+    activity: sections.view.has("history"),
+    additional: sections.view.has("additional"),
+    birthday: true,
+  };
 
   const [options, statuses, categories] = await Promise.all([
     getRegistrationOptions(),
@@ -112,9 +130,10 @@ export default async function EmployeeProfilePage({
   const currentDocs = employee.documents.filter((d) => d.isCurrent);
   const pendingDocs = currentDocs.filter((d) => d.verificationStatus === "PENDING").length;
   const verifiedDocs = currentDocs.filter((d) => d.verificationStatus === "VERIFIED").length;
-  const defaultTab = typeof search.tab === "string" ? search.tab : "personal";
-  const canEdit = can(user, "employees.edit");
-  const canEditSensitive = canEdit && !user.locationScoped;
+  const requestedTab = typeof search.tab === "string" ? search.tab : "personal";
+  const defaultTab = showTab[requestedTab] ? requestedTab : Object.keys(showTab).find((t) => showTab[t]) ?? "birthday";
+  const canEdit = can(user, "employees.edit") && sections.edit.size > 0;
+  const canEditSensitive = canEdit && !user.restricted && sections.view.has("salary");
   const activeQr = employee.qrTokens[0];
 
   return (
@@ -166,7 +185,7 @@ export default async function EmployeeProfilePage({
                   fullName={employee.fullName}
                   hasPhoto={Boolean(employee.photoPath)}
                 />
-                {canEdit ? (
+                {canEdit && sections.edit.has("photo") ? (
                   <div className="absolute -bottom-2 -right-2">
                     <PhotoUploadDialog
                       employeeId={employee.id}
@@ -275,6 +294,7 @@ export default async function EmployeeProfilePage({
                 canEdit={canEdit}
                 canStatus={can(user, "employees.status")}
                 canDelete={can(user, "employees.delete")}
+                editableSections={[...sections.edit]}
               />
             </div>
           </div>
@@ -293,16 +313,16 @@ export default async function EmployeeProfilePage({
       <Tabs defaultValue={defaultTab}>
         <div className="card overflow-hidden">
           <TabsList className="flex flex-wrap border-b border-slate-200 bg-slate-50/80 p-1">
-            <TabsTrigger value="personal">1. Personal Information</TabsTrigger>
-            <TabsTrigger value="contact">2. Contact Information</TabsTrigger>
-            <TabsTrigger value="employment">3. Employment Information</TabsTrigger>
-            <TabsTrigger value="organization">4. Department & Section</TabsTrigger>
-            <TabsTrigger value="documents">5. Employee Documents ({currentDocs.length})</TabsTrigger>
-            <TabsTrigger value="pfEsi">6. PF & ESI Details</TabsTrigger>
-            <TabsTrigger value="bank">7. Bank Details</TabsTrigger>
-            <TabsTrigger value="idCard">8. Employee ID Card</TabsTrigger>
-            <TabsTrigger value="activity">9. Activity History</TabsTrigger>
-            <TabsTrigger value="additional">10. Additional Information</TabsTrigger>
+            {showTab.personal ? <TabsTrigger value="personal">1. Personal Information</TabsTrigger> : null}
+            {showTab.contact ? <TabsTrigger value="contact">2. Contact Information</TabsTrigger> : null}
+            {showTab.employment ? <TabsTrigger value="employment">3. Employment Information</TabsTrigger> : null}
+            {showTab.organization ? <TabsTrigger value="organization">4. Department & Section</TabsTrigger> : null}
+            {showTab.documents ? <TabsTrigger value="documents">5. Employee Documents ({currentDocs.length})</TabsTrigger> : null}
+            {showTab.pfEsi ? <TabsTrigger value="pfEsi">6. PF & ESI Details</TabsTrigger> : null}
+            {showTab.bank ? <TabsTrigger value="bank">7. Bank Details</TabsTrigger> : null}
+            {showTab.idCard ? <TabsTrigger value="idCard">8. Employee ID Card</TabsTrigger> : null}
+            {showTab.activity ? <TabsTrigger value="activity">9. Activity History</TabsTrigger> : null}
+            {showTab.additional ? <TabsTrigger value="additional">10. Additional Information</TabsTrigger> : null}
             <TabsTrigger value="birthday">🎂 Birthday Wishes</TabsTrigger>
           </TabsList>
 
@@ -476,6 +496,7 @@ export default async function EmployeeProfilePage({
                 upload: can(user, "documents.upload"),
                 verify: can(user, "documents.verify"),
                 delete: can(user, "documents.delete"),
+                download: can(user, "documents.download"),
               }}
               documents={employee.documents.map((d) => ({
                 id: d.id,
@@ -606,12 +627,15 @@ export default async function EmployeeProfilePage({
                     >
                       <Download className="h-3.5 w-3.5" /> Download QR Code (PNG)
                     </a>
+                    {can(user, "qr.print") ? (
                     <Link
                       href={`/dashboard/employees/${employee.id}/card`}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-brand-600 bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
                     >
                       <IdCard className="h-3.5 w-3.5" /> Open ID Card Studio (Front, Back & Lanyards)
                     </Link>
+                    ) : null}
+                    {can(user, "qr.print") ? (
                     <a
                       href={`/api/employees/${employee.id}/qr-card`}
                       target="_blank"
@@ -620,6 +644,7 @@ export default async function EmployeeProfilePage({
                     >
                       <Printer className="h-3.5 w-3.5" /> Print ID Card (PDF)
                     </a>
+                    ) : null}
                   </>
                 ) : null}
               </div>

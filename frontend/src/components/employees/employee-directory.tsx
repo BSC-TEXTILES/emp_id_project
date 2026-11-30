@@ -543,6 +543,11 @@ function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
       src={`/api/employees/${row.id}/photo?t=${cacheBuster}`}
       alt={row.fullName}
       onError={() => setFailed(true)}
+      onLoad={(e) => {
+        if (e.currentTarget.naturalWidth === 0 || e.currentTarget.naturalHeight === 0) {
+          setFailed(true);
+        }
+      }}
       className={cn("shrink-0 rounded-md border border-slate-200 object-cover", size)}
     />
   );

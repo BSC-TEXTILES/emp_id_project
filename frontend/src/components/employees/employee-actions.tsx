@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Children, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Camera, Pencil, RefreshCw, Trash2 } from "lucide-react";
@@ -154,6 +154,7 @@ export function EmployeeActions({
   canEdit,
   canStatus,
   canDelete = false,
+  editableSections,
 }: {
   employee: EmployeeEditable;
   options: EditOptions;
@@ -161,7 +162,10 @@ export function EmployeeActions({
   canEdit: boolean;
   canStatus: boolean;
   canDelete?: boolean;
+  /** Profile sections this user may edit; fields of other sections are hidden (the server also ignores them). */
+  editableSections?: string[];
 }) {
+  const canEditSection = (key: string) => !editableSections || editableSections.includes(key);
   const router = useRouter();
   const { t, locale } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
@@ -348,15 +352,22 @@ export function EmployeeActions({
               <Field label="Full name" required>
                 <Input value={form.fullName} onChange={(event) => set("fullName", event.target.value)} />
               </Field>
+              {canEditSection("family") ? (
               <Field label="Father's name" required>
                 <Input value={form.fatherName} onChange={(event) => set("fatherName", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("family") ? (
               <Field label="Mother's name">
                 <Input value={form.motherName} onChange={(event) => set("motherName", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("personal") ? (
               <Field label="Date of birth">
                 <Input type="date" value={form.dateOfBirth} onChange={(event) => set("dateOfBirth", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("personal") ? (
               <Field label="Gender">
                 <Select value={form.gender} onChange={(event) => set("gender", event.target.value)}>
                   <option value="">Select</option>
@@ -365,6 +376,8 @@ export function EmployeeActions({
                   <option value="OTHER">Other</option>
                 </Select>
               </Field>
+              ) : null}
+              {canEditSection("personal") ? (
               <Field label="Marital status">
                 <Select value={form.maritalStatus} onChange={(event) => set("maritalStatus", event.target.value)}>
                   <option value="">Select</option>
@@ -374,29 +387,45 @@ export function EmployeeActions({
                   <option value="WIDOWED">Widowed</option>
                 </Select>
               </Field>
+              ) : null}
+              {canEditSection("contact") ? (
               <Field label="Mobile" required>
                 <Input value={form.mobile} onChange={(event) => set("mobile", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("contact") ? (
               <Field label="Alternate mobile">
                 <Input value={form.altMobile} onChange={(event) => set("altMobile", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("contact") ? (
               <Field label="Email">
                 <Input type="email" value={form.email} onChange={(event) => set("email", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("personal") ? (
               <Field label="Blood group">
                 <Input value={form.bloodGroup} onChange={(event) => set("bloodGroup", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("contact") ? (
               <Field label="Emergency contact name">
                 <Input value={form.emergencyContactName} onChange={(event) => set("emergencyContactName", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("contact") ? (
               <Field label="Emergency contact number">
                 <Input value={form.emergencyContactPhone} onChange={(event) => set("emergencyContactPhone", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("contact") ? (
               <Field label="Relationship">
                 <Input value={form.emergencyContactRelation} onChange={(event) => set("emergencyContactRelation", event.target.value)} />
               </Field>
+              ) : null}
             </EditSection>
 
+            {canEditSection("address") ? (
             <div className="grid gap-4">
               <AddressSection
                 prefix="permanent"
@@ -429,8 +458,10 @@ export function EmployeeActions({
                 required
               />
             </div>
+            ) : null}
 
             <EditSection title="Employment and organisation">
+              {canEditSection("department") ? (
               <Field label={"Location"}>
                 <ComboSelect
                   value={form.locationId ?? ""}
@@ -444,6 +475,8 @@ export function EmployeeActions({
                   placeholder="Select"
                 />
               </Field>
+              ) : null}
+              {canEditSection("department") ? (
               <Field label={t("registration.department")}>
                 <ComboSelect
                   value={form.departmentId ?? ""}
@@ -453,6 +486,8 @@ export function EmployeeActions({
                   placeholder="Select"
                 />
               </Field>
+              ) : null}
+              {canEditSection("department") ? (
               <Field label={t("registration.sectionField")}>
                 <ComboSelect
                   value={form.sectionId ?? ""}
@@ -463,6 +498,8 @@ export function EmployeeActions({
                   disabled={!departmentId}
                 />
               </Field>
+              ) : null}
+              {canEditSection("department") ? (
               <Field label={t("registration.subsection")}>
                 <ComboSelect
                   value={form.subsectionId ?? ""}
@@ -473,6 +510,8 @@ export function EmployeeActions({
                   disabled={!sectionId}
                 />
               </Field>
+              ) : null}
+              {canEditSection("employment") ? (
               <Field label={t("registration.designation")}>
                 <ComboSelect
                   value={form.designationId ?? ""}
@@ -482,6 +521,8 @@ export function EmployeeActions({
                   placeholder="Select"
                 />
               </Field>
+              ) : null}
+              {canEditSection("employment") ? (
               <Field label={t("registration.employmentType")}>
                 <Select value={form.employmentTypeId} onChange={(event) => set("employmentTypeId", event.target.value)}>
                   <option value="">Select</option>
@@ -490,6 +531,8 @@ export function EmployeeActions({
                   ))}
                 </Select>
               </Field>
+              ) : null}
+              {canEditSection("employment") ? (
               <Field label={t("registration.manager")}>
                 <ComboSelect
                   value={form.reportingManagerId ?? ""}
@@ -499,51 +542,80 @@ export function EmployeeActions({
                   placeholder="Select"
                 />
               </Field>
+              ) : null}
+              {canEditSection("employment") ? (
               <Field label={t("registration.joiningDate")}>
                 <Input type="date" value={form.joiningDate} onChange={(event) => set("joiningDate", event.target.value)} />
               </Field>
+              ) : null}
             </EditSection>
 
             <EditSection title="Education, skills and bank (leave sensitive fields blank to keep existing values)">
+              {canEditSection("additional") ? (
               <Field label="Highest qualification">
                 <Input value={form.highestQualification} onChange={(event) => set("highestQualification", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("employment") ? (
               <Field label="Total experience">
                 <Input value={form.totalExperience} onChange={(event) => set("totalExperience", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("employment") ? (
               <Field label="Previous company">
                 <Input value={form.previousCompany} onChange={(event) => set("previousCompany", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("employment") ? (
               <Field label="Previous experience">
                 <Input value={form.previousExperience} onChange={(event) => set("previousExperience", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("additional") ? (
               <Field label="Education details" className="sm:col-span-2">
                 <Textarea value={form.educationDetails} onChange={(event) => set("educationDetails", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("additional") ? (
               <Field label="Skills" className="sm:col-span-2">
                 <Textarea value={form.skills} onChange={(event) => set("skills", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("salary") ? (
               <Field label="Bank name">
                 <Input value={form.bankName} onChange={(event) => set("bankName", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("salary") ? (
               <Field label="Account holder">
                 <Input value={form.accountHolderName} onChange={(event) => set("accountHolderName", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("salary") ? (
               <Field label="Account number">
                 <Input value={form.accountNumber} onChange={(event) => set("accountNumber", event.target.value)} placeholder="Enter to replace" />
               </Field>
+              ) : null}
+              {canEditSection("salary") ? (
               <Field label="IFSC">
                 <Input value={form.ifscCode} onChange={(event) => set("ifscCode", event.target.value.toUpperCase())} />
               </Field>
+              ) : null}
+              {canEditSection("salary") ? (
               <Field label="Branch">
                 <Input value={form.branch} onChange={(event) => set("branch", event.target.value)} />
               </Field>
+              ) : null}
+              {canEditSection("salary") ? (
               <Field label="Aadhaar number">
                 <Input value={form.aadhaarNumber} onChange={(event) => set("aadhaarNumber", event.target.value.replace(/\D/g, ""))} maxLength={12} placeholder="Enter to replace" />
               </Field>
+              ) : null}
+              {canEditSection("salary") ? (
               <Field label="PAN number">
                 <Input value={form.panNumber} onChange={(event) => set("panNumber", event.target.value.toUpperCase())} maxLength={10} placeholder="Enter to replace" />
               </Field>
+              ) : null}
             </EditSection>
 
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
@@ -598,6 +670,7 @@ export function EmployeeActions({
 }
 
 function EditSection({ title, children }: { title: string; children: React.ReactNode }) {
+  if (!Children.toArray(children).length) return null;
   return (
     <div>
       <h3 className="mb-3 text-sm font-semibold text-slate-900">{title}</h3>

@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
+import { canSection, requireSection } from "../../../lib/section-guard";
 import { prisma } from "../../../lib/db";
 import { requireApiUser, handler, HttpError } from "../../../lib/http";
-import { assertEmployeeInScope } from "../../../lib/scope";
+import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { createEmployeeCardPdf } from "../../../lib/exports/pdf";
 import { generateQrPng, qrVerifyUrl, createQrToken } from "../../../lib/qr";
 import { getSettings } from "../../../lib/settings";
@@ -10,14 +11,16 @@ import { can } from "../../../lib/auth";
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await requireApiUser("qr.view");
+  requireSection(user, "qr");
+  if (!can(user, "qr.print")) throw new HttpError(403, "You do not have permission to print ID cards");
   const { id } = await ctx.params;
   const employeeId = Number(id);
   const employee = await prisma.employee.findUnique({
     where: { id: employeeId },
-    include: { department: true, designation: true, location: true },
+    include: { department: true, section: true, designation: true, location: true, employmentType: true },
   });
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   let token = await prisma.employeeQrToken.findFirst({ where: { employeeId, isActive: true } });
   if (!token) {
@@ -38,6 +41,8 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
       fullName: employee.fullName,
       designation: employee.designation?.name ?? null,
       department: employee.department?.name ?? null,
+      section: employee.section?.name ?? null,
+      role: employee.employmentType?.name ?? null,
       location: employee.location?.name ?? null,
       bloodGroup: employee.bloodGroup,
       mobile: employee.mobile,
@@ -46,10 +51,14 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
     photo,
   });
 
+  const safeName = employee.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+  const isDownload = _req.nextUrl.searchParams.has("download") || _req.nextUrl.searchParams.get("download") === "1";
+  const disposition = isDownload ? "attachment" : "inline";
+
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${employee.employeeCode}-id-card.pdf"`,
+      "Content-Disposition": `${disposition}; filename="BSC_${employee.employeeCode}_${safeName}_ID_Card.pdf"`,
       "Cache-Control": "no-store",
     },
   });

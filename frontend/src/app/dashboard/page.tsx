@@ -17,13 +17,14 @@ import {
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
-import { employeeWhereFor } from "@bsc/backend/lib/scope";
+import { employeeWhereFor, locationWhereFor, narrow, registrationWhereFor } from "@bsc/backend/lib/scope";
 import { formatDate } from "@bsc/backend/lib/format";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
 import { BirthdayWidget, type BirthdayEmployee } from "@/components/dashboard/birthday-widget";
 import { dispatchDailyBirthdayNotifications } from "@bsc/backend/lib/services/birthday-notifications";
+import { calculateAge } from "@bsc/backend/lib/birthday";
 import { getI18n } from "@bsc/backend/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -49,12 +50,12 @@ export default async function DashboardPage({
     ...(departmentId ? { departmentId: Number(departmentId) } : {}),
     ...(locationId ? { locationId: Number(locationId) } : {}),
   };
-  if (user.locationScoped) employeeWhere.locationId = user.locationId ?? -1;
+  narrow(employeeWhere, employeeWhereFor(user));
 
   const registrationWhere: Prisma.EmployeeRegistrationWhereInput = {};
   if (departmentId) registrationWhere.departmentId = Number(departmentId);
   if (locationId) registrationWhere.locationId = Number(locationId);
-  if (user.locationScoped) registrationWhere.locationId = user.locationId ?? -1;
+  narrow(registrationWhere, registrationWhereFor(user));
   if (from || to) {
     registrationWhere.createdAt = {
       ...(from ? { gte: new Date(from) } : {}),
@@ -131,7 +132,7 @@ export default async function DashboardPage({
     prisma.employee.count({ where: { ...employeeWhere, documents: { none: { isCurrent: true } } } }),
     prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.location.findMany({
-      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
+      where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -141,7 +142,7 @@ export default async function DashboardPage({
     prisma.jobApplication.count(),
     prisma.employeeQrToken.count({ where: { revokedAt: null, employee: { is: employeeWhere } } }),
     prisma.location.findMany({
-      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
+      where: locationWhereFor(user),
       orderBy: { code: "asc" },
       select: { id: true, code: true, name: true },
     }),
@@ -162,6 +163,7 @@ export default async function DashboardPage({
         location: { select: { id: true, code: true, name: true } },
         department: { select: { name: true } },
         designation: { select: { name: true } },
+        section: { select: { name: true } },
       },
     }),
   ]);
@@ -188,13 +190,25 @@ export default async function DashboardPage({
 
     if (daysUntil <= 30) {
       birthdayEmployees.push({
-        ...emp,
-        daysUntil,
+        id: emp.id,
+        employeeCode: emp.employeeCode,
+        fullName: emp.fullName,
+        dateOfBirth: emp.dateOfBirth ? emp.dateOfBirth.toISOString() : null,
+        photoPath: emp.photoPath,
+        locationId: emp.location?.id ?? null,
+        locationName: emp.location?.name ?? null,
+        locationCode: emp.location?.code ?? null,
+        departmentName: emp.department?.name ?? null,
+        sectionName: emp.section?.name ?? null,
+        designationName: emp.designation?.name ?? null,
+        joiningDate: emp.joiningDate ? emp.joiningDate.toISOString() : null,
+        age: calculateAge(emp.dateOfBirth!),
+        daysUntilBirthday: daysUntil,
       });
     }
   }
 
-  birthdayEmployees.sort((a, b) => a.daysUntil - b.daysUntil);
+  birthdayEmployees.sort((a, b) => ((a.daysUntilBirthday ?? 0) - (b.daysUntilBirthday ?? 0)));
 
   // Trigger automated deduplicated birthday notification check for today
   dispatchDailyBirthdayNotifications().catch(() => undefined);

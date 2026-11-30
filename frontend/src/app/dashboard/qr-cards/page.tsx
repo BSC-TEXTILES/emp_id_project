@@ -1,7 +1,9 @@
 import { Prisma } from "@prisma/client";
+import { redactRows, sectionAccess } from "@bsc/backend/lib/sections";
+import { redirect } from "next/navigation";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
-import { employeeWhereFor } from "@bsc/backend/lib/scope";
+import { employeeWhereFor, locationWhereFor, narrow } from "@bsc/backend/lib/scope";
 import { QrCardsGrid } from "@/components/employees/qr-cards-grid";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +14,8 @@ export default async function QrCardsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requirePageUser("qr.view");
+  const access = sectionAccess(user);
+  if (!access.view.has("qr")) redirect("/dashboard?denied=1");
   const params = await searchParams;
   const get = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
   const q = get("q");
@@ -21,7 +25,7 @@ export default async function QrCardsPage({
 
   const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
   if (locationId) where.locationId = Number(locationId);
-  if (user.locationScoped) where.locationId = user.locationId ?? -1;
+  narrow(where, employeeWhereFor(user));
   if (q) {
     where.OR = [{ employeeCode: { contains: q } }, { fullName: { contains: q } }];
   }
@@ -46,7 +50,7 @@ export default async function QrCardsPage({
     }),
     prisma.employee.count({ where }),
     prisma.location.findMany({
-      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
+      where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -61,7 +65,7 @@ export default async function QrCardsPage({
         </p>
       </div>
       <QrCardsGrid
-        rows={rows.map((r) => ({ ...r, hasQr: r.qrTokens.length > 0 }))}
+        rows={redactRows(rows, access).map((r) => ({ ...r, hasQr: r.qrTokens.length > 0 }))}
         canManage={can(user, "qr.manage")}
         canExport={can(user, "exports.view")}
         filters={{ q, locationId }}

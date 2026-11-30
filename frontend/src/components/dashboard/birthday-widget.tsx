@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate, initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-interface BirthdayEmployee {
+export interface BirthdayEmployee {
   id: number;
   employeeCode: string;
   fullName: string;
@@ -273,18 +273,18 @@ export function BirthdayWidget({ employees: propEmployees, locations }: Birthday
 
         {/* Quick Actions */}
         <div className="pt-3 border-t border-slate-100 flex gap-2">
-          <Button variant="outline" size="sm" className="flex-1" asChild>
-            <Link href="/dashboard/birthdays">
+          <Link href="/dashboard/birthdays" className="flex-1">
+            <Button variant="outline" size="sm" className="w-full justify-center">
               <CalendarDays className="h-3.5 w-3.5 mr-1.5" />
               View All
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" className="flex-1" asChild>
-            <Link href="/dashboard/notifications?type=BIRTHDAY">
+            </Button>
+          </Link>
+          <Link href="/dashboard/notifications?type=BIRTHDAY" className="flex-1">
+            <Button variant="outline" size="sm" className="w-full justify-center">
               <Users className="h-3.5 w-3.5 mr-1.5" />
               Notifications
-            </Link>
-          </Button>
+            </Button>
+          </Link>
         </div>
       </div>
     </Card>

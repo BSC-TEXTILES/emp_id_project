@@ -26,6 +26,14 @@ export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttrib
   },
 );
 
+export { Switch } from "./switch";
+
+export const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttributes<HTMLLabelElement>>(
+  function Label({ className, children, ...props }, ref) {
+    return <label ref={ref} className={cn("block text-sm font-medium text-slate-900", className)} {...props}>{children}</label>;
+  }
+);
+
 export function Field({
   label,
   required,

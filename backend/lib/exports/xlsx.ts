@@ -15,6 +15,8 @@ export type SheetSpec = {
   rows: Record<string, unknown>[];
   photoColumnKey?: string;
   photoData?: Map<number, Uint8Array>;
+  qrColumnKey?: string;
+  qrData?: Map<number, Uint8Array>;
   rowHeight?: number;
   freezeCols?: number;
 };
@@ -31,6 +33,8 @@ export async function createWorkbook(
 
   for (const sheetSpec of sheets) {
     const hasPhotos = Boolean(sheetSpec.photoColumnKey && sheetSpec.photoData && sheetSpec.photoData.size > 0);
+    const hasQrs = Boolean(sheetSpec.qrColumnKey && sheetSpec.qrData && sheetSpec.qrData.size > 0);
+    const hasImages = hasPhotos || hasQrs;
     const freezeCols = sheetSpec.freezeCols ?? (sheetSpec.columns.length > 5 ? 2 : 0);
 
     const sheet = workbook.addWorksheet(sheetSpec.name.slice(0, 31), {
@@ -54,13 +58,17 @@ export async function createWorkbook(
     const photoColumnIdx = sheetSpec.photoColumnKey
       ? sheetSpec.columns.findIndex((c) => c.key === sheetSpec.photoColumnKey)
       : -1;
+    const qrColumnIdx = sheetSpec.qrColumnKey
+      ? sheetSpec.columns.findIndex((c) => c.key === sheetSpec.qrColumnKey)
+      : -1;
 
     // Apply column widths with reasonable defaults and room for headers
     sheet.columns = sheetSpec.columns.map((c) => {
       // Calculate width based on header length and explicit width
       const headerLength = c.header.length;
       const isDate = c.key.toLowerCase().includes("date") || c.key.toLowerCase().includes("dob") || c.key.toLowerCase().includes("experience");
-      const calcWidth = Math.max(c.width ?? 18, Math.ceil(headerLength * 1.25) + 3, isDate ? 22 : 14);
+      const isImage = c.key === sheetSpec.photoColumnKey || c.key === sheetSpec.qrColumnKey || c.key.toLowerCase().includes("photo") || c.key.toLowerCase().includes("qr");
+      const calcWidth = Math.max(c.width ?? 18, Math.ceil(headerLength * 1.25) + 3, isDate ? 22 : isImage ? 16 : 14);
       return {
         header: c.header,
         key: c.key,
@@ -111,17 +119,20 @@ export async function createWorkbook(
     });
 
     // Populate Data Rows
-    const defaultRowHeight = hasPhotos ? (sheetSpec.rowHeight ?? 65) : 22;
+    const defaultRowHeight = hasImages ? (sheetSpec.rowHeight ?? 65) : 22;
     let rowIndex = 0;
 
     for (const rawRow of sheetSpec.rows) {
       rowIndex++;
       const rowNum = rowIndex + 3; // 1-indexed Excel row number
 
-      // If this row has a photo, ensure cell value doesn't clash with the image
+      // If this row has an image, ensure cell value doesn't clash with the image
       const rowCopy: Record<string, unknown> = { ...rawRow };
       if (photoColumnIdx >= 0 && sheetSpec.photoColumnKey) {
         rowCopy[sheetSpec.photoColumnKey] = "";
+      }
+      if (qrColumnIdx >= 0 && sheetSpec.qrColumnKey) {
+        rowCopy[sheetSpec.qrColumnKey] = "";
       }
 
       const addedRow = sheet.addRow(rowCopy);
@@ -150,6 +161,28 @@ export async function createWorkbook(
         }
       }
 
+      // Embed QR code into cell if QR data exists
+      if (qrColumnIdx >= 0 && sheetSpec.qrData) {
+        const qrBuffer = sheetSpec.qrData.get(rowIndex);
+        if (qrBuffer && qrBuffer.length > 0) {
+          try {
+            const imageId = workbook.addImage({
+              buffer: qrBuffer as any,
+              extension: "png",
+            });
+
+            // Position QR code neatly centered inside the cell
+            sheet.addImage(imageId, {
+              tl: { col: qrColumnIdx + 0.1, row: rowNum - 1 + 0.08 },
+              ext: { width: 58, height: 58 },
+              editAs: "oneCell",
+            });
+          } catch (err) {
+            console.warn(`[createWorkbook] Failed to embed QR code for row ${rowIndex}:`, err);
+          }
+        }
+      }
+
       // Style every data cell
       addedRow.eachCell((cell, colNumber) => {
         const colDef = sheetSpec.columns[colNumber - 1];
@@ -163,7 +196,7 @@ export async function createWorkbook(
 
         // Alignments based on data type / column key
         const key = colDef?.key ?? "";
-        if (key === "employeeCode" || key === "photo" || key === "photoStatus" || key === "gender" || key === "bloodGroup" || key === "status" || key === "joiningDate" || key === "dateOfBirth" || key === "docCount" || key === "qrStatus") {
+        if (key === "employeeCode" || key === "serialNumber" || key === "photo" || key === "qr" || key === "qrCode" || key === "photoStatus" || key === "gender" || key === "bloodGroup" || key === "status" || key === "joiningDate" || key === "dateOfBirth" || key === "docCount" || key === "qrStatus") {
           cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
         } else {
           cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };

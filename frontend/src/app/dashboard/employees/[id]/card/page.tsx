@@ -1,10 +1,10 @@
+import { employeeInScope } from "@bsc/backend/lib/data-scope";
 import { IdentityCardPreview } from "@/components/employees/identity-card-preview";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
-import { assertEmployeeInScope } from "@bsc/backend/lib/scope";
 import { generateQrDataUrl, qrVerifyUrl } from "@bsc/backend/lib/qr";
 import { getSettings } from "@bsc/backend/lib/settings";
 import { PrintButton } from "@/components/employees/print-button";
@@ -12,7 +12,7 @@ import { PrintButton } from "@/components/employees/print-button";
 export const dynamic = "force-dynamic";
 
 export default async function EmployeeCardPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requirePageUser("qr.view");
+  const user = await requirePageUser("qr.print");
   const { id } = await params;
   const employeeId = Number(id);
   if (!Number.isFinite(employeeId)) notFound();
@@ -23,9 +23,8 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
   }).catch(() => null);
 
   if (!employee) notFound();
-  if (user.locationScoped && employee.locationId !== user.locationId) {
-    notFound();
-  }
+  // Record-level access: other employees' records look like they do not exist.
+  if (!employeeInScope(user, employee)) notFound();
 
   const token = await prisma.employeeQrToken.findFirst({ where: { employeeId: employee.id, isActive: true } }).catch(() => null);
   const settings = await getSettings();

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../lib/http";
-import { assertEmployeeInScope } from "../../lib/scope";
+import {assertEmployeeIdInScope} from "../../lib/scope";
 import { logActivity, writeAudit } from "../../lib/audit";
 
 export const GET = handler(async (req: NextRequest) => {
@@ -23,7 +23,7 @@ export const GET = handler(async (req: NextRequest) => {
     employee = found;
   }
 
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   await Promise.all([
     logActivity({

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "../../../lib/db";
 import { handler, json, parseJson, requireApiUser, HttpError, clientIp } from "../../../lib/http";
-import { assertEmployeeInScope } from "../../../lib/scope";
+import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { assignmentPathLabel, resolveAssignmentPath, resolveOrgAssignment } from "../../../lib/org";
 import { notifyRoles, HR_ROLES } from "../../../lib/audit";
 
@@ -57,7 +57,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     },
   });
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   const storeChanged = data.storeId !== undefined && data.storeId !== employee.locationId;
   const departmentChanged = data.departmentId !== undefined && data.departmentId !== employee.departmentId;
@@ -219,9 +219,9 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.view");
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { locationId: true } });
+  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, locationId: true } });
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   const history = await prisma.departmentAssignmentHistory.findMany({
     where: { employeeId },

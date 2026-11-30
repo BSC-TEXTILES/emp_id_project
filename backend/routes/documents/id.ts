@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
 import { documentReviewSchema } from "../../lib/validation";
-import { assertEmployeeInScope } from "../../lib/scope";
+import {assertEmployeeIdInScope} from "../../lib/scope";
 import { logActivity, writeAudit } from "../../lib/audit";
 import { newReferenceId, parseId, removeFiles, requireDeleteUser, unreferencedPaths, withDeleteLock } from "../../lib/deletion";
 
@@ -17,7 +17,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     include: { employee: { select: { id: true, employeeCode: true, locationId: true } } },
   });
   if (!document) throw new HttpError(404, "Document not found");
-  assertEmployeeInScope(user, document.employee.locationId);
+  await assertEmployeeIdInScope(user, document.employee.id);
 
   await prisma.employeeDocument.update({
     where: { id: document.id },
@@ -62,7 +62,7 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
       include: { employee: { select: { id: true, employeeCode: true, locationId: true } } },
     });
     if (!doc) throw new HttpError(404, "Document not found or already deleted");
-    assertEmployeeInScope(user, doc.employee.locationId);
+    await assertEmployeeIdInScope(user, doc.employee.id);
 
     await prisma.$transaction(async (tx) => {
       // Bank records that point at this file lose the link instead of keeping a dangling id.

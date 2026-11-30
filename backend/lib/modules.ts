@@ -10,7 +10,7 @@
  * file must not import the database.
  */
 
-export const ACTIONS = ["view", "create", "edit", "delete", "approve", "export", "upload", "manage"] as const;
+export const ACTIONS = ["view", "create", "edit", "delete", "approve", "export", "upload", "download", "print", "manage"] as const;
 export type ModuleAction = (typeof ACTIONS)[number];
 
 export const ACTION_LABELS: Record<ModuleAction, string> = {
@@ -21,8 +21,12 @@ export const ACTION_LABELS: Record<ModuleAction, string> = {
   approve: "Approve",
   export: "Export",
   upload: "Upload",
+  download: "Download",
+  print: "Print",
   manage: "Manage",
 };
+
+import { SECTION_KEYS, SECTION_MODULES, sectionPermission } from "./sections";
 
 export type ModuleDef = {
   key: string;
@@ -33,7 +37,7 @@ export type ModuleDef = {
   actions: Partial<Record<ModuleAction, string[]>>;
 };
 
-export const MODULE_GROUPS = ["Dashboard", "Employee Management", "Organisation", "Administration"] as const;
+export const MODULE_GROUPS = ["Dashboard", "Employee Management", "Employee Profile Sections", "Organisation", "Administration"] as const;
 
 export const MODULES: ModuleDef[] = [
   { key: "loans", label: "Loan Management", group: "Employee Management", description: "Employee loans and repayment ledger", actions: { view: ["loans.view"], create: ["loans.create"], edit: ["loans.repay"], approve: ["loans.approve"], export: ["loans.export"], manage: ["loans.reverse"] } },
@@ -79,6 +83,7 @@ export const MODULES: ModuleDef[] = [
     actions: {
       view: ["documents.view"],
       upload: ["documents.upload"],
+      download: ["documents.download"],
       approve: ["documents.verify"],
       delete: ["documents.delete"],
       manage: ["documents.manage_categories"],
@@ -106,7 +111,7 @@ export const MODULES: ModuleDef[] = [
     label: "Employee QR Cards",
     group: "Employee Management",
     description: "ID cards and QR codes",
-    actions: { view: ["qr.view"], manage: ["qr.manage"] },
+    actions: { view: ["qr.view"], print: ["qr.print"], manage: ["qr.manage"] },
   },
   { key: "reports", label: "Reports & Exports", group: "Employee Management", description: "Reports and Excel/PDF exports", actions: { view: ["exports.view"], export: ["exports.view"] } },
   { key: "birthday_dashboard", label: "Birthday Dashboard", group: "Employee Management", description: "Today's birthdays and upcoming birthdays widget", actions: { view: ["birthdays.view"] } },
@@ -125,6 +130,9 @@ export const MODULES: ModuleDef[] = [
   { key: "roles", label: "Roles & Permissions", group: "Administration", description: "Role templates and access overview", actions: { manage: ["roles.manage"] } },
   { key: "audit_logs", label: "Audit Logs", group: "Administration", description: "System audit trail", actions: { view: ["audit.view"] } },
   { key: "settings", label: "System Settings", group: "Administration", description: "Company and system configuration", actions: { manage: ["settings.manage"] } },
+
+  // Employee profile sections (see sections.ts)
+  ...SECTION_MODULES,
 ];
 
 /** "module:action" identifier stored in the database. */
@@ -166,6 +174,13 @@ export function permissionKeysToGrants(keys: Iterable<string>): Grant[] {
     have.add("analytics.view");
     have.add("activity.view");
   }
+  // Before section/download/print access existed, these came with view/edit.
+  for (const key of SECTION_KEYS) {
+    if (have.has("employees.view")) have.add(sectionPermission(key, "view"));
+    if (have.has("employees.edit")) have.add(sectionPermission(key, "edit"));
+  }
+  if (have.has("documents.view")) have.add("documents.download");
+  if (have.has("qr.view")) have.add("qr.print");
   return ALL_GRANTS.filter((grant) => {
     const [module, action] = grant.split(":");
     const needed = MODULE_MAP.get(module)?.actions[action as ModuleAction] ?? [];

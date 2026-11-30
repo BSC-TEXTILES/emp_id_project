@@ -295,6 +295,8 @@ export async function createEmployeeCardPdf(options: {
     fullName: string;
     designation: string | null;
     department: string | null;
+    section?: string | null;
+    role?: string | null;
     location: string | null;
     bloodGroup: string | null;
     mobile: string;
@@ -341,6 +343,9 @@ export async function createEmployeeCardPdf(options: {
       centered(page, "SINCE 1938", h - 44, 4.5);
     }
   }
+
+  // QR Code Image
+  const qr = await doc.embedPng(options.qrPng);
 
   // FRONT PAGE:
   // Bottom-right geometric accent (Navy & Red)
@@ -391,28 +396,49 @@ export async function createEmployeeCardPdf(options: {
   // Red divider line
   front.drawLine({ start: { x: 32, y: pillY - 5 }, end: { x: w - 32, y: pillY - 5 }, thickness: 0.75, color: red });
 
-  // Details
-  const metaY = pillY - 15;
-  const labelX = 26, valX = 60;
-  front.drawText("ID", { x: labelX, y: metaY, size: 6, font: bold, color: navy });
-  front.drawText(": " + options.employee.employeeCode, { x: valX, y: metaY, size: 6, font: bold, color: navy });
+  // Left Details (Employee Information)
+  const metaY = pillY - 14;
+  const labelX = 14, valX = 48;
+  
+  // Prominent Employee ID
+  front.drawText("ID", { x: labelX, y: metaY, size: 6.5, font: bold, color: navy });
+  front.drawText(": " + options.employee.employeeCode, { x: valX, y: metaY, size: 6.5, font: bold, color: navy });
 
-  front.drawText("Team", { x: labelX, y: metaY - 8.5, size: 5.5, font: bold, color: muted });
-  front.drawText(": " + (options.employee.department ?? "General"), { x: valX, y: metaY - 8.5, size: 5.5, font, color: navy });
+  const roleText = options.employee.role || options.employee.designation || "Staff";
+  front.drawText("Role", { x: labelX, y: metaY - 8.5, size: 5.5, font: bold, color: muted });
+  front.drawText(": " + truncate(roleText, font, 5.5, 56), { x: valX, y: metaY - 8.5, size: 5.5, font, color: navy });
 
-  front.drawText("Location", { x: labelX, y: metaY - 17, size: 5.5, font: bold, color: muted });
-  front.drawText(": " + (options.employee.location ?? "—"), { x: valX, y: metaY - 17, size: 5.5, font, color: navy });
+  const deptSection = options.employee.section ? `${options.employee.department || "Staff"} / ${options.employee.section}` : (options.employee.department || "General");
+  front.drawText("Dept", { x: labelX, y: metaY - 17, size: 5.5, font: bold, color: muted });
+  front.drawText(": " + truncate(deptSection, font, 5.5, 56), { x: valX, y: metaY - 17, size: 5.5, font, color: navy });
 
-  front.drawText("Mobile", { x: labelX, y: metaY - 25.5, size: 5.5, font: bold, color: muted });
-  front.drawText(": " + (options.employee.mobile || "—"), { x: valX, y: metaY - 25.5, size: 5.5, font, color: navy });
+  front.drawText("Store", { x: labelX, y: metaY - 25.5, size: 5.5, font: bold, color: muted });
+  front.drawText(": " + (options.employee.location ?? "—"), { x: valX, y: metaY - 25.5, size: 5.5, font, color: navy });
+
+  front.drawText("Mobile", { x: labelX, y: metaY - 34, size: 5, font: bold, color: muted });
+  front.drawText(": " + (options.employee.mobile || "—"), { x: valX, y: metaY - 34, size: 5, font, color: navy });
+
+  // Compact Scannable Unique QR Code on Front Side (Bottom Corner)
+  const smallQrSize = 28;
+  const qrBoxX = w - smallQrSize - 12;
+  const qrBoxY = 12;
+  front.drawRectangle({
+    x: qrBoxX - 1.5,
+    y: qrBoxY - 1.5,
+    width: smallQrSize + 3,
+    height: smallQrSize + 3,
+    color: rgb(1, 1, 1),
+    borderColor: rgb(0.85, 0.88, 0.92),
+    borderWidth: 0.5,
+  });
+  front.drawImage(qr, { x: qrBoxX, y: qrBoxY, width: smallQrSize, height: smallQrSize });
 
   // BACK PAGE:
   // 4 Core Values
   centered(back, "INNOVATE   ·   SUPPORT   ·   OPTIMIZE   ·   GROW", h - 50, 4.8, bold, navy);
   back.drawLine({ start: { x: 20, y: h - 54 }, end: { x: w - 20, y: h - 54 }, thickness: 0.75, color: red });
 
-  // QR Code
-  const qr = await doc.embedPng(options.qrPng);
+  // Full High-Res QR Code on Back
   const qrSize = 75;
   const qrY = h - 62 - qrSize;
   back.drawImage(qr, { x: (w - qrSize) / 2, y: qrY, width: qrSize, height: qrSize });

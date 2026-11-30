@@ -1,31 +1,56 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { prisma } from "@bsc/backend/lib/db";
 import { getSessionUser, can } from "@bsc/backend/lib/auth";
 import { logActivity, writeAudit } from "@bsc/backend/lib/audit";
 import { getSettings } from "@bsc/backend/lib/settings";
+import { rateLimit, rateLimitKey } from "@bsc/backend/lib/rate-limit";
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { formatDate } from "@/lib/format";
 import {
-  BadgeCheck,
   Building2,
-  Calendar,
   CheckCircle2,
   ExternalLink,
   IdCard,
   Lock,
-  Mail,
   MapPin,
-  Phone,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
-  UserCheck,
-  Users,
+  XCircle,
+  Briefcase,
+  Layers,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = {
+  title: "BSC TEXTILES – EMPLOYEE VERIFICATION",
+  description: "Official BSC Textiles Public Credential Verification Portal",
+};
+
 export default async function VerifyQrPage({ params }: { params: Promise<{ token: string }> }) {
+  const reqHeaders = await headers();
+  const forwarded = reqHeaders.get("x-forwarded-for") ?? "";
+  const ip = forwarded.split(",")[0]?.trim() || reqHeaders.get("x-real-ip") || "127.0.0.1";
+
+  // Rate-limit public verification requests (60 checks per minute per IP)
+  const rl = rateLimit(rateLimitKey("qr-verify", ip), 60, 60_000);
+  if (!rl.ok) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12 text-slate-100">
+        <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+            <ShieldAlert className="h-8 w-8" />
+          </div>
+          <h1 className="mt-5 text-xl font-bold text-white">Too Many Verification Requests</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            Rate limit exceeded. Please wait {rl.retryAfter} seconds before verifying another credential.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
   const user = await getSessionUser().catch(() => null);
   const { token } = await params;
   const settings = await getSettings();
@@ -44,34 +69,44 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
           designation: true,
           location: true,
           employmentType: true,
-          reportingManager: { select: { id: true, name: true } },
           status: true,
         },
       },
     },
   });
 
-  if (!qr || !qr.isActive) {
+  // State 1: Invalid QR Code or Revoked Token
+  if (!qr || !qr.isActive || !qr.employee) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-900 px-4 py-12">
-        <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-700 bg-slate-800 p-8 text-center shadow-2xl">
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12 text-slate-100">
+        <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 p-8 text-center shadow-2xl">
+          <div className="mx-auto mb-4 flex justify-center">
+            <div className="rounded-2xl bg-white p-2.5 shadow">
+              <BrandLogo className="h-9" priority />
+            </div>
+          </div>
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400">
-            <ShieldAlert className="h-8 w-8" />
+            <XCircle className="h-8 w-8" />
           </div>
-          <h1 className="mt-5 text-xl font-bold text-white">Invalid or Revoked Credential</h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-300">
-            This QR verification code does not belong to an active BSC Textiles employee record. It may have been revoked or re-issued.
+          <h1 className="mt-5 text-xl font-bold text-white">Invalid QR Code</h1>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-rose-400">
+            Employee Record Not Found
           </p>
-          <div className="mt-6 rounded-2xl border border-slate-700 bg-slate-900/60 p-4 text-xs text-slate-400 text-left space-y-1.5">
-            <p className="font-semibold text-slate-300">Verification Security Warning:</p>
-            <p>If you believe this credential should be valid, please contact BSC Textiles Corporate HR.</p>
+          <p className="mt-3 text-sm leading-relaxed text-slate-300">
+            This QR verification code does not belong to any active BSC Textiles employee credential. It may be expired, invalid, or re-issued.
+          </p>
+          <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400 text-left space-y-1.5">
+            <p className="font-semibold text-slate-300">Corporate Security Notice:</p>
+            <p>If you believe this ID card should be valid, please contact BSC Textiles Corporate HR Department.</p>
           </div>
-          <Link
-            href="/dashboard/scan"
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-700 py-3 text-sm font-semibold text-white transition hover:bg-slate-600"
-          >
-            Open HR Scanner
-          </Link>
+          {user && can(user, "scan.use") ? (
+            <Link
+              href="/dashboard/scan"
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 py-3 text-sm font-semibold text-white transition hover:bg-brand-600"
+            >
+              Open HR Scanner
+            </Link>
+          ) : null}
         </div>
       </main>
     );
@@ -98,47 +133,64 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
         entity: "employee",
         entityId: qr.employeeId,
         details: qr.employee.employeeCode,
+        ip,
       }),
     ]);
   }
 
   const employee = qr.employee;
+  const isActive = employee.statusCode === "ACTIVE";
   const isHrViewer = Boolean(user && can(user, "employees.view"));
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-brand-950 text-slate-100 px-4 py-8 sm:py-12 flex flex-col items-center justify-center">
       <div className="w-full max-w-xl">
-        {/* Top Branding Banner */}
+        {/* Top Branding Header */}
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="rounded-2xl bg-white p-3 shadow-lg">
             <BrandLogo className="h-10" priority />
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
-            <span>Official Credential Verification</span>
-            <span>·</span>
-            <span className="text-brand-400">Live Status</span>
-          </div>
+          <h2 className="mt-3 text-xs font-bold uppercase tracking-widest text-slate-300">
+            BSC TEXTILES – EMPLOYEE VERIFICATION
+          </h2>
+          <p className="text-[11px] text-slate-400">Official Public Credential Verification Portal</p>
         </div>
 
         {/* Verification Card */}
         <div className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/95 shadow-2xl backdrop-blur-xl">
-          {/* Status Ribbon */}
-          <div className="flex items-center justify-between border-b border-emerald-500/20 bg-emerald-500/10 px-6 py-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
-                <CheckCircle2 className="h-4 w-4" />
+          {/* Status Banner */}
+          {isActive ? (
+            <div className="flex items-center justify-between border-b border-emerald-500/20 bg-emerald-500/10 px-6 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                  Verified Active Employee
+                </span>
               </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                Verified Active Employee
+              <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                Active Staff
               </span>
             </div>
-            <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-              {employee.status.name}
-            </span>
-          </div>
+          ) : (
+            <div className="flex items-center justify-between border-b border-amber-500/20 bg-amber-500/10 px-6 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-500 text-white shadow-sm">
+                  <ShieldAlert className="h-4 w-4" />
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                  Inactive Employee
+                </span>
+              </div>
+              <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                {employee.status.name || "Inactive"}
+              </span>
+            </div>
+          )}
 
           <div className="p-6 sm:p-8">
-            {/* Employee Portrait & Primary Title */}
+            {/* Employee Portrait & Primary Name/ID */}
             <div className="flex flex-col sm:flex-row items-center gap-6">
               <div className="relative h-32 w-28 shrink-0 overflow-hidden rounded-2xl border-2 border-brand-500/40 bg-slate-800 shadow-md">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -167,7 +219,7 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
               </div>
             </div>
 
-            {/* Credential Data Grid */}
+            {/* Approved Verification Details Grid */}
             <div className="mt-8 grid gap-3 sm:grid-cols-2 text-xs">
               <div className="rounded-2xl border border-slate-800 bg-slate-800/50 p-3.5">
                 <div className="flex items-center gap-2 text-slate-400">
@@ -180,7 +232,7 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
               <div className="rounded-2xl border border-slate-800 bg-slate-800/50 p-3.5">
                 <div className="flex items-center gap-2 text-slate-400">
                   <MapPin className="h-4 w-4 text-brand-400" />
-                  <span className="font-semibold uppercase tracking-wider text-[10px]">Location</span>
+                  <span className="font-semibold uppercase tracking-wider text-[10px]">Store Location</span>
                 </div>
                 <p className="mt-1 font-bold text-white text-sm">
                   {employee.location?.name ?? "Showroom"}
@@ -189,67 +241,27 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
 
               <div className="rounded-2xl border border-slate-800 bg-slate-800/50 p-3.5">
                 <div className="flex items-center gap-2 text-slate-400">
-                  <Phone className="h-4 w-4 text-brand-400" />
-                  <span className="font-semibold uppercase tracking-wider text-[10px]">Registered Mobile</span>
-                </div>
-                <p className="mt-1 font-bold text-white text-sm font-mono">{employee.mobile}</p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-800 bg-slate-800/50 p-3.5">
-                <div className="flex items-center gap-2 text-slate-400">
-                  <Mail className="h-4 w-4 text-brand-400" />
-                  <span className="font-semibold uppercase tracking-wider text-[10px]">Work Email</span>
-                </div>
-                <p className="mt-1 font-bold text-white text-sm truncate">
-                  {employee.email || "—"}
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-800 bg-slate-800/50 p-3.5">
-                <div className="flex items-center gap-2 text-slate-400">
-                  <Calendar className="h-4 w-4 text-brand-400" />
-                  <span className="font-semibold uppercase tracking-wider text-[10px]">Joining Date</span>
+                  <Layers className="h-4 w-4 text-brand-400" />
+                  <span className="font-semibold uppercase tracking-wider text-[10px]">Department & Section</span>
                 </div>
                 <p className="mt-1 font-bold text-white text-sm">
-                  {employee.joiningDate ? formatDate(employee.joiningDate) : "—"}
+                  {employee.department?.name ?? "—"}
+                  {employee.section?.name ? ` / ${employee.section.name}` : ""}
                 </p>
               </div>
 
               <div className="rounded-2xl border border-slate-800 bg-slate-800/50 p-3.5">
                 <div className="flex items-center gap-2 text-slate-400">
-                  <Users className="h-4 w-4 text-brand-400" />
-                  <span className="font-semibold uppercase tracking-wider text-[10px]">Employment Type</span>
+                  <Briefcase className="h-4 w-4 text-brand-400" />
+                  <span className="font-semibold uppercase tracking-wider text-[10px]">Designation</span>
                 </div>
                 <p className="mt-1 font-bold text-white text-sm">
-                  {employee.employmentType?.name ?? "Permanent Staff"}
+                  {employee.designation?.name ?? "Staff"}
                 </p>
               </div>
-
-              {/* Authorized HR Viewer Extras */}
-              {isHrViewer && (
-                <>
-                  <div className="rounded-2xl border border-brand-800/60 bg-brand-950/40 p-3.5">
-                    <div className="flex items-center gap-2 text-brand-300">
-                      <UserCheck className="h-4 w-4 text-brand-400" />
-                      <span className="font-semibold uppercase tracking-wider text-[10px]">Father&apos;s Name</span>
-                    </div>
-                    <p className="mt-1 font-bold text-white text-sm">{employee.fatherName}</p>
-                  </div>
-
-                  <div className="rounded-2xl border border-brand-800/60 bg-brand-950/40 p-3.5">
-                    <div className="flex items-center gap-2 text-brand-300">
-                      <BadgeCheck className="h-4 w-4 text-brand-400" />
-                      <span className="font-semibold uppercase tracking-wider text-[10px]">Reporting Manager</span>
-                    </div>
-                    <p className="mt-1 font-bold text-white text-sm">
-                      {employee.reportingManager?.name ?? "—"}
-                    </p>
-                  </div>
-                </>
-              )}
             </div>
 
-            {/* HR / Admin Action */}
+            {/* Authorized HR Viewer Navigation */}
             {isHrViewer && (
               <div className="mt-6 border-t border-slate-800 pt-5 flex items-center justify-between">
                 <span className="text-xs text-slate-400">Logged in as {user?.name} (Authorized HR)</span>
@@ -263,13 +275,13 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
               </div>
             )}
 
-            {/* Privacy Compliance Notice */}
+            {/* Privacy Compliance Banner */}
             <div className="mt-8 flex items-start gap-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4 text-[11px] text-slate-400 leading-relaxed">
               <Lock className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
               <div>
                 <p className="font-semibold text-slate-300">Privacy & Data Protection Notice:</p>
                 <p>
-                  In compliance with BSC Textiles enterprise privacy policy, confidential personal identifiers (Aadhaar, PAN, Bank accounts & PF statutory data) are strictly masked from public verification.
+                  In compliance with BSC Textiles enterprise privacy policy, confidential personal identifiers (Aadhaar, PAN, Bank accounts, residential address, salary, phone numbers and PF/ESIC data) are strictly protected and never displayed on public verification.
                 </p>
               </div>
             </div>

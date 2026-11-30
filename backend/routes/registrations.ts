@@ -1,3 +1,4 @@
+import { narrow, registrationWhereFor } from "../lib/scope";
 import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/db";
@@ -190,7 +191,7 @@ export const GET = handler(async (req: NextRequest) => {
   if (status) where.statusCode = status;
   if (locationId) where.locationId = Number(locationId);
   // A location-scoped user can never widen the filter to another location.
-  if (user.locationScoped) where.locationId = user.locationId ?? -1;
+  narrow(where, registrationWhereFor(user));
   if (departmentId) where.departmentId = Number(departmentId);
   if (from || to) {
     where.createdAt = {

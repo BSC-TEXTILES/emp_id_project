@@ -1,18 +1,20 @@
 import { NextRequest } from "next/server";
+import { canSection, requireSection } from "../../../lib/section-guard";
 import crypto from "crypto";
 import { prisma } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
 import { saveUploadedFile, ALLOWED_DOC_TYPES, deleteStoredFile } from "../../../lib/storage";
-import { assertEmployeeInScope } from "../../../lib/scope";
+import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { logActivity, notifyRoles, writeAudit, HR_ROLES } from "../../../lib/audit";
 
 export const GET = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("documents.view");
+  requireSection(user, "documents");
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { locationId: true } });
+  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, locationId: true } });
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   const includeHistory = req.nextUrl.searchParams.get("history") === "1";
   const documents = await prisma.employeeDocument.findMany({
@@ -30,11 +32,12 @@ export const GET = handler(async (req: NextRequest, ctx) => {
 
 export const POST = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("documents.upload");
+  requireSection(user, "documents");
   const { id } = await ctx.params;
   const employeeId = Number(id);
   const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   const form = await req.formData();
   const file = form.get("file");

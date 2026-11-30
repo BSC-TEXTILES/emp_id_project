@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
+import { narrow, registrationWhereFor } from "@bsc/backend/lib/scope";
 import { RegistrationTable } from "@/components/registrations/registration-table";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export default async function RegistrationsPage({
   const where: Prisma.EmployeeRegistrationWhereInput = {};
   if (status) where.statusCode = status;
   if (locationId) where.locationId = Number(locationId);
-  if (user.locationScoped) where.locationId = user.locationId ?? -1;
+  narrow(where, registrationWhereFor(user));
   if (departmentId) where.departmentId = Number(departmentId);
   if (from || to) {
     where.createdAt = {

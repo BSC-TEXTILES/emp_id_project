@@ -9,6 +9,8 @@ import { tryReadLocal } from "../../lib/storage";
 import { formatDate } from "../../lib/format";
 import { composeAddress, readAddress } from "../../lib/address";
 import { getSettings } from "../../lib/settings";
+import { generateQrPng, qrVerifyUrl, createQrToken } from "../../lib/qr";
+import { createEmployeeCardPdf } from "../../lib/exports/pdf";
 import { PassThrough } from "stream";
 
 export const GET = handler(async (req: NextRequest) => {
@@ -152,13 +154,35 @@ export const GET = handler(async (req: NextRequest) => {
   // 1. employees.csv
   archive.append(csv, { name: "employees.csv" });
 
-  // 2. employees.xlsx with embedded photos
+  // 2. employees.xlsx with embedded photos AND embedded QR codes
   const photosById = await loadEmployeePhotos(rows.map((r) => r.id));
   const photoData = new Map<number, Uint8Array>();
   rows.forEach((r, idx) => {
     const buf = photosById.get(r.id);
     if (buf) photoData.set(idx + 1, buf);
   });
+
+  const qrData = new Map<number, Uint8Array>();
+  await Promise.all(
+    rows.map(async (r, idx) => {
+      let token = r.qrTokens[0];
+      if (!token) {
+        try {
+          token = await createQrToken(r.id, user.id);
+        } catch {
+          // continue
+        }
+      }
+      if (token) {
+        try {
+          const qrPng = await generateQrPng(qrVerifyUrl(token.token), 300);
+          qrData.set(idx + 1, new Uint8Array(qrPng));
+        } catch (err) {
+          console.warn(`[export zip] Failed to generate QR for ${r.employeeCode}:`, err);
+        }
+      }
+    })
+  );
 
   const xlsxBuffer = await createWorkbook(
     [
@@ -186,14 +210,15 @@ export const GET = handler(async (req: NextRequest) => {
   );
   archive.append(xlsxBuffer, { name: "employees.xlsx" });
 
-  // 3. Photos folder
+  // 3. Photos folder with standard naming convention BSC_{code}_{name}_Photo.ext
   for (const r of rows) {
     if (r.photoPath) {
       try {
         const photo = await tryReadLocal(r.photoPath);
         if (photo && photo.length > 0) {
           const ext = r.photoPath.split(".").pop() || "jpg";
-          archive.append(photo, { name: `photos/${r.employeeCode}.${ext}` });
+          const safeName = r.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+          archive.append(photo, { name: `photos/BSC_${r.employeeCode}_${safeName}_Photo.${ext}` });
         }
       } catch {
         // Skip photos that can't be read
@@ -201,7 +226,68 @@ export const GET = handler(async (req: NextRequest) => {
     }
   }
 
-  // 4. Documents folder
+  // 4. QR Codes folder with standard naming convention BSC_{code}_{name}_QR.png
+  for (const r of rows) {
+    let token = r.qrTokens[0];
+    if (!token) {
+      try {
+        token = await createQrToken(r.id, user.id);
+      } catch {
+        // continue
+      }
+    }
+    if (token) {
+      try {
+        const qrPng = await generateQrPng(qrVerifyUrl(token.token), 512);
+        const safeName = r.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+        archive.append(qrPng, { name: `qr-codes/BSC_${r.employeeCode}_${safeName}_QR.png` });
+      } catch {
+        // continue
+      }
+    }
+  }
+
+  // 5. ID Cards folder with standard naming convention BSC_{code}_{name}_ID_Card.pdf
+  for (const r of rows) {
+    let token = r.qrTokens[0];
+    if (!token) {
+      try {
+        token = await createQrToken(r.id, user.id);
+      } catch {
+        // continue
+      }
+    }
+    if (token) {
+      try {
+        const [qrPng, photo] = await Promise.all([
+          generateQrPng(qrVerifyUrl(token.token), 400),
+          tryReadLocal(r.photoPath),
+        ]);
+        const pdf = await createEmployeeCardPdf({
+          company: settings.companyName,
+          employee: {
+            employeeCode: r.employeeCode,
+            fullName: r.fullName,
+            designation: r.designation?.name ?? null,
+            department: r.department?.name ?? null,
+            section: r.section?.name ?? null,
+            role: r.employmentType?.name ?? null,
+            location: r.location?.name ?? null,
+            bloodGroup: r.bloodGroup,
+            mobile: r.mobile,
+          },
+          qrPng,
+          photo,
+        });
+        const safeName = r.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+        archive.append(Buffer.from(pdf), { name: `id-cards/BSC_${r.employeeCode}_${safeName}_ID_Card.pdf` });
+      } catch {
+        // continue
+      }
+    }
+  }
+
+  // 6. Documents folder
   for (const r of rows) {
     if (r.documents && r.documents.length > 0) {
       for (const doc of r.documents) {

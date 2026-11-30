@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/db";
 import { requireApiUser, handler, HttpError } from "../lib/http";
-import { employeeWhereFor, assertEmployeeInScope } from "../lib/scope";
+import { employeeWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
 import { createCsv, csvResponse } from "../lib/exports/csv";
 import { createWorkbook, xlsxResponse, loadEmployeePhotos } from "../lib/exports/xlsx";
 import { createTablePdf, createProfilePdf, createEmployeeCardPdf } from "../lib/exports/pdf";
@@ -53,7 +53,7 @@ function buildEmployeeWhere(user: SessionUser, p: URLSearchParams): Prisma.Emplo
   if (sectionId) where.sectionId = Number(sectionId);
   if (designationId) where.designationId = Number(designationId);
   if (locationId) where.locationId = Number(locationId);
-  if (user.locationScoped) where.locationId = user.locationId ?? -1;
+  narrow(where, employeeWhereFor(user));
   if (statusCode) where.statusCode = statusCode;
   if (from || to) {
     where.joiningDate = {
@@ -146,7 +146,7 @@ export const GET = handler(async (req: NextRequest) => {
       },
     });
     if (!employee) throw new HttpError(404, "Employee not found");
-    assertEmployeeInScope(user, employee.locationId);
+    await assertEmployeeIdInScope(user, employee.id);
 
     if (report === "checklist") {
       const categories = await prisma.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } });
@@ -252,7 +252,7 @@ export const GET = handler(async (req: NextRequest) => {
   }
 
   // 11 Bulk Reports
-  let table: { columns: Column[]; data: Record<string, string>[] };
+  let table: { columns: Column[]; data: Record<string, any>[] };
   let title = "";
   let baseFilename = "";
 
@@ -260,6 +260,7 @@ export const GET = handler(async (req: NextRequest) => {
     // 1. Comprehensive Employee Master Report (ALL fields in MySQL)
     const rows = await loadFullEmployees(user, p);
     const columns: Column[] = [
+      { header: "Serial Number", key: "serialNumber", width: 14 },
       { header: "Employee ID", key: "employeeCode", width: 16 },
       { header: "Photograph", key: "photo", width: 16 },
       { header: "Full Name", key: "fullName", width: 24 },
@@ -283,11 +284,13 @@ export const GET = handler(async (req: NextRequest) => {
       { header: "Section", key: "section", width: 20 },
       { header: "Subsection", key: "subsection", width: 20 },
       { header: "Designation", key: "designation", width: 24 },
+      { header: "Employee Role", key: "role", width: 18 },
       { header: "Employment Type", key: "employmentType", width: 18 },
       { header: "Joining Date", key: "joiningDate", width: 22, numFmt: "@" },
       { header: "Work Experience (BSC)", key: "bscExperience", width: 28, numFmt: "@" },
       { header: "Employment Status", key: "status", width: 16 },
       { header: "Reporting Manager", key: "manager", width: 22 },
+      { header: "Floor Manager", key: "floorManager", width: 20 },
       { header: "Highest Qualification", key: "qualification", width: 22 },
       { header: "Education Details", key: "educationDetails", width: 26 },
       { header: "Total Experience", key: "experience", width: 18 },
@@ -311,15 +314,19 @@ export const GET = handler(async (req: NextRequest) => {
       { header: "IFSC Code", key: "ifscCode", width: 16, numFmt: "@" },
       { header: "Branch Name", key: "branch", width: 20 },
       { header: "Bank Verification", key: "bankStatus", width: 18 },
+      { header: "Unique QR Code", key: "qrCode", width: 16 },
+      { header: "QR Verification URL", key: "qrVerifyUrl", width: 34, numFmt: "@" },
       { header: "Active QR Status", key: "qrStatus", width: 16 },
       { header: "Document Count", key: "docCount", width: 15 },
       { header: "Created Date", key: "createdAt", width: 22, numFmt: "@" },
       { header: "Updated Date", key: "updatedAt", width: 22, numFmt: "@" },
     ];
 
-    const data = rows.map((r) => {
+    const data = rows.map((r, idx) => {
       const ext = r.photoPath ? r.photoPath.split(".").pop() || "jpg" : "jpg";
+      const activeQr = r.qrTokens[0];
       return {
+        serialNumber: idx + 1,
         employeeCode: r.employeeCode,
         photo: r.photoPath ? `photos/${r.employeeCode}.${ext}` : "Not Available",
         fullName: r.fullName,
@@ -343,11 +350,13 @@ export const GET = handler(async (req: NextRequest) => {
         section: r.section?.name ?? "",
         subsection: r.subsection?.name ?? "",
         designation: r.designation?.name ?? "",
+        role: r.employmentType?.name ?? "Permanent Staff",
         employmentType: r.employmentType?.name ?? "",
         joiningDate: formatDate(r.joiningDate),
         bscExperience: calculateExactExperience(r.joiningDate).formatted,
         status: r.status.name,
         manager: r.reportingManager?.name ?? "",
+        floorManager: r.assignedFloor ?? "—",
         qualification: r.highestQualification ?? "",
         educationDetails: r.educationDetails ?? "",
         experience: r.totalExperience ?? "",
@@ -371,6 +380,8 @@ export const GET = handler(async (req: NextRequest) => {
         ifscCode: r.ifscCode || r.bankDetail?.ifscCode || "",
         branch: r.branch || r.bankDetail?.branchName || "",
         bankStatus: r.bankDetail?.verificationStatus ?? (r.bankName ? "RECORDED" : "—"),
+        qrCode: "",
+        qrVerifyUrl: activeQr ? qrVerifyUrl(activeQr.token) : "—",
         qrStatus: r.qrTokens.length ? "Active" : "Not Issued",
         docCount: String(r.documents.length),
         createdAt: formatDate(r.createdAt),
@@ -743,52 +754,87 @@ export const GET = handler(async (req: NextRequest) => {
       if (buf) photoData.set(idx + 1, buf);
     });
 
+    // Generate unique QR codes for each employee in parallel
+    const qrData = new Map<number, Uint8Array>();
+    await Promise.all(
+      rows.map(async (r, idx) => {
+        let token = r.qrTokens[0];
+        if (!token) {
+          try {
+            token = await createQrToken(r.id, user.id);
+          } catch {
+            // continue
+          }
+        }
+        if (token) {
+          try {
+            const qrPng = await generateQrPng(qrVerifyUrl(token.token), 300);
+            qrData.set(idx + 1, new Uint8Array(qrPng));
+          } catch (err) {
+            console.warn(`[export xlsx] Failed to generate QR for ${r.employeeCode}:`, err);
+          }
+        }
+      })
+    );
+
     if (report === "master" || report === "employees") {
       // 4 Comprehensive Worksheets for Master Report
       const categoriesCount = await prisma.documentCategory.count({ where: { isActive: true } });
 
-      // Sheet 1: Master Report
+      // Sheet 1: Master Report (with embedded photos AND embedded QR codes)
       const sheet1 = {
         name: "Employee Master Report",
-        columns: table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width })),
+        columns: table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width, numFmt: c.numFmt })),
         rows: table.data,
         photoColumnKey: "photo",
         photoData,
+        qrColumnKey: "qrCode",
+        qrData,
         rowHeight: 65,
         freezeCols: 3,
       };
 
-      // Sheet 2: Photo & Profile Gallery
+      // Sheet 2: Employee QR & ID Registry (Exact 14-Column Specification)
       const sheet2 = {
-        name: "Photo & Profile Gallery",
+        name: "Employee QR & ID Registry",
         columns: [
-          { header: "Employee ID", key: "employeeCode", width: 16 },
-          { header: "Photograph", key: "photo", width: 16 },
-          { header: "Full Name", key: "fullName", width: 24 },
+          { header: "Serial Number", key: "serialNumber", width: 14 },
+          { header: "Employee Photograph", key: "photo", width: 16 },
+          { header: "Employee ID", key: "employeeCode", width: 18 },
+          { header: "Employee Name", key: "fullName", width: 24 },
+          { header: "Store Location", key: "location", width: 22 },
           { header: "Department", key: "department", width: 22 },
+          { header: "Section", key: "section", width: 20 },
           { header: "Designation", key: "designation", width: 24 },
-          { header: "Location", key: "location", width: 22 },
-          { header: "Mobile", key: "mobile", width: 18 },
-          { header: "Email", key: "email", width: 26 },
-          { header: "Status", key: "status", width: 16 },
-          { header: "QR Status", key: "qrStatus", width: 16 },
+          { header: "Employee Role", key: "role", width: 18 },
+          { header: "Reporting Manager", key: "manager", width: 22 },
+          { header: "Floor Manager", key: "floorManager", width: 20 },
+          { header: "Date of Joining", key: "joiningDate", width: 22, numFmt: "@" },
+          { header: "Experience", key: "bscExperience", width: 26, numFmt: "@" },
+          { header: "QR Code", key: "qrCode", width: 16 },
         ],
         rows: table.data.map((r) => ({
-          employeeCode: r.employeeCode,
+          serialNumber: r.serialNumber,
           photo: "",
+          employeeCode: r.employeeCode,
           fullName: r.fullName,
-          department: r.department,
-          designation: r.designation,
           location: r.location,
-          mobile: r.mobile,
-          email: r.email,
-          status: r.status,
-          qrStatus: r.qrStatus,
+          department: r.department,
+          section: r.section,
+          designation: r.designation,
+          role: r.role,
+          manager: r.manager,
+          floorManager: r.floorManager,
+          joiningDate: r.joiningDate,
+          bscExperience: r.bscExperience,
+          qrCode: "",
         })),
         photoColumnKey: "photo",
         photoData,
+        qrColumnKey: "qrCode",
+        qrData,
         rowHeight: 65,
-        freezeCols: 3,
+        freezeCols: 4,
       };
 
       // Sheet 3: Documents Compliance Summary
@@ -902,7 +948,7 @@ export const GET = handler(async (req: NextRequest) => {
     );
     archive.append(csv, { name: "employees.csv" });
 
-    // 2. Add employees.xlsx with embedded photos
+    // 2. Add employees.xlsx with embedded photos AND embedded QR codes
     const rows = await loadFullEmployees(user, p);
     const photosById = await loadEmployeePhotos(rows.map((r) => r.id));
     const photoData = new Map<number, Uint8Array>();
@@ -911,30 +957,96 @@ export const GET = handler(async (req: NextRequest) => {
       if (buf) photoData.set(idx + 1, buf);
     });
 
+    const qrData = new Map<number, Uint8Array>();
+    await Promise.all(
+      rows.map(async (r, idx) => {
+        let token = r.qrTokens[0];
+        if (!token) {
+          try {
+            token = await createQrToken(r.id, user.id);
+          } catch {
+            // continue
+          }
+        }
+        if (token) {
+          try {
+            const qrPng = await generateQrPng(qrVerifyUrl(token.token), 300);
+            qrData.set(idx + 1, new Uint8Array(qrPng));
+          } catch (err) {
+            console.warn(`[export zip] Failed to generate QR for ${r.employeeCode}:`, err);
+          }
+        }
+      })
+    );
+
     const xlsxBuffer = await createWorkbook(
       [
         {
           name: "Employee Master Report",
-          columns: table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width })),
+          columns: table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width, numFmt: c.numFmt })),
           rows: table.data,
           photoColumnKey: "photo",
           photoData,
+          qrColumnKey: "qrCode",
+          qrData,
           rowHeight: 65,
           freezeCols: 3,
+        },
+        {
+          name: "Employee QR & ID Registry",
+          columns: [
+            { header: "Serial Number", key: "serialNumber", width: 14 },
+            { header: "Employee Photograph", key: "photo", width: 16 },
+            { header: "Employee ID", key: "employeeCode", width: 18 },
+            { header: "Employee Name", key: "fullName", width: 24 },
+            { header: "Store Location", key: "location", width: 22 },
+            { header: "Department", key: "department", width: 22 },
+            { header: "Section", key: "section", width: 20 },
+            { header: "Designation", key: "designation", width: 24 },
+            { header: "Employee Role", key: "role", width: 18 },
+            { header: "Reporting Manager", key: "manager", width: 22 },
+            { header: "Floor Manager", key: "floorManager", width: 20 },
+            { header: "Date of Joining", key: "joiningDate", width: 22, numFmt: "@" },
+            { header: "Experience", key: "bscExperience", width: 26, numFmt: "@" },
+            { header: "QR Code", key: "qrCode", width: 16 },
+          ],
+          rows: table.data.map((r) => ({
+            serialNumber: r.serialNumber,
+            photo: "",
+            employeeCode: r.employeeCode,
+            fullName: r.fullName,
+            location: r.location,
+            department: r.department,
+            section: r.section,
+            designation: r.designation,
+            role: r.role,
+            manager: r.manager,
+            floorManager: r.floorManager,
+            joiningDate: r.joiningDate,
+            bscExperience: r.bscExperience,
+            qrCode: "",
+          })),
+          photoColumnKey: "photo",
+          photoData,
+          qrColumnKey: "qrCode",
+          qrData,
+          rowHeight: 65,
+          freezeCols: 4,
         },
       ],
       { title: "Employee Master Report", company: settings.companyName },
     );
     archive.append(xlsxBuffer, { name: "employees.xlsx" });
 
-    // 3. Add Photos folder
+    // 3. Add Photos folder with standard naming convention BSC_{code}_{name}_Photo.ext
     for (const r of rows) {
       if (r.photoPath) {
         try {
           const photo = await tryReadLocal(r.photoPath);
           if (photo && photo.length > 0) {
             const ext = r.photoPath.split(".").pop() || "jpg";
-            archive.append(photo, { name: `photos/${r.employeeCode}.${ext}` });
+            const safeName = r.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+            archive.append(photo, { name: `photos/BSC_${r.employeeCode}_${safeName}_Photo.${ext}` });
           }
         } catch {
           // Continue if photo cannot be read
@@ -942,7 +1054,68 @@ export const GET = handler(async (req: NextRequest) => {
       }
     }
 
-    // 4. Add Documents folder
+    // 4. Add QR Codes folder with standard naming convention BSC_{code}_{name}_QR.png
+    for (const r of rows) {
+      let token = r.qrTokens[0];
+      if (!token) {
+        try {
+          token = await createQrToken(r.id, user.id);
+        } catch {
+          // continue
+        }
+      }
+      if (token) {
+        try {
+          const qrPng = await generateQrPng(qrVerifyUrl(token.token), 512);
+          const safeName = r.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+          archive.append(qrPng, { name: `qr-codes/BSC_${r.employeeCode}_${safeName}_QR.png` });
+        } catch {
+          // continue
+        }
+      }
+    }
+
+    // 5. Add ID Cards folder with standard naming convention BSC_{code}_{name}_ID_Card.pdf
+    for (const r of rows) {
+      let token = r.qrTokens[0];
+      if (!token) {
+        try {
+          token = await createQrToken(r.id, user.id);
+        } catch {
+          // continue
+        }
+      }
+      if (token) {
+        try {
+          const [qrPng, photo] = await Promise.all([
+            generateQrPng(qrVerifyUrl(token.token), 400),
+            tryReadLocal(r.photoPath),
+          ]);
+          const pdf = await createEmployeeCardPdf({
+            company: settings.companyName,
+            employee: {
+              employeeCode: r.employeeCode,
+              fullName: r.fullName,
+              designation: r.designation?.name ?? null,
+              department: r.department?.name ?? null,
+              section: r.section?.name ?? null,
+              role: r.employmentType?.name ?? null,
+              location: r.location?.name ?? null,
+              bloodGroup: r.bloodGroup,
+              mobile: r.mobile,
+            },
+            qrPng,
+            photo,
+          });
+          const safeName = r.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+          archive.append(Buffer.from(pdf), { name: `id-cards/BSC_${r.employeeCode}_${safeName}_ID_Card.pdf` });
+        } catch {
+          // continue
+        }
+      }
+    }
+
+    // 6. Add Documents folder
     for (const r of rows) {
       if (r.documents && r.documents.length > 0) {
         for (const doc of r.documents) {

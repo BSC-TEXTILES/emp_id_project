@@ -8,6 +8,7 @@ import { ACTION_LABELS, MODULES, grantKey, type ModuleAction } from "@bsc/backen
 import { formatDateTime } from "@bsc/backend/lib/format";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DataScopeEditor } from "@/components/users/data-scope-editor";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ const SOURCE_LABEL = { super: "Super Admin", role: "Role", team: "Team", user: "
 const SOURCE_TONE = { super: "blue", role: "slate", team: "amber", user: "green" } as const;
 
 export default async function UserAccessPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePageUser("users.manage");
+  const viewer = await requirePageUser("users.manage");
   const { id } = await params;
   if (!Number.isInteger(Number(id))) notFound();
   let data: Awaited<ReturnType<typeof loadUserAccess>>;
@@ -156,6 +157,8 @@ export default async function UserAccessPage({ params }: { params: Promise<{ id:
             )}
           </CardBody>
         </Card>
+
+        <DataScopeEditor userId={user.id} editable={viewer.id !== user.id} />
 
         <Card className="lg:col-span-2">
           <CardHeader title="Permission modification history" description="Changes to this account, its role, team and permissions" />

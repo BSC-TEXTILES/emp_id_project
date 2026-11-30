@@ -49,7 +49,7 @@ export function DocumentsPanel({
   employeeId: number;
   documents: DocumentRow[];
   categories: { id: number; name: string }[];
-  permissions: { upload: boolean; verify: boolean; delete: boolean };
+  permissions: { upload: boolean; verify: boolean; delete: boolean; download?: boolean };
 }) {
   const router = useRouter();
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -203,12 +203,14 @@ export function DocumentsPanel({
                             >
                               <Eye className="h-3.5 w-3.5" /> Preview
                             </a>
+                            {permissions.download !== false ? (
                             <a
                               href={`/api/documents/${doc.id}/file?download=1`}
                               className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                             >
                               <Download className="h-3.5 w-3.5" /> Download
                             </a>
+                            ) : null}
                             {permissions.verify ? (
                               <Button
                                 size="sm"

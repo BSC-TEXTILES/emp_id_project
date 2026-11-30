@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma, ensureDbSynced } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
 import { tryReadLocal, saveUploadedFile, ALLOWED_IMAGE_TYPES } from "../../../lib/storage";
-import { assertEmployeeInScope } from "../../../lib/scope";
+import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { logActivity, writeAudit } from "../../../lib/audit";
 import { broadcast } from "../../../lib/realtime";
 
@@ -36,11 +36,11 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
 
   await ensureDbSynced().catch(() => undefined);
 
-  let employee: { photoPath: string | null; locationId: number | null; fullName: string } | null = null;
+  let employee: { employeeCode: string; photoPath: string | null; locationId: number | null; fullName: string } | null = null;
   try {
     employee = await prisma.employee.findUnique({
       where: { id: employeeId },
-      select: { photoPath: true, locationId: true, fullName: true },
+      select: { employeeCode: true, photoPath: true, locationId: true, fullName: true },
     });
   } catch (err) {
     console.error("[photo GET] Failed to fetch employee photo:", err);
@@ -51,7 +51,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await getSessionUser().catch(() => null);
   if (user && employee.locationId) {
     try {
-      assertEmployeeInScope(user, employee.locationId);
+      await assertEmployeeIdInScope(user, employee.id);
     } catch {
       return placeholderPhoto(employee.fullName);
     }
@@ -83,16 +83,19 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   if (!found) return placeholderPhoto(employee.fullName);
 
   const { buffer } = found;
-  const ext = found.path.split(".").pop();
+  const ext = found.path.split(".").pop() || "jpg";
   const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-  return new Response(new Uint8Array(buffer), {
-    headers: {
-      "Content-Type": mime,
-      "Content-Length": String(buffer.length),
-      "Cache-Control": "private, max-age=300",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  const safeName = employee.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+  const headers: Record<string, string> = {
+    "Content-Type": mime,
+    "Content-Length": String(buffer.length),
+    "Cache-Control": "private, max-age=300",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (_req.nextUrl.searchParams.has("download") || _req.nextUrl.searchParams.get("download") === "1") {
+    headers["Content-Disposition"] = `attachment; filename="BSC_${employee.employeeCode}_${safeName}_Photo.${ext}"`;
+  }
+  return new Response(new Uint8Array(buffer), { headers });
 });
 
 export const POST = handler(async (req: NextRequest, ctx) => {
@@ -101,7 +104,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const employeeId = Number(id);
   const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   const form = await req.formData();
   const file = form.get("photo");

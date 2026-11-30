@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
+import { canSection, requireSection } from "../../../lib/section-guard";
 import { prisma } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
-import { assertEmployeeInScope } from "../../../lib/scope";
+import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { createQrToken, generateQrPng, qrVerifyUrl } from "../../../lib/qr";
 import { logActivity, writeAudit } from "../../../lib/audit";
 
@@ -16,9 +17,10 @@ async function loadEmployee(id: number) {
 
 export const GET = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("qr.view");
+  requireSection(user, "qr");
   const { id } = await ctx.params;
   const employee = await loadEmployee(Number(id));
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   let token = await prisma.employeeQrToken.findFirst({
     where: { employeeId: employee.id, isActive: true },
@@ -36,8 +38,9 @@ export const GET = handler(async (req: NextRequest, ctx) => {
     "Content-Type": "image/png",
     "Cache-Control": "private, no-store",
   });
-  if (req.nextUrl.searchParams.get("download") === "1") {
-    headers.set("Content-Disposition", `attachment; filename="${employee.employeeCode}-qr.png"`);
+  const safeName = employee.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+  if (req.nextUrl.searchParams.get("download") === "1" || req.nextUrl.searchParams.has("download")) {
+    headers.set("Content-Disposition", `attachment; filename="BSC_${employee.employeeCode}_${safeName}_QR.png"`);
   }
   return new Response(new Uint8Array(png), { headers });
 });
@@ -46,7 +49,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("qr.manage");
   const { id } = await ctx.params;
   const employee = await loadEmployee(Number(id));
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   const token = await createQrToken(employee.id, user.id);
   await Promise.all([
@@ -68,7 +71,7 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("qr.manage");
   const { id } = await ctx.params;
   const employee = await loadEmployee(Number(id));
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   await prisma.employeeQrToken.updateMany({
     where: { employeeId: employee.id, isActive: true },

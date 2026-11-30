@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SECTION_KEYS } from "../lib/sections";
 import {
   ALL_GRANTS,
   ALL_PERMISSION_KEYS,
@@ -38,7 +39,11 @@ describe("module registry", () => {
   it("converts legacy role permissions without losing access", () => {
     const keys = ["employees.view", "documents.view", "documents.upload"];
     const grants = permissionKeysToGrants(keys);
-    expect(new Set(grantsToPermissionKeys(grants))).toEqual(new Set(keys));
+    const result = new Set(grantsToPermissionKeys(grants));
+    // Everything the role had, plus what those keys used to imply before
+    // section/download access existed (every profile section view, downloads).
+    const implied = ["documents.download", ...SECTION_KEYS.map((k) => `employees.section.${k}.view`)];
+    expect(result).toEqual(new Set([...keys, ...implied]));
   });
 });
 

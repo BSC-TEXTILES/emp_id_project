@@ -1,4 +1,5 @@
 import { assertEmployeeIdInScope } from "../../../lib/scope";
+import { requireSection } from "../../../lib/section-guard";
 import { NextRequest } from "next/server";
 import { prisma } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
@@ -6,6 +7,7 @@ import { saveUploadedFile, ALLOWED_DOC_TYPES } from "../../../lib/storage";
 
 export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
   const user = await requireApiUser("bank.manage");
+  requireSection(user, "salary", "edit");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
   await assertEmployeeIdInScope(user, employeeId);

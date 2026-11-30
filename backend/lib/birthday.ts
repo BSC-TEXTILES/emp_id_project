@@ -69,7 +69,10 @@ export function getDaysUntilBirthday(dateOfBirth: Date | string | null | undefin
 /**
  * Get employees with birthdays today
  */
-export async function getTodaysBirthdays(user: { id: number; locationScoped: boolean; locationId: number | null; roleCode: string }): Promise<BirthdayEmployee[]> {
+/** Caller identity for birthday lists. scopeWhere (from employeeWhereFor) applies the full record scope. */
+export type BirthdayScopeUser = { id: number; locationScoped: boolean; locationId: number | null; roleCode: string; scopeWhere?: object };
+
+export async function getTodaysBirthdays(user: BirthdayScopeUser): Promise<BirthdayEmployee[]> {
   const today = new Date();
   const month = today.getMonth() + 1; // 1-based month
   const day = today.getDate();
@@ -82,7 +85,8 @@ export async function getTodaysBirthdays(user: { id: number; locationScoped: boo
   };
 
   // Location scoping for non-super-admin users
-  if (user.locationScoped && user.locationId) {
+  if (user.scopeWhere) where.AND = [user.scopeWhere];
+  else if (user.locationScoped && user.locationId) {
     where.locationId = user.locationId;
   }
 
@@ -128,7 +132,7 @@ export async function getTodaysBirthdays(user: { id: number; locationScoped: boo
  * Get upcoming birthdays within specified days
  */
 export async function getUpcomingBirthdays(
-  user: { id: number; locationScoped: boolean; locationId: number | null; roleCode: string },
+  user: BirthdayScopeUser,
   days: number = 7
 ): Promise<BirthdayEmployee[]> {
   const today = new Date();
@@ -142,7 +146,8 @@ export async function getUpcomingBirthdays(
     },
   };
 
-  if (user.locationScoped && user.locationId) {
+  if (user.scopeWhere) where.AND = [user.scopeWhere];
+  else if (user.locationScoped && user.locationId) {
     where.locationId = user.locationId;
   }
 
@@ -189,7 +194,7 @@ export async function getUpcomingBirthdays(
 /**
  * Get birthday statistics for dashboard
  */
-export async function getBirthdayStats(user: { id: number; locationScoped: boolean; locationId: number | null; roleCode: string }) {
+export async function getBirthdayStats(user: BirthdayScopeUser) {
   const [today, tomorrow, upcoming7, upcoming30] = await Promise.all([
     getTodaysBirthdays(user),
     getUpcomingBirthdays(user, 1),

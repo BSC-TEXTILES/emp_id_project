@@ -1,3 +1,5 @@
+import { qrVerifyUrl } from "../../lib/qr";
+import { canSection, requireSection } from "../../lib/section-guard";
 import { assertEmployeeIdInScope } from "../../lib/scope";
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
@@ -31,9 +33,7 @@ export const GET = handler(async (req: NextRequest, ctx: { params: Promise<Recor
     });
   }
 
-  const host = req.headers.get("host") || "localhost:3000";
-  const protocol = req.headers.get("x-forwarded-proto") || "http";
-  const verifyUrl = `${protocol}://${host}/employee/verify/${tokenRecord.token}`;
+  const verifyUrl = qrVerifyUrl(tokenRecord.token);
 
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
     errorCorrectionLevel: "H",
@@ -75,9 +75,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
     },
   });
 
-  const host = req.headers.get("host") || "localhost:3000";
-  const protocol = req.headers.get("x-forwarded-proto") || "http";
-  const verifyUrl = `${protocol}://${host}/employee/verify/${tokenRecord.token}`;
+  const verifyUrl = qrVerifyUrl(tokenRecord.token);
 
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
     errorCorrectionLevel: "H",

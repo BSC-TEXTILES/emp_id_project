@@ -114,7 +114,7 @@ export function NotificationSettings() {
               </div>
               <Switch
                 checked={settings.birthdayEnabled}
-                onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, birthdayEnabled: checked }))}
+                onChange={(checked) => setSettings((prev) => ({ ...prev, birthdayEnabled: checked }))}
               />
             </div>
 
@@ -125,7 +125,7 @@ export function NotificationSettings() {
               </div>
               <Switch
                 checked={settings.notifyFloorManagers}
-                onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, notifyFloorManagers: checked }))}
+                onChange={(checked) => setSettings((prev) => ({ ...prev, notifyFloorManagers: checked }))}
               />
             </div>
 
@@ -136,7 +136,7 @@ export function NotificationSettings() {
               </div>
               <Switch
                 checked={settings.notifyOwnLocationOnly}
-                onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, notifyOwnLocationOnly: checked }))}
+                onChange={(checked) => setSettings((prev) => ({ ...prev, notifyOwnLocationOnly: checked }))}
               />
             </div>
           </div>
@@ -156,7 +156,7 @@ export function NotificationSettings() {
               </div>
               <Switch
                 checked={settings.upcomingEnabled}
-                onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, upcomingEnabled: checked }))}
+                onChange={(checked) => setSettings((prev) => ({ ...prev, upcomingEnabled: checked }))}
               />
             </div>
 

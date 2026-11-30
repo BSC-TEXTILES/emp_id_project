@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "../../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../../lib/http";
 import { changeStatusSchema } from "../../../lib/validation";
-import { assertEmployeeInScope } from "../../../lib/scope";
+import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { logActivity, writeAudit } from "../../../lib/audit";
 
 export const PATCH = handler(async (req: NextRequest, ctx) => {
@@ -13,7 +13,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 
   const employee = await prisma.employee.findUnique({ where: { id: Number(id) } });
   if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
+  await assertEmployeeIdInScope(user, employee.id);
 
   const status = await prisma.employeeStatus.findUnique({ where: { code: data.statusCode } });
   if (!status) throw new HttpError(422, "Invalid employee status");

@@ -113,3 +113,51 @@ Every delete:
 **Retention:** if the employee has loans, payslips or PF/ESI records, they are *anonymised* instead: personal data, photos, documents, QR codes, bank details and registration data are removed; the employee ID, name, joining date, UAN/PF/ESIC numbers and the financial/statutory rows are kept, and the status becomes Inactive.
 
 **Masters** that are still used by employees, registrations or users cannot be deleted (409). Deactivate them instead.
+
+## Record-level data access
+
+Module permissions decide *what* a user can do; data access decides *which employee records* they can do it to. It applies to every list, profile, document, photo, QR code, bank/PF/ESI record, loan, registration, birthday list, dashboard count, report and export.
+
+Set it on **User Management → user → Data access** (`GET/PUT /api/users/{id}/data-scope`).
+
+| Record scope (`users.dataScope`) | Sees |
+|---|---|
+| All records | everything within the user's locations |
+| Selected departments | employees of the ticked departments |
+| Selected / assigned employees | only the picked employees |
+| Own records only | only the employee record linked to the login (`users.employeeId`) |
+
+**Locations** are a separate restriction combined with the record scope: the location on the user account plus any extra locations ticked (`user_data_scopes`, kind `LOCATION`). None ticked and no account location = every location.
+
+Rules:
+- Enforced on the server in `backend/lib/data-scope.ts` / `scope.ts`, read from the database on every request, so a change applies to open sessions immediately.
+- The restriction is ANDed into every query, so filters sent by the browser can only narrow it.
+- A record outside the scope answers **404**, the same as one that does not exist (no IDOR probing). Photos fall back to an anonymous placeholder.
+- An empty selection matches nothing; an unknown scope value is treated as "Own records only".
+- Super Admin is never restricted.
+- An administrator cannot give wider data access than their own (locations, scope breadth, departments, employees), cannot change their own data access, and only a Super Admin can change a Super Admin.
+- Every change is audited as `DATA_SCOPE_CHANGED` and appears in the user's permission history.
+
+Migration: `20261204000000_user_data_scope` (adds `users.dataScope` default `ALL` and `user_data_scopes`). Existing users keep exactly the access they had.
+
+## Profile sections, Download and Print
+
+Each part of the employee profile is its own module in the group **Employee Profile Sections** (`backend/lib/sections.ts`), with View and Edit:
+
+Personal Information · Employee Photograph · Contact Information · Address · Family Details · Employment Details · Department & Location · Salary, Bank & Statutory (bank, Aadhaar, PAN, UAN, PF, ESI) · Documents · QR Code & ID Card · Employee History · Qualifications & Additional Information.
+
+Employee ID, name and status are always shown with Employee Profile: View.
+
+- Hidden sections are removed on the server (`redactEmployee`) before data reaches the profile page, `GET /api/employees/{id}`, single-employee exports and every bulk Excel/PDF/CSV/ZIP export (`loadFullEmployees`). Hidden tabs are not shown.
+- On `PATCH /api/employees/{id}`, fields of sections without Edit keep their stored values (`keepLocked`); the audit row notes how many were ignored.
+- Photo, documents, QR/ID card, bank, PF/ESI and "reveal Aadhaar/PAN/account" endpoints check their section (403). A photo the user may not see returns an anonymous placeholder.
+- Edit requires View. Individual DENY overrides role/team grants as for every module.
+
+New actions:
+
+| Action | Grant | Checked by |
+|---|---|---|
+| Download | Employee Documents: Download (`documents.download`) | `GET /api/documents/{id}/file?download=1`; Download buttons |
+| Print | Employee QR Cards: Print (`qr.print`) | ID card studio page, `/api/employees/{id}/qr-card`, bulk ID cards, `id-card` export |
+
+Migration `20261205000000_profile_sections_download_print` gives every section's View/Edit to whoever had Employee Profile View/Edit, Download to whoever had Documents View, and Print to whoever had QR Cards View, so nobody loses access. Remove them per role or per user to restrict.

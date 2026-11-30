@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
 import { requireApiUser, handler, json, HttpError } from "../../lib/http";
+import { employeeWhereFor } from "../../lib/scope";
 import {
   getTodaysBirthdays,
   getUpcomingBirthdays,
@@ -131,9 +132,7 @@ export const GET = handler(async (req: NextRequest) => {
   if (type) where.type = type;
 
   // Location scoping
-  if (user.locationScoped && user.locationId) {
-    where.locationId = user.locationId;
-  }
+  if (user.restricted) where.employee = { is: employeeWhereFor(user) };
 
   const [notifications, total] = await Promise.all([
     prisma.birthdayNotification.findMany({

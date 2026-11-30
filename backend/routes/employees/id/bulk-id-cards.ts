@@ -1,4 +1,6 @@
 import { NextRequest } from "next/server";
+import { can } from "../../../lib/auth";
+import { canSection, requireSection } from "../../../lib/section-guard";
 import { prisma } from "../../../lib/db";
 import { requireApiUser, handler, HttpError } from "../../../lib/http";
 import { employeeWhereFor, assertEmployeeInScope } from "../../../lib/scope";
@@ -10,6 +12,7 @@ import { PassThrough } from "stream";
 
 export const GET = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("exports.view");
+  if (!can(user, "qr.print")) throw new HttpError(403, "You do not have permission to print ID cards");
   const p = req.nextUrl.searchParams;
   const q = p.get("q")?.trim();
   const departmentId = p.get("departmentId");
@@ -118,7 +121,8 @@ async function bulkIdCardsAsZip(
         photo,
       });
 
-      archive.append(Buffer.from(pdf), { name: `${emp.employeeCode}-id-card.pdf` });
+      const safeName = emp.fullName.replace(/[^a-zA-Z0-9]/g, "_");
+      archive.append(Buffer.from(pdf), { name: `BSC_${emp.employeeCode}_${safeName}_ID_Card.pdf` });
       generated++;
     } catch {
       skipped++;

@@ -1,10 +1,12 @@
 import { assertEmployeeIdInScope } from "../../lib/scope";
+import { requireSection } from "../../lib/section-guard";
 import { NextRequest } from "next/server";
 import { prisma } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 
 export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
   const user = await requireApiUser("pf_esi.view");
+  requireSection(user, "salary", "view");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
   await assertEmployeeIdInScope(user, employeeId);
@@ -41,6 +43,7 @@ export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Reco
 
 export const PUT = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
   const user = await requireApiUser("pf_esi.manage");
+  requireSection(user, "salary", "edit");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
   await assertEmployeeIdInScope(user, employeeId);
