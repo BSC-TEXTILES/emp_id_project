@@ -6,6 +6,7 @@ import { formatDate, initials } from "@bsc/backend/lib/format";
 import { BirthdayList } from "@/components/dashboard/birthday-list";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function BirthdaysPage({
   const params = await searchParams;
   const tab = (params.tab as string) ?? "today";
 
-  const where: any = {
+  const where: Prisma.EmployeeWhereInput = {
     ...employeeWhereFor(user),
     statusCode: "ACTIVE",
     dateOfBirth: { not: null },

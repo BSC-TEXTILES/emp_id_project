@@ -8,7 +8,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
 type Employee = { id: number; fullName: string; employeeCode: string; mobile: string };
-type AuditEvent = { id: number; action: string; details: any; createdAt: string; actorId: number };
+type AuditEvent = { id: number; action: string; details: string; createdAt: string; actorId: number };
 type Loan = {
   id: number;
   reference: string;
@@ -58,8 +58,8 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
   const [editDisburseOpen, setEditDisburseOpen] = useState(false);
   const [editScheduleOpen, setEditScheduleOpen] = useState(false);
   const [adjustPaymentOpen, setAdjustPaymentOpen] = useState(false);
-  const [selectedPayment, setSelectedPayment] = useState<any>(null);
-  const [selectedInstallment, setSelectedInstallment] = useState<any>(null);
+  const [selectedPayment, setSelectedPayment] = useState<{ id: number; amount: string; paymentDate: string; reference: string } | null>(null);
+  const [selectedInstallment, setSelectedInstallment] = useState<{ number: number; dueDate: string; due: number; paid: number; remaining: number; status: string } | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const [employees, setEmployees] = useState<Employee[]>([]);

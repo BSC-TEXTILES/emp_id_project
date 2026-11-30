@@ -121,7 +121,7 @@ export function NotificationSettings() {
             <div className="flex items-center justify-between">
               <div>
                 <Label className="font-medium text-slate-900">Notify Floor Managers</Label>
-                <p className="text-xs text-slate-500">Send birthday notifications to floor managers of the employee's location.</p>
+                <p className="text-xs text-slate-500">Send birthday notifications to floor managers of the employee&apos;s location.</p>
               </div>
               <Switch
                 checked={settings.notifyFloorManagers}
