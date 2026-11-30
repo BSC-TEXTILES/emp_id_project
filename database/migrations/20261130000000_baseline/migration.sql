@@ -1211,3 +1211,4 @@ ALTER TABLE `assets` ADD CONSTRAINT `assets_locationId_fkey` FOREIGN KEY (`locat
 
 -- AddForeignKey
 ALTER TABLE `assets` ADD CONSTRAINT `assets_assignedToId_fkey` FOREIGN KEY (`assignedToId`) REFERENCES `employees`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+

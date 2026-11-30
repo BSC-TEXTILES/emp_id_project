@@ -287,8 +287,10 @@ async function main() {
   });
 
   console.log("Seed complete.");
-  console.log(`Super Admin: ${adminEmail} / ${adminPassword}`);
-  console.log(`HR Admin:    ${hrEmail} / ${hrPassword}`);
+  // Never write passwords into production build logs.
+  const showPw = process.env.NODE_ENV !== "production";
+  console.log(`Super Admin: ${adminEmail}${showPw ? ` / ${adminPassword}` : ""}`);
+  console.log(`HR Admin:    ${hrEmail}${showPw ? ` / ${hrPassword}` : ""}`);
 }
 
 main()
