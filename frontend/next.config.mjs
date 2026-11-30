@@ -37,7 +37,6 @@ loadRootEnv();
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
-  output: "standalone",
   outputFileTracingRoot: projectRoot,
   transpilePackages: ["@bsc/backend"],
   serverExternalPackages: ["@node-rs/argon2", "exceljs", "pdf-lib", "qrcode"],
@@ -51,7 +50,7 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
           ...(process.env.NODE_ENV === "production"
-            ? [{ key: "Strict-Transport-Security", value: "max-age:31536000; includeSubDomains" }]
+            ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]
             : []),
         ],
       },

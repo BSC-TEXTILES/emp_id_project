@@ -108,6 +108,7 @@ export default async function EmployeesPage({
           status: can(user, "employees.status"),
           qr: can(user, "qr.view"),
           export: can(user, "exports.view"),
+          delete: can(user, "employees.delete"),
         }}
       />
     </div>

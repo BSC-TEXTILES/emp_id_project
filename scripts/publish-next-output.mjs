@@ -1,0 +1,28 @@
+// Copies the Next.js build output from frontend/.next to <repo root>/.next.
+//
+// This is an npm-workspaces monorepo, so `next build` writes to frontend/.next.
+// Hostinger's Node.js deployment expects the output directory (".next") at the
+// repository root and fails with "No output directory found after build" when
+// it is missing. The running server (`npm start` -> `next start` in frontend/)
+// still uses frontend/.next; the root copy satisfies the platform check.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const src = path.join(root, "frontend", ".next");
+const dest = path.join(root, ".next");
+
+if (!fs.existsSync(path.join(src, "BUILD_ID"))) {
+  console.error(`[publish-next-output] No build found at ${src}. Did "next build" succeed?`);
+  process.exit(1);
+}
+
+fs.rmSync(dest, { recursive: true, force: true });
+fs.cpSync(src, dest, {
+  recursive: true,
+  // The webpack cache is large and not needed at runtime.
+  filter: (file) => !file.startsWith(path.join(src, "cache")),
+});
+
+console.log(`[publish-next-output] Copied ${path.relative(root, src)} -> ${path.relative(root, dest)}`);

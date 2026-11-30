@@ -269,6 +269,7 @@ export default async function EmployeeProfilePage({
                 statuses={statuses}
                 canEdit={canEdit}
                 canStatus={can(user, "employees.status")}
+                canDelete={can(user, "employees.delete")}
               />
             </div>
           </div>

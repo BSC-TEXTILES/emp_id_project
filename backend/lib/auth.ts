@@ -115,7 +115,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
 });
 
 export function can(user: SessionUser | null, permission: string): boolean {
-  return !!user && user.permissions.includes(permission);
+  return !!user && (user.roleCode === "SUPER_ADMIN" || user.permissions.includes(permission));
 }
 
 export async function requirePageUser(permission?: string): Promise<SessionUser> {

@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "dev": "npm run dev -w frontend",
-    "build": "npx prisma generate --schema database/schema.prisma && npm run build -w frontend",
+    "build": "npx prisma generate --schema database/schema.prisma && npm run build -w frontend && node scripts/publish-next-output.mjs",
     "start": "npm run start -w frontend",
     "lint": "npm run lint -w frontend",
     "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",

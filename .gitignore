@@ -1,5 +1,6 @@
 node_modules/
 frontend/.next/
+/.next/
 out/
 build/
 dist/

@@ -252,18 +252,46 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 export const DELETE = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.delete");
   const { id } = await ctx.params;
-  const employee = await prisma.employee.findUnique({ where: { id: Number(id) }, select: { employeeCode: true, fullName: true } });
+  const employeeId = Number(id);
+  const employee = await prisma.employee.findUnique({
+    where: { id: employeeId },
+    select: { id: true, employeeCode: true, fullName: true, locationId: true },
+  });
   if (!employee) throw new HttpError(404, "Employee not found");
+  assertEmployeeInScope(user, employee.locationId);
 
-  await prisma.employee.delete({ where: { id: Number(id) } });
+  await prisma.$transaction(async (tx) => {
+    // Unlink any user attached to this employee
+    await tx.user.updateMany({
+      where: { employeeId },
+      data: { employeeId: null },
+    });
+
+    // Unlink any approved registration
+    await tx.employeeRegistration.updateMany({
+      where: { approvedEmployeeId: employeeId },
+      data: { approvedEmployeeId: null },
+    });
+
+    // Unlink any converted job application
+    await tx.jobApplication.updateMany({
+      where: { convertedEmployeeId: employeeId },
+      data: { convertedEmployeeId: null },
+    });
+
+    // Cascade delete the employee record and all associated data
+    await tx.employee.delete({ where: { id: employeeId } });
+  });
+
   await writeAudit({
     actorId: user.id,
     actorName: user.name,
     action: "EMPLOYEE_DELETED",
     entity: "employee",
-    entityId: id,
-    details: `${employee.employeeCode} — ${employee.fullName}`,
+    entityId: employeeId,
+    details: `Deleted employee ${employee.employeeCode} (${employee.fullName})`,
     ip: clientIp(req),
   });
-  return json({ ok: true });
+
+  return json({ ok: true, message: `Employee ${employee.employeeCode} deleted successfully` });
 });

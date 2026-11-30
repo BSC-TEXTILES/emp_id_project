@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Camera, Pencil, RefreshCw } from "lucide-react";
+import { Camera, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ComboSelect } from "@/components/ui/combo-select";
@@ -150,23 +150,50 @@ export function EmployeeActions({
   statuses,
   canEdit,
   canStatus,
+  canDelete = false,
 }: {
   employee: EmployeeEditable;
   options: EditOptions;
   statuses: { code: string; name: string }[];
   canEdit: boolean;
   canStatus: boolean;
+  canDelete?: boolean;
 }) {
   const router = useRouter();
   const { t, locale } = useI18n();
   const [editOpen, setEditOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [remarks, setRemarks] = useState("");
   const [photoLoading, setPhotoLoading] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<Record<string, string>>(() => initialForm(employee));
+
+  async function deleteEmployee() {
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/employees/${employee.id}`, {
+        method: "DELETE",
+        headers: { "x-requested-with": "bsc-hrms" },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        toast.error(data?.error ?? "Could not delete employee");
+        return;
+      }
+      toast.success(`Employee ${employee.fullName} deleted successfully`);
+      setDeleteOpen(false);
+      router.push("/dashboard/employees");
+      router.refresh();
+    } catch {
+      toast.error("Network error while deleting employee");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   function set(name: string, value: string) {
     setForm((previous) => ({ ...previous, [name]: value }));
@@ -307,7 +334,7 @@ export function EmployeeActions({
     router.refresh();
   }
 
-  if (!canEdit && !canStatus) return null;
+  if (!canEdit && !canStatus && !canDelete) return null;
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -335,6 +362,16 @@ export function EmployeeActions({
       {canStatus ? (
         <Button size="sm" variant="outline" onClick={() => setStatusOpen(true)}>
           <RefreshCw className="h-3.5 w-3.5" /> {t("common.status")}
+        </Button>
+      ) : null}
+      {canDelete ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+          onClick={() => setDeleteOpen(true)}
+        >
+          <Trash2 className="h-3.5 w-3.5 text-rose-600" /> {t("action.delete")}
         </Button>
       ) : null}
 
@@ -578,6 +615,42 @@ export function EmployeeActions({
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setStatusOpen(false)}>{t("action.cancel")}</Button>
               <Button onClick={saveStatus} loading={saving}>{t("action.save")}</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteOpen} onOpenChange={(open) => !open && !deleting && setDeleteOpen(false)}>
+        <DialogContent
+          title="Delete Employee Record"
+          description="Are you sure you want to permanently delete this employee? This action cannot be undone."
+        >
+          <div className="space-y-4">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 p-4">
+              <div className="flex items-start gap-3">
+                <div className="rounded-full bg-rose-100 p-2 text-rose-600">
+                  <Trash2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="font-semibold text-rose-900">{employee.fullName}</h4>
+                  <p className="text-xs text-rose-700 mt-1">
+                    All associated documents, identity QR tokens, bank records, and assignment histories will be removed permanently.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={deleting}>
+                {t("action.cancel")}
+              </Button>
+              <Button
+                onClick={deleteEmployee}
+                loading={deleting}
+                className="bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500"
+              >
+                <Trash2 className="h-4 w-4" /> {t("action.delete")} Employee
+              </Button>
             </div>
           </div>
         </DialogContent>

@@ -14,6 +14,7 @@ import {
   QrCode,
   Search,
   SlidersHorizontal,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -63,13 +64,15 @@ export function EmployeeDirectory({
   total: number;
   page: number;
   pageSize: number;
-  permissions: { edit: boolean; status: boolean; qr: boolean; export: boolean };
+  permissions: { edit: boolean; status: boolean; qr: boolean; export: boolean; delete?: boolean };
 }) {
   const router = useRouter();
   const [view, setView] = useState<"table" | "cards">("table");
   const [search, setSearch] = useState(filters.q ?? "");
   const [showFilters, setShowFilters] = useState(false);
   const [statusTarget, setStatusTarget] = useState<Row | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Row | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [newStatus, setNewStatus] = useState("");
   const [remarks, setRemarks] = useState("");
   const [saving, setSaving] = useState(false);
@@ -80,6 +83,29 @@ export function EmployeeDirectory({
     for (const [key, value] of Object.entries(merged)) if (value) params.set(key, value);
     if (!("page" in next)) params.delete("page");
     router.push(`/dashboard/employees?${params.toString()}`);
+  }
+
+  async function deleteEmployee() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/employees/${deleteTarget.id}`, {
+        method: "DELETE",
+        headers: { "x-requested-with": "bsc-hrms" },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data?.error ?? "Could not delete employee");
+        return;
+      }
+      toast.success(`Employee ${deleteTarget.fullName} (${deleteTarget.employeeCode}) deleted successfully`);
+      setDeleteTarget(null);
+      router.refresh();
+    } catch {
+      toast.error("Network error while deleting employee");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function changeStatus() {
@@ -311,6 +337,16 @@ export function EmployeeDirectory({
                             Status
                           </Button>
                         ) : null}
+                        {permissions.delete ? (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(row)}
+                            className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                            title={`Delete employee ${row.fullName}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -378,6 +414,16 @@ export function EmployeeDirectory({
                     <FileDown className="h-3.5 w-3.5" /> PDF
                   </a>
                 ) : null}
+                {permissions.delete ? (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(row)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition-colors ml-auto"
+                    title={`Delete employee ${row.fullName}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </button>
+                ) : null}
               </div>
             </Card>
           ))}
@@ -419,6 +465,48 @@ export function EmployeeDirectory({
               <Button onClick={changeStatus} loading={saving}>Update status</Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
+        <DialogContent
+          title="Delete Employee Record"
+          description="Are you sure you want to permanently delete this employee? This action cannot be undone."
+        >
+          {deleteTarget ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-4">
+                <div className="flex items-start gap-3">
+                  <div className="rounded-full bg-rose-100 p-2 text-rose-600">
+                    <Trash2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-rose-900">{deleteTarget.fullName}</h4>
+                    <p className="text-xs text-rose-700 font-mono mt-0.5">ID: {deleteTarget.employeeCode}</p>
+                    <p className="text-xs text-rose-600 mt-1">
+                      {deleteTarget.designation?.name ?? "Staff"} · {deleteTarget.department?.name ?? "General"}
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-rose-800 leading-relaxed border-t border-rose-200/60 pt-2">
+                  All associated records including identity QR tokens, uploaded documents, bank details, PF/ESI records, and assignment history will be permanently deleted from the database.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+                  Cancel
+                </Button>
+                <Button
+                  onClick={deleteEmployee}
+                  loading={deleting}
+                  className="bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-500"
+                >
+                  <Trash2 className="h-4 w-4" /> Delete Employee
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>
