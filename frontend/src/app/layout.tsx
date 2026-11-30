@@ -14,7 +14,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { locale, messages } = await getI18n();
 
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <body>
         <I18nProvider locale={locale} messages={messages}>
           {children}
