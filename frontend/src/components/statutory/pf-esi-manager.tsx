@@ -54,7 +54,7 @@ export function PfEsiManager() {
   const [isCalcOpen, setIsCalcOpen] = useState(false);
   const [basicWage, setBasicWage] = useState(15000);
   const [grossWage, setGrossWage] = useState(20000);
-  const [calcResult, setCalcResult] = useState<any>(null);
+  const [calcResult, setCalcResult] = useState<{ pf: { pfWage: number; employeeContribution: number; employerTotal: number; employerEpf: number; employerEps: number; totalContribution: number }; esi: { isEligible: boolean; employeeContribution: number; employerContribution: number; totalContribution: number } } | null>(null);
 
   // Edit record modal
   const [isEditOpen, setIsEditOpen] = useState(false);

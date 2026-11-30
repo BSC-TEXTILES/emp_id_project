@@ -1,29 +1,32 @@
-// Copies the Next.js build output from frontend/.next to <repo root>/.next.
-//
-// This is an npm-workspaces monorepo, so `next build` writes to frontend/.next.
-// Hostinger's Node.js deployment expects the output directory (".next") at the
-// repository root and fails with "No output directory found after build" when
-// it is missing. The running server (`npm start` -> `next start` in frontend/)
-// still uses frontend/.next; the root copy satisfies the platform check.
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const src = path.join(root, "frontend", ".next");
-const dest = path.join(root, ".next");
-
-if (!fs.existsSync(path.join(src, "BUILD_ID"))) {
-  console.log(`[publish-next-output] No build found at ${src}.`);
-} else {
-  try {
-    fs.rmSync(dest, { recursive: true, force: true });
-    fs.cpSync(src, dest, {
-      recursive: true,
-      filter: (file) => !file.startsWith(path.join(src, "cache")),
-    });
-    console.log(`[publish-next-output] Synchronized output: ${path.relative(root, src)} -> ${path.relative(root, dest)}`);
-  } catch (err) {
-    console.warn(`[publish-next-output] Warning: could not mirror to root .next (${err.message}). Output remains available at frontend/.next`);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const src = path.join(root, 'frontend', '.next');
+const dest = path.join(root, '.next');
+const required = ['BUILD_ID', 'required-server-files.json', 'server', 'static', 'standalone/frontend/server.js'];
+function validate(directory) {
+  for (const entry of required) {
+    if (!fs.existsSync(path.join(directory, entry))) {
+      throw new Error(`Incomplete Next.js output: missing ${path.join(directory, entry)}`);
+    }
   }
 }
+validate(src);
+// Both paths are fixed children of the repository; never remove source output.
+fs.rmSync(dest, { recursive: true, force: true });
+fs.cpSync(src, dest, {
+  recursive: true,
+  filter: (file) => file !== path.join(src, 'cache') && !file.startsWith(path.join(src, 'cache') + path.sep),
+});
+const standalone = path.join(dest, 'standalone');
+const app = path.join(standalone, 'frontend');
+fs.cpSync(path.join(dest, 'static'), path.join(app, '.next', 'static'), { recursive: true });
+const publicDir = path.join(root, 'frontend', 'public');
+if (fs.existsSync(publicDir)) fs.cpSync(publicDir, path.join(app, 'public'), { recursive: true });
+// Monorepo tracing nests the generated entry point under frontend. Expose the
+// conventional entry point used by hosting platforms without relocating it.
+fs.writeFileSync(path.join(standalone, 'server.js'), "require('./frontend/server.js');\n");
+validate(dest);
+console.log('[publish-next-output] Validated complete standalone output at .next');

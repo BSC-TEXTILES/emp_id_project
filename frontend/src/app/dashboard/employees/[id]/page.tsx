@@ -482,7 +482,7 @@ export default async function EmployeeProfilePage({
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-5 w-5 text-brand-600" />
-                    <h3 className="font-semibold text-slate-900">Employees' Provident Fund (EPF)</h3>
+                    <h3 className="font-semibold text-slate-900">Employees&apos; Provident Fund (EPF)</h3>
                   </div>
                   <Badge tone={employee.pfDetail?.verificationStatus === "VERIFIED" ? "green" : "amber"}>
                     {employee.pfDetail?.verificationStatus ?? "RECORDED"}
@@ -507,7 +507,7 @@ export default async function EmployeeProfilePage({
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-5 w-5 text-brand-600" />
-                    <h3 className="font-semibold text-slate-900">Employees' State Insurance (ESIC)</h3>
+                    <h3 className="font-semibold text-slate-900">Employees&apos; State Insurance (ESIC)</h3>
                   </div>
                   <Badge tone={employee.esiDetail?.verificationStatus === "VERIFIED" ? "green" : "amber"}>
                     {employee.esiDetail?.verificationStatus ?? "RECORDED"}
@@ -625,7 +625,7 @@ export default async function EmployeeProfilePage({
 
                   <div className="mt-4 border-t border-slate-100 pt-3 text-left text-xs space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Father's Name:</span>
+                      <span className="text-slate-500">Father&apos;s Name:</span>
                       <span className="font-medium text-slate-800">{employee.fatherName}</span>
                     </div>
                     <div className="flex justify-between">

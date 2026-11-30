@@ -36,6 +36,7 @@ loadRootEnv();
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   outputFileTracingRoot: projectRoot,
   transpilePackages: ["@bsc/backend"],
