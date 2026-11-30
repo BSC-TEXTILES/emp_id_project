@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Building2,
   CalendarDays,
+  Clock,
   CreditCard,
   Download,
   FileCheck,
@@ -22,6 +23,7 @@ import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma, ensureDbSynced } from "@bsc/backend/lib/db";
 import { decryptSecret, maskAccount, maskAadhaar, maskPan } from "@bsc/backend/lib/crypto";
 import { formatDate, formatDateTime, initials, titleCase } from "@bsc/backend/lib/format";
+import { calculateExactExperience } from "@bsc/backend/lib/experience";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -276,11 +278,12 @@ export default async function EmployeeProfilePage({
             </div>
           </div>
 
-          <dl className="mt-5 grid gap-3 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="mt-5 grid gap-3 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
             <InfoItem icon={Phone} label="Mobile" value={employee.mobile} />
             <InfoItem icon={Mail} label="Email" value={employee.email ?? "—"} />
             <InfoItem icon={MapPin} label="Location (Showroom)" value={employee.location ? `${employee.location.code} — ${employee.location.name}` : "—"} />
             <InfoItem icon={CalendarDays} label="Joined Date" value={formatDate(employee.joiningDate)} />
+            <InfoItem icon={Clock} label="Work Experience (BSC)" value={calculateExactExperience(employee.joiningDate).formatted} />
           </dl>
         </div>
       </div>
@@ -391,6 +394,7 @@ export default async function EmployeeProfilePage({
               <Item label="Designation" value={employee.designation?.name ?? "—"} />
               <Item label="Employment Type" value={employee.employmentType?.name ?? "—"} />
               <Item label="Joining Date" value={formatDate(employee.joiningDate)} />
+              <Item label="Work Experience (BSC)" value={calculateExactExperience(employee.joiningDate).formatted} />
               <Item label="Reporting Manager" value={employee.reportingManager?.name ?? "—"} />
             </div>
           </TabsContent>

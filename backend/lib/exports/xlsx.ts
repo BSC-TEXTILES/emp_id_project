@@ -59,7 +59,8 @@ export async function createWorkbook(
     sheet.columns = sheetSpec.columns.map((c) => {
       // Calculate width based on header length and explicit width
       const headerLength = c.header.length;
-      const calcWidth = Math.max(c.width ?? 18, Math.min(35, Math.ceil(headerLength * 1.25)));
+      const isDate = c.key.toLowerCase().includes("date") || c.key.toLowerCase().includes("dob") || c.key.toLowerCase().includes("experience");
+      const calcWidth = Math.max(c.width ?? 18, Math.ceil(headerLength * 1.25) + 3, isDate ? 22 : 14);
       return {
         header: c.header,
         key: c.key,
@@ -180,8 +181,8 @@ export async function createWorkbook(
         // Format dates, IDs, and phone numbers explicitly as string text to prevent ####
         if (colDef?.numFmt) {
           cell.numFmt = colDef.numFmt;
-        } else if (typeof cell.value === "string" && /^\d{10,}$/.test(cell.value)) {
-          // Explicit text format for phone numbers, UAN, account numbers
+        } else if (typeof cell.value === "string" && (/^\d{10,}$/.test(cell.value) || colDef?.key?.toLowerCase().includes("date") || colDef?.key?.toLowerCase().includes("dob") || colDef?.key?.toLowerCase().includes("experience"))) {
+          // Explicit text format for phone numbers, UAN, account numbers, and dates
           cell.numFmt = "@";
         }
       });

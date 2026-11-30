@@ -304,7 +304,7 @@ function assertUnused(name: string, counts: Record<string, number>) {
 }
 
 export const DELETE = handler(async (req: NextRequest, ctx) => {
-  const user = await requireApiUser("masters.manage");
+  const user = await requireApiUser("masters.delete");
   const { entity } = await ctx.params;
   const type = assertEntity(entity);
   const id = Number(req.nextUrl.searchParams.get("id"));

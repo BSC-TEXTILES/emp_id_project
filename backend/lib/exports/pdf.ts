@@ -306,51 +306,131 @@ export async function createEmployeeCardPdf(options: {
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const serif = await doc.embedFont(StandardFonts.TimesRomanBoldItalic);
-  const w = 54 * 72 / 25.4, h = 85.6 * 72 / 25.4;
-  const navy = rgb(0.03, 0.17, 0.29), red = rgb(0.8, 0.04, 0.08);
-  const front = doc.addPage([w, h]), back = doc.addPage([w, h]);
+  const w = (54 * 72) / 25.4;
+  const h = (85.6 * 72) / 25.4;
+  const navy = rgb(0.03, 0.17, 0.29);
+  const red = rgb(0.8, 0.04, 0.08);
+  const muted = rgb(0.35, 0.4, 0.5);
+  const front = doc.addPage([w, h]);
+  const back = doc.addPage([w, h]);
+
   function centered(page: typeof front, value: string, y: number, size: number, face = font, color = navy) {
     const text = value || "-";
-    const fitted = Math.min(size, (w - 20) / Math.max(1, face.widthOfTextAtSize(text, 1)));
+    const fitted = Math.min(size, (w - 18) / Math.max(1, face.widthOfTextAtSize(text, 1)));
     page.drawText(text, { x: (w - face.widthOfTextAtSize(text, fitted)) / 2, y, size: fitted, font: face, color });
   }
-  // Official logo (backend/lib/brand.ts). 84pt wide keeps it clear of the corner
-  // triangle; its bottom edge (h - 58) stays above the department line (h - 72).
+
+  // Official logo
   const logoBytes = await loadLogoPng();
   const logo = logoBytes ? await doc.embedPng(logoBytes) : null;
-  const logoW = 84, logoH = logoW / BRAND_ASSETS.aspect;
+  const logoW = 76;
+  const logoH = logoW / BRAND_ASSETS.aspect;
+
+  // Background and corner accents
   for (const page of [front, back]) {
     page.drawRectangle({ x: 0, y: 0, width: w, height: h, color: rgb(1, 1, 1) });
-    page.drawSvgPath('M 0 0 L 42 0 L 0 42 Z', { x: 0, y: h, color: navy });
-    page.drawSvgPath('M 0 0 L 7 0 L 0 7 Z', { x: 0, y: h - 40, color: red });
-    page.drawRectangle({ x: 0, y: 0, width: w, height: 18, color: navy });
+    // Top-left angled geometric accent (Navy & Red)
+    page.drawSvgPath("M 0 0 L 46 0 L 0 46 Z", { x: 0, y: h, color: navy });
+    page.drawSvgPath("M 0 35 L 35 0 L 41 0 L 0 41 Z", { x: 0, y: h, color: red });
+
+    // Logo header
     if (logo) {
-      page.drawImage(logo, { x: (w - logoW) / 2, y: h - 12 - logoH, width: logoW, height: logoH });
+      page.drawImage(logo, { x: (w - logoW) / 2, y: h - 10 - logoH, width: logoW, height: logoH });
     } else {
-      centered(page, 'BSC', h - 40, 30, serif, red);
-      centered(page, 'SINCE 1938', h - 52, 5);
+      centered(page, "BSC", h - 34, 26, serif, red);
+      centered(page, "SINCE 1938", h - 44, 4.5);
     }
   }
-  centered(front, options.employee.department ?? '', h - 72, 6, bold);
+
+  // FRONT PAGE:
+  // Bottom-right geometric accent (Navy & Red)
+  front.drawSvgPath("M 40 40 L 0 40 L 40 0 Z", { x: w - 40, y: 0, color: navy });
+  front.drawSvgPath("M 40 10 L 10 40 L 4 40 L 40 4 Z", { x: w - 40, y: 0, color: red });
+
+  // Department banner under logo
+  const deptHeader = (options.employee.department || "TECH TEAM").toUpperCase();
+  centered(front, deptHeader, h - 46, 5.5, bold, navy);
+  front.drawLine({ start: { x: 38, y: h - 50 }, end: { x: w - 38, y: h - 50 }, thickness: 0.75, color: red });
+
+  // Photo frame
+  const photoW = 66, photoH = 78;
+  const photoX = (w - photoW) / 2;
+  const photoY = h - 56 - photoH;
+  // Border card around photo
+  front.drawRectangle({
+    x: photoX - 1.5,
+    y: photoY - 1.5,
+    width: photoW + 3,
+    height: photoH + 3,
+    borderColor: rgb(0.85, 0.88, 0.92),
+    borderWidth: 1,
+    color: rgb(0.96, 0.97, 0.99),
+  });
+
   if (options.photo) {
-    const photo = await embedPhoto(doc, options.photo);
-    front.drawImage(photo, { x: (w - 66) / 2, y: 85, width: 66, height: 77 });
+    try {
+      const photo = await embedPhoto(doc, options.photo);
+      front.drawImage(photo, { x: photoX, y: photoY, width: photoW, height: photoH });
+    } catch {
+      // Photo rendering fallback
+    }
   }
-  centered(front, options.employee.fullName, 73, 9.5, bold);
-  centered(front, options.employee.designation ?? '', 63, 6.5);
-  front.drawRectangle({ x: 12, y: 46, width: w - 24, height: 11, color: navy });
-  centered(front, options.employee.department ?? '', 49, 6, bold, rgb(1, 1, 1));
-  centered(front, 'ID: ' + options.employee.employeeCode, 36, 7, bold);
-  centered(front, 'Mobile: ' + (options.employee.mobile || '—'), 27, 6.5, bold, navy);
-  centered(front, options.employee.location ?? '', 19, 5.5, font, rgb(0.3, 0.35, 0.45));
+
+  // Name & Designation below photo
+  const nameY = photoY - 12;
+  centered(front, options.employee.fullName, nameY, 9.5, bold, navy);
+  centered(front, options.employee.designation ?? "Staff", nameY - 9, 6.5, font, muted);
+
+  // Department pill badge
+  const deptTag = `BSC ${(options.employee.department ?? "STAFF").toUpperCase()}`;
+  const pillW = Math.min(w - 28, Math.max(76, bold.widthOfTextAtSize(deptTag, 6) + 16));
+  const pillY = nameY - 23;
+  front.drawRectangle({ x: (w - pillW) / 2, y: pillY, width: pillW, height: 11, color: navy });
+  centered(front, deptTag, pillY + 3, 5.8, bold, rgb(1, 1, 1));
+
+  // Red divider line
+  front.drawLine({ start: { x: 32, y: pillY - 5 }, end: { x: w - 32, y: pillY - 5 }, thickness: 0.75, color: red });
+
+  // Details
+  const metaY = pillY - 15;
+  const labelX = 26, valX = 60;
+  front.drawText("ID", { x: labelX, y: metaY, size: 6, font: bold, color: navy });
+  front.drawText(": " + options.employee.employeeCode, { x: valX, y: metaY, size: 6, font: bold, color: navy });
+
+  front.drawText("Team", { x: labelX, y: metaY - 8.5, size: 5.5, font: bold, color: muted });
+  front.drawText(": " + (options.employee.department ?? "General"), { x: valX, y: metaY - 8.5, size: 5.5, font, color: navy });
+
+  front.drawText("Location", { x: labelX, y: metaY - 17, size: 5.5, font: bold, color: muted });
+  front.drawText(": " + (options.employee.location ?? "—"), { x: valX, y: metaY - 17, size: 5.5, font, color: navy });
+
+  front.drawText("Mobile", { x: labelX, y: metaY - 25.5, size: 5.5, font: bold, color: muted });
+  front.drawText(": " + (options.employee.mobile || "—"), { x: valX, y: metaY - 25.5, size: 5.5, font, color: navy });
+
+  // BACK PAGE:
+  // 4 Core Values
+  centered(back, "INNOVATE   ·   SUPPORT   ·   OPTIMIZE   ·   GROW", h - 50, 4.8, bold, navy);
+  back.drawLine({ start: { x: 20, y: h - 54 }, end: { x: w - 20, y: h - 54 }, thickness: 0.75, color: red });
+
+  // QR Code
   const qr = await doc.embedPng(options.qrPng);
-  centered(back, 'INNOVATE  SUPPORT  GROW', h - 88, 5, bold);
-  back.drawImage(qr, { x: (w - 75) / 2, y: 70, width: 75, height: 75 });
-  centered(back, 'Employee ID: ' + options.employee.employeeCode, 60, 6.5, bold);
-  centered(back, 'Mobile: ' + (options.employee.mobile || '—'), 51, 6, font, navy);
-  centered(back, options.company, 38, 7, bold);
-  centered(back, options.employee.location ?? '', 28, 6);
-  centered(back, 'Return to the nearest BSC Textiles showroom', 7, 4.5, font, rgb(1, 1, 1));
+  const qrSize = 75;
+  const qrY = h - 62 - qrSize;
+  back.drawImage(qr, { x: (w - qrSize) / 2, y: qrY, width: qrSize, height: qrSize });
+
+  // QR Metadata
+  centered(back, "Employee ID: " + options.employee.employeeCode, qrY - 11, 7, bold, navy);
+  if (options.employee.mobile) {
+    centered(back, "Mobile: " + options.employee.mobile, qrY - 19, 5.5, font, muted);
+  }
+  centered(back, "BSC Textiles Private Limited", qrY - 29, 6.5, bold, navy);
+  centered(back, "Davanagere  |  Shivamogga  |  Belagavi", qrY - 37, 5, font, muted);
+
+  // Bottom navy footer with red top accent border & diagonal accent
+  back.drawRectangle({ x: 0, y: 0, width: w, height: 18, color: navy });
+  back.drawLine({ start: { x: 0, y: 18 }, end: { x: w, y: 18 }, thickness: 1.5, color: red });
+  back.drawSvgPath("M 20 20 L 0 20 L 20 0 Z", { x: w - 20, y: 0, color: red });
+  centered(back, "TECHNOLOGY FOR A BRIGHTER TOMORROW", 6.5, 5, bold, rgb(1, 1, 1));
+
   return doc.save();
 }
 

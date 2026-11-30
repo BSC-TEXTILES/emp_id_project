@@ -98,6 +98,59 @@ export async function ensureDbSynced(): Promise<void> {
         PRIMARY KEY (\`userId\`, \`grant\`)
       ) ${CHARSET}`);
 
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`birthday_notifications\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`employeeId\` INTEGER NOT NULL,
+        \`employeeCode\` VARCHAR(30) NOT NULL,
+        \`employeeName\` VARCHAR(120) NOT NULL,
+        \`locationId\` INTEGER NULL,
+        \`locationName\` VARCHAR(80) NULL,
+        \`departmentName\` VARCHAR(80) NULL,
+        \`notificationDate\` DATE NOT NULL,
+        \`notifiedUserIds\` JSON NOT NULL,
+        \`type\` VARCHAR(30) NOT NULL DEFAULT 'BIRTHDAY_TODAY',
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`sentAt\` DATETIME(3) NULL,
+        UNIQUE INDEX \`birthday_notifications_unique_idx\`(\`employeeId\`, \`notificationDate\`, \`type\`),
+        INDEX \`birthday_notifications_employeeId_idx\`(\`employeeId\`),
+        INDEX \`birthday_notifications_date_idx\`(\`notificationDate\`),
+        INDEX \`birthday_notifications_locationId_idx\`(\`locationId\`),
+        INDEX \`birthday_notifications_type_idx\`(\`type\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`birthday_wishes\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`employeeId\` INTEGER NOT NULL,
+        \`senderId\` INTEGER NOT NULL,
+        \`senderName\` VARCHAR(120) NOT NULL,
+        \`message\` TEXT NOT NULL,
+        \`isPredefined\` BOOLEAN NOT NULL DEFAULT false,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        INDEX \`birthday_wishes_employeeId_idx\`(\`employeeId\`),
+        INDEX \`birthday_wishes_senderId_idx\`(\`senderId\`),
+        INDEX \`birthday_wishes_createdAt_idx\`(\`createdAt\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`notification_settings\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`userId\` INTEGER NOT NULL,
+        \`birthdayEnabled\` BOOLEAN NOT NULL DEFAULT true,
+        \`upcomingEnabled\` BOOLEAN NOT NULL DEFAULT true,
+        \`upcomingDays\` INTEGER NOT NULL DEFAULT 7,
+        \`reminderTime\` VARCHAR(10) NOT NULL DEFAULT '09:00',
+        \`notifyOwnLocationOnly\` BOOLEAN NOT NULL DEFAULT true,
+        \`notifyFloorManagers\` BOOLEAN NOT NULL DEFAULT true,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE INDEX \`notification_settings_userId_key\`(\`userId\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+
     // If roles have never been given module access (seed did not run), carry
     // over their previous permissions so nobody loses access.
     if ((await prisma.roleModuleAccess.count()) === 0) {

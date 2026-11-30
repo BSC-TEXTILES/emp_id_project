@@ -41,6 +41,8 @@ import { RealtimeListener } from "@/components/realtime/realtime-listener";
 type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string };
 
 const NAV: NavItem[] = [
+  { labelKey: "nav.loanDocuments", href: "/dashboard/loan-documents", icon: FolderOpen, permission: "loan_documents.view" },
+  { labelKey: "nav.loans", href: "/dashboard/loans", icon: Landmark, permission: "loans.view" },
   { labelKey: "nav.dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
   { labelKey: "nav.registration", href: "/dashboard/registrations/new", icon: UserPlus, permission: "registrations.create" },
   { labelKey: "nav.pendingRegistrations", href: "/dashboard/registrations", icon: ClipboardList, permission: "registrations.view" },

@@ -166,6 +166,8 @@ model User {
   leaveApprovals        LeaveRequest[]                @relation("LeaveApprover")
   processedPayrolls     PayrollRun[]                  @relation("PayrollProcessor")
   approvedPayrolls      PayrollRun[]                  @relation("PayrollApprover")
+  birthdayWishes        BirthdayWish[]                @relation("BirthdayWishSender")
+  notificationSetting   NotificationSetting?
 
   @@index([roleId])
   @@index([locationId])
@@ -604,6 +606,8 @@ model EmployeeRegistration {
 // Employees
 // ============================================================================
 model Employee {
+  loans Loan[]
+
   id               Int            @id @default(autoincrement())
   employeeCode     String         @unique @db.VarChar(30)
   fullName         String         @db.VarChar(120)
@@ -716,6 +720,8 @@ model Employee {
   leaveBalances        LeaveBalance[]
   payslips             Payslip[]
   assignedAssets       Asset[]
+  birthdayNotifications BirthdayNotification[]
+  birthdayWishes       BirthdayWish[]
 
   @@index([statusCode])
   @@index([departmentId])
@@ -728,6 +734,7 @@ model Employee {
   @@index([email])
   @@index([employeeCode])
   @@index([joiningDate])
+  @@index([dateOfBirth])
   @@index([createdAt])
   @@map("employees")
 }
@@ -850,6 +857,68 @@ model Notification {
   @@map("notifications")
 }
 
+// ============================================================================
+// Birthday Management
+// ============================================================================
+model BirthdayNotification {
+  id              Int       @id @default(autoincrement())
+  employeeId      Int
+  employeeCode    String    @db.VarChar(30)
+  employeeName    String    @db.VarChar(120)
+  locationId      Int?
+  locationName    String?   @db.VarChar(80)
+  departmentName  String?   @db.VarChar(80)
+  notificationDate DateTime @db.Date
+  notifiedUserIds Json
+  type            String    @default("BIRTHDAY_TODAY") @db.VarChar(30) // BIRTHDAY_TODAY, BIRTHDAY_TOMORROW, BIRTHDAY_UPCOMING_7, BIRTHDAY_UPCOMING_30
+  createdAt       DateTime  @default(now())
+  sentAt          DateTime?
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, notificationDate, type])
+  @@index([employeeId])
+  @@index([notificationDate])
+  @@index([locationId])
+  @@index([type])
+  @@map("birthday_notifications")
+}
+
+model BirthdayWish {
+  id            Int       @id @default(autoincrement())
+  employeeId    Int
+  senderId      Int
+  senderName    String    @db.VarChar(120)
+  message       String    @db.Text
+  isPredefined  Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  sender   User     @relation("BirthdayWishSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@index([senderId])
+  @@index([createdAt])
+  @@map("birthday_wishes")
+}
+
+model NotificationSetting {
+  id                    Int      @id @default(autoincrement())
+  userId                Int      @unique
+  birthdayEnabled       Boolean  @default(true)
+  upcomingEnabled       Boolean  @default(true)
+  upcomingDays          Int      @default(7)
+  reminderTime          String   @default("09:00") @db.VarChar(10) // HH:mm format
+  notifyOwnLocationOnly Boolean  @default(true)
+  notifyFloorManagers   Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
+}
+
 model AuditLog {
   id        Int      @id @default(autoincrement())
   actorId   Int?
@@ -860,6 +929,14 @@ model AuditLog {
   details   String?  @db.Text
   ip        String?  @db.VarChar(64)
   userAgent String?  @db.VarChar(255)
+  /// Role code of the actor at the time of the action.
+  actorRole    String? @db.VarChar(60)
+  /// SUCCESS | PARTIAL | FAILED | DENIED (deletion audit).
+  result       String? @db.VarChar(20)
+  /// Correlates the audit row with a deletion transaction.
+  referenceId  String? @db.VarChar(40)
+  /// Business employee ID affected, kept after the employee row is gone.
+  employeeCode String? @db.VarChar(40)
   createdAt DateTime @default(now())
 
   actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
@@ -868,6 +945,7 @@ model AuditLog {
   @@index([actorId])
   @@index([createdAt])
   @@index([action])
+  @@index([referenceId])
   @@map("audit_logs")
 }
 
@@ -1329,4 +1407,114 @@ model RegistrationDocument {
 
   @@index([registrationId])
   @@map("registration_documents")
+}
+
+// Loan accounting uses integer paise to avoid currency rounding in writes.
+model Loan {
+  id Int @id @default(autoincrement())
+  reference String @unique @db.VarChar(40)
+  employeeId Int
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  category String @db.VarChar(40)
+  purpose String @db.Text
+  principal BigInt
+  status String @default("PENDING") @db.VarChar(20)
+  applicationDate DateTime @db.Date
+  disbursementDate DateTime? @db.Date
+  firstRepaymentDate DateTime @db.Date
+  tenure Int
+  monthlyInstallment BigInt
+  createdById Int
+  approvedById Int?
+  approvedAt DateTime?
+  remarks String? @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  installments LoanInstallment[]
+  repayments LoanRepayment[]
+  events LoanAuditEvent[]
+  documents LoanDocument[]
+  @@index([employeeId, status])
+  @@index([disbursementDate])
+  @@map("loans")
+}
+model LoanInstallment {
+  id Int @id @default(autoincrement())
+  loanId Int
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Restrict)
+  number Int
+  dueDate DateTime @db.Date
+  principal BigInt
+  interest BigInt @default(0)
+  allocations LoanAllocation[]
+  @@unique([loanId, number])
+  @@index([dueDate])
+  @@map("loan_installments")
+}
+model LoanRepayment {
+  id Int @id @default(autoincrement())
+  loanId Int
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Restrict)
+  amount BigInt
+  paymentDate DateTime @db.Date
+  reference String @db.VarChar(100)
+  remarks String? @db.Text
+  createdById Int
+  createdAt DateTime @default(now())
+  reversedAt DateTime?
+  reversedById Int?
+  reversalReason String? @db.Text
+  allocations LoanAllocation[]
+  @@unique([loanId, reference])
+  @@index([paymentDate])
+  @@map("loan_repayments")
+}
+model LoanAllocation {
+  id Int @id @default(autoincrement())
+  repaymentId Int
+  repayment LoanRepayment @relation(fields: [repaymentId], references: [id], onDelete: Restrict)
+  installmentId Int
+  installment LoanInstallment @relation(fields: [installmentId], references: [id], onDelete: Restrict)
+  principal BigInt
+  interest BigInt
+  @@unique([repaymentId, installmentId])
+  @@map("loan_allocations")
+}
+model LoanAuditEvent {
+  id Int @id @default(autoincrement())
+  loanId Int
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Restrict)
+  actorId Int
+  action String @db.VarChar(40)
+  details Json
+  createdAt DateTime @default(now())
+  @@index([loanId, createdAt])
+  @@map("loan_audit_events")
+}
+model LoanDocument {
+  id Int @id @default(autoincrement())
+  loanId Int
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Restrict)
+  category String @db.VarChar(80)
+  name String @db.VarChar(200)
+  status String @default("PENDING") @db.VarChar(20)
+  deletedAt DateTime?
+  versions LoanDocumentVersion[]
+  createdAt DateTime @default(now())
+  @@index([loanId, status])
+  @@map("loan_documents")
+}
+model LoanDocumentVersion {
+  id Int @id @default(autoincrement())
+  documentId Int
+  document LoanDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  version Int
+  path String @db.VarChar(500)
+  mimeType String @db.VarChar(100)
+  size Int
+  uploadedById Int
+  remarks String? @db.Text
+  createdAt DateTime @default(now())
+  @@unique([documentId, version])
+  @@map("loan_document_versions")
 }

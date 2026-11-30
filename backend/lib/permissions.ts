@@ -5,6 +5,8 @@ export const PERMISSIONS = {
   EMPLOYEES_EDIT: "employees.edit",
   EMPLOYEES_STATUS: "employees.status",
   EMPLOYEES_DELETE: "employees.delete",
+  REGISTRATIONS_DELETE: "registrations.delete",
+  MASTERS_DELETE: "masters.delete",
   REGISTRATIONS_VIEW: "registrations.view",
   REGISTRATIONS_CREATE: "registrations.create",
   REGISTRATIONS_REVIEW: "registrations.review",

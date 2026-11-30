@@ -13,6 +13,7 @@ import {
   CreditCard,
   Briefcase,
   QrCode,
+  UserPlus,
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
@@ -21,6 +22,8 @@ import { formatDate } from "@bsc/backend/lib/format";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
+import { BirthdayWidget, type BirthdayEmployee } from "@/components/dashboard/birthday-widget";
+import { dispatchDailyBirthdayNotifications } from "@bsc/backend/lib/services/birthday-notifications";
 import { getI18n } from "@bsc/backend/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -79,6 +82,8 @@ export default async function DashboardPage({
     bankVerifiedCount,
     jobAppsCount,
     qrGeneratedCount,
+    locationsWithCode,
+    rawBirthdayCandidates,
   ] = await Promise.all([
     prisma.employee.count({ where: employeeWhere }),
     prisma.employee.count({ where: { ...employeeWhere, statusCode: "ACTIVE" } }),
@@ -135,7 +140,64 @@ export default async function DashboardPage({
     prisma.employeeBankDetail.count({ where: { verificationStatus: "VERIFIED", employee: { is: employeeWhere } } }),
     prisma.jobApplication.count(),
     prisma.employeeQrToken.count({ where: { revokedAt: null, employee: { is: employeeWhere } } }),
+    prisma.location.findMany({
+      where: user.locationScoped ? { id: user.locationId ?? -1 } : { isActive: true },
+      orderBy: { code: "asc" },
+      select: { id: true, code: true, name: true },
+    }),
+    prisma.employee.findMany({
+      where: {
+        ...employeeWhere,
+        statusCode: "ACTIVE",
+        dateOfBirth: { not: null },
+      },
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        fatherName: true,
+        photoPath: true,
+        dateOfBirth: true,
+        joiningDate: true,
+        location: { select: { id: true, code: true, name: true } },
+        department: { select: { name: true } },
+        designation: { select: { name: true } },
+      },
+    }),
   ]);
+
+  const [locationList, birthdayCandidates] = [locationsWithCode, rawBirthdayCandidates];
+
+  const now = new Date();
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  const birthdayEmployees: BirthdayEmployee[] = [];
+  for (const emp of birthdayCandidates) {
+    if (!emp.dateOfBirth) continue;
+    const dob = new Date(emp.dateOfBirth);
+    const dobMonth = dob.getMonth();
+    const dobDay = dob.getDate();
+
+    let nextBday = new Date(now.getFullYear(), dobMonth, dobDay);
+    if (nextBday < todayMidnight) {
+      nextBday = new Date(now.getFullYear() + 1, dobMonth, dobDay);
+    }
+
+    const diffMs = nextBday.getTime() - todayMidnight.getTime();
+    const daysUntil = Math.round(diffMs / (1000 * 60 * 60 * 24));
+
+    if (daysUntil <= 30) {
+      birthdayEmployees.push({
+        ...emp,
+        daysUntil,
+      });
+    }
+  }
+
+  birthdayEmployees.sort((a, b) => a.daysUntil - b.daysUntil);
+
+  // Trigger automated deduplicated birthday notification check for today
+  dispatchDailyBirthdayNotifications().catch(() => undefined);
 
   const departmentNames = await prisma.department.findMany({ select: { id: true, name: true } });
   const locationNames = await prisma.location.findMany({ select: { id: true, name: true } });
@@ -178,6 +240,34 @@ export default async function DashboardPage({
           <AlertCircle className="h-4 w-4" /> You do not have access to that module. Ask an administrator if you need it.
         </div>
       ) : null}
+
+      {/* Quick Employee Registration for HR / Admin */}
+      {can(user, "registrations.create") ? (
+        <div className="rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700 p-5 text-white shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/15 text-white font-bold text-xs backdrop-blur-sm">
+                  HR
+                </span>
+                <h2 className="text-base font-bold tracking-tight">Direct Employee Registration</h2>
+              </div>
+              <p className="max-w-2xl text-xs text-brand-100">
+                Register new employees directly from the dashboard. Enforces mandatory unique Employee ID, validated Date of Birth, contact details, showroom assignments, documents, and ID card generation.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/registrations/new"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-900 shadow hover:bg-brand-50 transition"
+            >
+              <UserPlus className="h-4 w-4 text-brand-700" /> Register Employee
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Birthday Management & Celebration Module */}
+      <BirthdayWidget employees={birthdayEmployees} locations={locationList} />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.filter((card) => can(user, card.permission)).map((card) => (

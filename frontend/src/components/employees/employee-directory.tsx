@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { CsvImportDialog } from "@/components/employees/csv-import-dialog";
+import { calculateExactExperience } from "@/lib/experience";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -288,6 +289,7 @@ export function EmployeeDirectory({
                   <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3">Mobile</th>
                   <th className="px-4 py-3">Joining</th>
+                  <th className="px-4 py-3">Experience</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
@@ -315,6 +317,11 @@ export function EmployeeDirectory({
                     <td className="table-cell">{row.location?.name ?? "—"}</td>
                     <td className="table-cell">{row.mobile}</td>
                     <td className="table-cell">{formatDate(row.joiningDate)}</td>
+                    <td className="table-cell">
+                      <span className="inline-block whitespace-nowrap rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                        {calculateExactExperience(row.joiningDate).formatted}
+                      </span>
+                    </td>
                     <td className="table-cell"><StatusBadge status={row.statusCode} /></td>
                     <td className="table-cell">
                       <div className="flex items-center justify-end gap-1.5">
@@ -412,6 +419,10 @@ export function EmployeeDirectory({
                 <div>
                   <dt className="text-slate-500">Joining</dt>
                   <dd className="font-medium text-slate-800">{formatDate(row.joiningDate)}</dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-slate-500">Experience</dt>
+                  <dd className="font-medium text-brand-700 font-mono text-xs">{calculateExactExperience(row.joiningDate).formatted}</dd>
                 </div>
               </dl>
               <div className="mt-3 flex flex-wrap gap-2">

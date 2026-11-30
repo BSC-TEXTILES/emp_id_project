@@ -18,7 +18,7 @@ function placeholderPhoto(fullName: string): Response {
       .map((part) => part[0]?.toUpperCase() ?? "")
       .join("")
       .replace(/[^A-Z0-9]/g, "") || "?";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112"><rect width="96" height="112" fill="#eef2ff"/><text x="48" y="56" dy=".35em" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#3730a3">${initials}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="112" viewBox="0 0 96 112"><rect width="96" height="112" fill="#eef2ff"/><text x="48" y="56" dy=".35em" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#3730a3">${initials}</text></svg>`;
   return new Response(svg, {
     headers: {
       "Content-Type": "image/svg+xml",

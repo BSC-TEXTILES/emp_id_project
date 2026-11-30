@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/db";
 import { handler, json, requireApiUser } from "../lib/http";
 import { employeeWhereFor } from "../lib/scope";
+import { calculateWorkExperience } from "../lib/work-experience";
 
 export const GET = handler(async (req: NextRequest) => {
   const user = await requireApiUser("employees.view");
@@ -52,6 +53,7 @@ export const GET = handler(async (req: NextRequest) => {
         mobile: true,
         photoPath: true,
         joiningDate: true,
+        dateOfBirth: true,
         statusCode: true,
         department: { select: { name: true } },
         section: { select: { name: true } },
@@ -62,5 +64,11 @@ export const GET = handler(async (req: NextRequest) => {
     prisma.employee.count({ where }),
   ]);
 
-  return json({ rows, total, page, pageSize });
+  // Add work experience to each employee
+  const rowsWithExperience = rows.map((employee) => ({
+    ...employee,
+    workExperience: calculateWorkExperience(employee.joiningDate),
+  }));
+
+  return json({ rows: rowsWithExperience, total, page, pageSize });
 });

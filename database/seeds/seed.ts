@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
 import { seedTextileCatalog } from "./catalog-data";
@@ -81,6 +82,7 @@ const PERMISSIONS: { key: string; label: string }[] = [
   { key: "registrations.view", label: "View registrations" },
   { key: "registrations.create", label: "Register employees" },
   { key: "registrations.review", label: "Approve or reject registrations" },
+  { key: "registrations.delete", label: "Delete registration records" },
   { key: "documents.view", label: "View employee documents" },
   { key: "documents.upload", label: "Upload employee documents" },
   { key: "documents.verify", label: "Verify employee documents" },
@@ -90,6 +92,7 @@ const PERMISSIONS: { key: string; label: string }[] = [
   { key: "scan.use", label: "Scan employee QR codes" },
   { key: "exports.view", label: "Export reports" },
   { key: "masters.manage", label: "Manage departments, sections and master data" },
+  { key: "masters.delete", label: "Delete departments, sections and master data" },
   { key: "users.manage", label: "Manage users and roles" },
   { key: "audit.view", label: "View audit logs" },
   { key: "settings.manage", label: "Manage system settings" },
@@ -131,6 +134,8 @@ const ROLES: {
       "scan.use",
       "exports.view",
       "masters.manage",
+      "masters.delete",
+      "registrations.delete",
       "notifications.view",
     ],
   },
@@ -148,6 +153,10 @@ const ROLES: {
       "documents.upload",
       "qr.view",
       "scan.use",
+      "employees.delete",
+      "registrations.delete",
+      "documents.delete",
+      "masters.delete",
       "notifications.view",
     ],
   },

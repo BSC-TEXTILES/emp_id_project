@@ -59,10 +59,30 @@ describe("validation", () => {
     const parsed = registrationSchema.safeParse({
       fullName: "Ravi Kumar",
       fatherName: "Suresh Kumar",
+      dateOfBirth: "1995-05-15",
       mobile: "9876543210",
       currentAddress: "12 Main Road, Belagavi",
     });
     expect(parsed.success).toBe(true);
+  });
+
+  it("rejects missing or future date of birth", () => {
+    const missingDob = registrationSchema.safeParse({
+      fullName: "Ravi Kumar",
+      fatherName: "Suresh Kumar",
+      mobile: "9876543210",
+      currentAddress: "12 Main Road, Belagavi",
+    });
+    expect(missingDob.success).toBe(false);
+
+    const futureDob = registrationSchema.safeParse({
+      fullName: "Ravi Kumar",
+      fatherName: "Suresh Kumar",
+      dateOfBirth: "2099-01-01",
+      mobile: "9876543210",
+      currentAddress: "12 Main Road, Belagavi",
+    });
+    expect(futureDob.success).toBe(false);
   });
 
   it("rejects invalid mobile, PAN and Aadhaar", () => {

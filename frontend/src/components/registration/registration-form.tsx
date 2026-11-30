@@ -48,6 +48,8 @@ const STEP_KEYS = [
   "present",
   "employment",
   "assignment",
+  "documents",
+  "additional",
   "review",
 ] as const;
 
@@ -59,6 +61,8 @@ const STEP_FIELDS: string[][] = [
   ["presentHouse", "presentStreet", "presentArea", "presentVillage", "presentCity", "presentDistrict", "presentState", "presentPincode", "presentCountry", "currentAddress", "sameAsPermanent"],
   ["designationId", "employmentTypeId", "reportingManagerId", "joiningDate", "requestedEmployeeCode"],
   ["locationId", "departmentId", "sectionId", "subsectionId"],
+  ["aadhaarNumber", "panNumber", "bankName", "accountHolderName", "accountNumber", "ifscCode", "branch"],
+  ["highestQualification", "totalExperience", "previousCompany", "previousExperience", "educationDetails", "skills"],
   ["declaration"],
 ];
 
@@ -259,7 +263,16 @@ export function RegistrationForm({
       if (!values.fullName?.trim() || values.fullName.trim().length < 2) next.fullName = t("registration.fullName") + " — " + t("common.required");
       if (!values.fatherName?.trim() || values.fatherName.trim().length < 2) next.fatherName = t("registration.fatherName") + " — " + t("common.required");
       if (!photo) next.photo = t("registration.photo") + " — " + t("common.required");
-      if (values.dateOfBirth && new Date(values.dateOfBirth) > new Date()) next.dateOfBirth = t("common.required");
+      if (!values.dateOfBirth?.trim()) {
+        next.dateOfBirth = t("registration.dob") + " — " + t("common.required");
+      } else {
+        const dob = new Date(values.dateOfBirth);
+        if (Number.isNaN(dob.getTime())) {
+          next.dateOfBirth = "Please enter a valid Date of Birth";
+        } else if (dob > new Date()) {
+          next.dateOfBirth = "Date of Birth cannot be in the future";
+        }
+      }
     }
 
     if (index === 1) {
@@ -284,6 +297,18 @@ export function RegistrationForm({
 
     if (index === 4 && values.joiningDate && new Date(values.joiningDate) > new Date()) {
       next.joiningDate = "Joining date cannot be in the future";
+    }
+
+    if (index === 6) {
+      if (values.aadhaarNumber && !/^\d{12}$/.test(values.aadhaarNumber.replace(/\s+/g, ""))) {
+        next.aadhaarNumber = "Aadhaar number must be exactly 12 digits";
+      }
+      if (values.panNumber && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(values.panNumber.trim().toUpperCase())) {
+        next.panNumber = "Enter a valid 10-character PAN (e.g. ABCDE1234F)";
+      }
+      if (values.ifscCode && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(values.ifscCode.trim().toUpperCase())) {
+        next.ifscCode = "Enter a valid 11-character IFSC (e.g. SBIN0001234)";
+      }
     }
 
     if (index === STEP_KEYS.length - 1 && values.declaration !== "yes") next.declaration = t("registration.declaration");
@@ -409,6 +434,8 @@ export function RegistrationForm({
     { label: "Employee ID", value: values.requestedEmployeeCode ?? "—" },
     { label: t("registration.fullName"), value: values.fullName ?? "—" },
     { label: t("registration.fatherName"), value: values.fatherName ?? "—" },
+    { label: t("registration.dob"), value: values.dateOfBirth ? formatDate(values.dateOfBirth) : "—" },
+    { label: t("registration.gender"), value: values.gender || "—" },
     { label: t("registration.mobile"), value: values.mobile ?? "—" },
     { label: t("registration.email"), value: values.email || "—" },
     { label: t("address.permanentTitle"), value: composeAddress(readAddress(values, "permanent")) || "—" },
@@ -419,6 +446,9 @@ export function RegistrationForm({
     { label: t("registration.subsection"), value: filteredSubsections.find((item) => String(item.id) === values.subsectionId)?.name ?? "—" },
     { label: t("registration.designation"), value: options.designations.find((item) => String(item.id) === values.designationId)?.name ?? "—" },
     { label: t("registration.manager"), value: options.reportingManagers.find((item) => String(item.id) === values.reportingManagerId)?.name ?? "—" },
+    { label: "Highest Qualification", value: values.highestQualification || "—" },
+    { label: "Total Experience", value: values.totalExperience || "—" },
+    { label: "Bank Name", value: values.bankName || "—" },
   ];
 
   if (result) {
@@ -599,7 +629,7 @@ export function RegistrationForm({
               <Field label={t("registration.motherName")} error={errors.motherName} htmlFor="motherName">
                 <Input id="motherName" value={values.motherName ?? ""} onChange={(event) => set("motherName", event.target.value)} />
               </Field>
-              <Field label={t("registration.dob")} error={errors.dateOfBirth} htmlFor="dateOfBirth">
+              <Field label={t("registration.dob")} required error={errors.dateOfBirth} htmlFor="dateOfBirth">
                 <Input id="dateOfBirth" type="date" max={new Date().toISOString().slice(0, 10)} value={values.dateOfBirth ?? ""} onChange={(event) => set("dateOfBirth", event.target.value)} />
               </Field>
               <Field label={t("registration.gender")} htmlFor="gender">
@@ -850,6 +880,147 @@ export function RegistrationForm({
             <p className="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-600">
               {t("org.subtitle")}
             </p>
+          </div>
+        ) : null}
+
+        {step === 6 ? (
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Aadhaar Number" error={errors.aadhaarNumber} htmlFor="aadhaarNumber">
+                <Input
+                  id="aadhaarNumber"
+                  data-field="aadhaarNumber"
+                  value={values.aadhaarNumber ?? ""}
+                  onChange={(event) => set("aadhaarNumber", event.target.value)}
+                  placeholder="12-digit Aadhaar number"
+                  maxLength={12}
+                />
+              </Field>
+              <Field label="PAN Number" error={errors.panNumber} htmlFor="panNumber">
+                <Input
+                  id="panNumber"
+                  data-field="panNumber"
+                  value={values.panNumber ?? ""}
+                  onChange={(event) => set("panNumber", event.target.value.toUpperCase())}
+                  placeholder="10-character PAN"
+                  maxLength={10}
+                />
+              </Field>
+              <Field label="Bank Name" error={errors.bankName} htmlFor="bankName">
+                <Input
+                  id="bankName"
+                  data-field="bankName"
+                  value={values.bankName ?? ""}
+                  onChange={(event) => set("bankName", event.target.value)}
+                  placeholder="e.g. State Bank of India"
+                />
+              </Field>
+              <Field label="Account Holder Name" error={errors.accountHolderName} htmlFor="accountHolderName">
+                <Input
+                  id="accountHolderName"
+                  data-field="accountHolderName"
+                  value={values.accountHolderName ?? ""}
+                  onChange={(event) => set("accountHolderName", event.target.value)}
+                  placeholder="As per bank passbook"
+                />
+              </Field>
+              <Field label="Bank Account Number" error={errors.accountNumber} htmlFor="accountNumber">
+                <Input
+                  id="accountNumber"
+                  data-field="accountNumber"
+                  value={values.accountNumber ?? ""}
+                  onChange={(event) => set("accountNumber", event.target.value)}
+                  placeholder="Account number"
+                />
+              </Field>
+              <Field label="IFSC Code" error={errors.ifscCode} htmlFor="ifscCode">
+                <Input
+                  id="ifscCode"
+                  data-field="ifscCode"
+                  value={values.ifscCode ?? ""}
+                  onChange={(event) => set("ifscCode", event.target.value.toUpperCase())}
+                  placeholder="11-character IFSC"
+                  maxLength={11}
+                />
+              </Field>
+              <Field label="Branch Name" error={errors.branch} htmlFor="branch" className="sm:col-span-2">
+                <Input
+                  id="branch"
+                  data-field="branch"
+                  value={values.branch ?? ""}
+                  onChange={(event) => set("branch", event.target.value)}
+                  placeholder="Branch location"
+                />
+              </Field>
+            </div>
+            <p className="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-600">
+              {t("registration.sensitiveNote")}
+            </p>
+          </div>
+        ) : null}
+
+        {step === 7 ? (
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Highest qualification" error={errors.highestQualification} htmlFor="highestQualification">
+                <Input
+                  id="highestQualification"
+                  data-field="highestQualification"
+                  value={values.highestQualification ?? ""}
+                  onChange={(event) => set("highestQualification", event.target.value)}
+                  placeholder="e.g. SSLC, PUC, B.Com, MBA"
+                />
+              </Field>
+              <Field label="Total experience" error={errors.totalExperience} htmlFor="totalExperience">
+                <Input
+                  id="totalExperience"
+                  data-field="totalExperience"
+                  value={values.totalExperience ?? ""}
+                  onChange={(event) => set("totalExperience", event.target.value)}
+                  placeholder="e.g. 2 years in retail"
+                />
+              </Field>
+              <Field label="Previous company" error={errors.previousCompany} htmlFor="previousCompany">
+                <Input
+                  id="previousCompany"
+                  data-field="previousCompany"
+                  value={values.previousCompany ?? ""}
+                  onChange={(event) => set("previousCompany", event.target.value)}
+                  placeholder="Previous company name"
+                />
+              </Field>
+              <Field label="Previous work experience" error={errors.previousExperience} htmlFor="previousExperience">
+                <Input
+                  id="previousExperience"
+                  data-field="previousExperience"
+                  value={values.previousExperience ?? ""}
+                  onChange={(event) => set("previousExperience", event.target.value)}
+                  placeholder="Previous experience details"
+                />
+              </Field>
+              <Field label="Education details" error={errors.educationDetails} htmlFor="educationDetails" className="sm:col-span-2">
+                <textarea
+                  id="educationDetails"
+                  data-field="educationDetails"
+                  rows={3}
+                  value={values.educationDetails ?? ""}
+                  onChange={(event) => set("educationDetails", event.target.value)}
+                  placeholder="School / college, year of passing, percentage"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+              </Field>
+              <Field label="Skills" error={errors.skills} htmlFor="skills" className="sm:col-span-2">
+                <textarea
+                  id="skills"
+                  data-field="skills"
+                  rows={3}
+                  value={values.skills ?? ""}
+                  onChange={(event) => set("skills", event.target.value)}
+                  placeholder="Billing, customer service, tailoring, inventory..."
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+              </Field>
+            </div>
           </div>
         ) : null}
 

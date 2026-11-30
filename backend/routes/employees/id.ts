@@ -8,6 +8,7 @@ import { HR_ROLES, logActivity, notifyRoles, writeAudit } from "../../lib/audit"
 import { resolveOrgAssignment } from "../../lib/org";
 import { resolveAddressPayload } from "../../lib/services/address-payload";
 import { broadcast } from "../../lib/realtime";
+import { calculateWorkExperience } from "../../lib/work-experience";
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.view");
@@ -44,6 +45,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
     aadhaarEnc: undefined,
     panEnc: undefined,
     photoUrl: employee.photoPath ? `/api/employees/${employee.id}/photo` : null,
+    workExperience: calculateWorkExperience(employee.joiningDate),
   });
 });
 

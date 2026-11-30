@@ -36,6 +36,8 @@ export type ModuleDef = {
 export const MODULE_GROUPS = ["Dashboard", "Employee Management", "Organisation", "Administration"] as const;
 
 export const MODULES: ModuleDef[] = [
+  { key: "loans", label: "Loan Management", group: "Employee Management", description: "Employee loans and repayment ledger", actions: { view: ["loans.view"], create: ["loans.create"], edit: ["loans.repay"], approve: ["loans.approve"], export: ["loans.export"], manage: ["loans.reverse"] } },
+  { key: "loan_documents", label: "Loan Documents", group: "Employee Management", description: "Private loan documents", actions: { view: ["loan_documents.view"], upload: ["loan_documents.upload"], approve: ["loan_documents.approve"], delete: ["loan_documents.delete"] } },
   // Dashboard
   { key: "dashboard", label: "Dashboard", group: "Dashboard", description: "Home dashboard and headline counts", actions: { view: ["dashboard.view"] } },
   { key: "analytics", label: "Analytics", group: "Dashboard", description: "Charts and breakdowns on the dashboard", actions: { view: ["analytics.view"] } },
@@ -48,7 +50,7 @@ export const MODULES: ModuleDef[] = [
     label: "Pending Registrations",
     group: "Employee Management",
     description: "Review submitted registrations",
-    actions: { view: ["registrations.view"], approve: ["registrations.review"] },
+    actions: { view: ["registrations.view"], approve: ["registrations.review"], delete: ["registrations.delete"] },
   },
   {
     key: "employee_directory",
@@ -107,14 +109,18 @@ export const MODULES: ModuleDef[] = [
     actions: { view: ["qr.view"], manage: ["qr.manage"] },
   },
   { key: "reports", label: "Reports & Exports", group: "Employee Management", description: "Reports and Excel/PDF exports", actions: { view: ["exports.view"], export: ["exports.view"] } },
+  { key: "birthday_dashboard", label: "Birthday Dashboard", group: "Employee Management", description: "Today's birthdays and upcoming birthdays widget", actions: { view: ["birthdays.view"] } },
+  { key: "birthday_wishes", label: "Birthday Wishes", group: "Employee Management", description: "Send and view birthday wishes", actions: { view: ["birthdays.view"], create: ["birthdays.wish"] } },
+  { key: "birthday_notifications", label: "Birthday Notifications", group: "Employee Management", description: "Birthday notification history and management", actions: { view: ["birthdays.notifications"], manage: ["birthdays.send_notifications"] } },
 
   // Organisation
-  { key: "departments", label: "Departments & Sections", group: "Organisation", description: "Department, section and master data", actions: { manage: ["masters.manage"] } },
+  { key: "departments", label: "Departments & Sections", group: "Organisation", description: "Department, section and master data", actions: { manage: ["masters.manage"], delete: ["masters.delete"] } },
   { key: "locations", label: "Locations", group: "Organisation", description: "Store locations", actions: { manage: ["masters.manage"] } },
   { key: "teams", label: "Team Management", group: "Organisation", description: "Teams, members and team permissions", actions: { view: ["teams.view"], manage: ["teams.manage"] } },
 
   // Administration
   { key: "notifications", label: "Notifications", group: "Administration", description: "In-app notifications", actions: { view: ["notifications.view"] } },
+  { key: "notification_settings", label: "Notification Settings", group: "Administration", description: "Configure birthday and upcoming birthday notifications", actions: { view: ["notifications.view"], manage: ["notifications.manage_settings"] } },
   { key: "users", label: "User Management", group: "Administration", description: "User accounts and individual access", actions: { manage: ["users.manage"] } },
   { key: "roles", label: "Roles & Permissions", group: "Administration", description: "Role templates and access overview", actions: { manage: ["roles.manage"] } },
   { key: "audit_logs", label: "Audit Logs", group: "Administration", description: "System audit trail", actions: { view: ["audit.view"] } },

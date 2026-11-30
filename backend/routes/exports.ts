@@ -10,6 +10,7 @@ import { getSettings } from "../lib/settings";
 import { tryReadLocal } from "../lib/storage";
 import { generateQrPng, qrVerifyUrl, createQrToken } from "../lib/qr";
 import { formatDate } from "../lib/format";
+import { calculateExactExperience } from "../lib/experience";
 import { composeAddress, readAddress } from "../lib/address";
 import { decryptSecret, maskAccount } from "../lib/crypto";
 import type { SessionUser } from "../lib/auth";
@@ -34,7 +35,7 @@ type Report =
   | "checklist";
 type Format = "csv" | "xlsx" | "pdf" | "zip";
 
-type Column = { header: string; key: string; width: number };
+type Column = { header: string; key: string; width: number; numFmt?: string };
 
 const MAX_ROWS = 10000;
 
@@ -264,17 +265,17 @@ export const GET = handler(async (req: NextRequest) => {
       { header: "Full Name", key: "fullName", width: 24 },
       { header: "Father's Name", key: "fatherName", width: 22 },
       { header: "Mother's Name", key: "motherName", width: 20 },
-      { header: "Date of Birth", key: "dateOfBirth", width: 16 },
+      { header: "Date of Birth", key: "dateOfBirth", width: 22, numFmt: "@" },
       { header: "Gender", key: "gender", width: 12 },
       { header: "Blood Group", key: "bloodGroup", width: 12 },
       { header: "Marital Status", key: "maritalStatus", width: 15 },
-      { header: "Mobile Number", key: "mobile", width: 18 },
-      { header: "Alternate Mobile", key: "altMobile", width: 18 },
+      { header: "Mobile Number", key: "mobile", width: 18, numFmt: "@" },
+      { header: "Alternate Mobile", key: "altMobile", width: 18, numFmt: "@" },
       { header: "Email Address", key: "email", width: 26 },
       { header: "Permanent Address", key: "permanentAddress", width: 34 },
       { header: "Permanent District", key: "district", width: 20 },
       { header: "Permanent State", key: "state", width: 18 },
-      { header: "Permanent PIN", key: "pincode", width: 15 },
+      { header: "Permanent PIN", key: "pincode", width: 15, numFmt: "@" },
       { header: "Present Address", key: "presentAddress", width: 34 },
       { header: "Location (Showroom)", key: "location", width: 22 },
       { header: "Location Code", key: "locationCode", width: 15 },
@@ -283,7 +284,8 @@ export const GET = handler(async (req: NextRequest) => {
       { header: "Subsection", key: "subsection", width: 20 },
       { header: "Designation", key: "designation", width: 24 },
       { header: "Employment Type", key: "employmentType", width: 18 },
-      { header: "Joining Date", key: "joiningDate", width: 16 },
+      { header: "Joining Date", key: "joiningDate", width: 22, numFmt: "@" },
+      { header: "Work Experience (BSC)", key: "bscExperience", width: 28, numFmt: "@" },
       { header: "Employment Status", key: "status", width: 16 },
       { header: "Reporting Manager", key: "manager", width: 22 },
       { header: "Highest Qualification", key: "qualification", width: 22 },
@@ -295,24 +297,24 @@ export const GET = handler(async (req: NextRequest) => {
       { header: "Certifications", key: "certifications", width: 22 },
       { header: "Other Information", key: "otherInformation", width: 22 },
       { header: "Emergency Contact", key: "emergencyName", width: 22 },
-      { header: "Emergency Mobile", key: "emergencyPhone", width: 18 },
+      { header: "Emergency Mobile", key: "emergencyPhone", width: 18, numFmt: "@" },
       { header: "Emergency Relation", key: "emergencyRelation", width: 18 },
-      { header: "PF UAN", key: "uan", width: 18 },
-      { header: "PF Member ID", key: "pfMemberId", width: 22 },
+      { header: "PF UAN", key: "uan", width: 18, numFmt: "@" },
+      { header: "PF Member ID", key: "pfMemberId", width: 22, numFmt: "@" },
       { header: "PF Status", key: "pfStatus", width: 16 },
-      { header: "ESIC Number", key: "esic", width: 20 },
+      { header: "ESIC Number", key: "esic", width: 20, numFmt: "@" },
       { header: "ESI Eligibility", key: "esiEligible", width: 16 },
       { header: "ESI Status", key: "esiStatus", width: 16 },
       { header: "Bank Name", key: "bankName", width: 22 },
       { header: "Account Holder Name", key: "accountHolder", width: 24 },
-      { header: "Account Number", key: "accountNumber", width: 22 },
-      { header: "IFSC Code", key: "ifscCode", width: 16 },
+      { header: "Account Number", key: "accountNumber", width: 22, numFmt: "@" },
+      { header: "IFSC Code", key: "ifscCode", width: 16, numFmt: "@" },
       { header: "Branch Name", key: "branch", width: 20 },
       { header: "Bank Verification", key: "bankStatus", width: 18 },
       { header: "Active QR Status", key: "qrStatus", width: 16 },
       { header: "Document Count", key: "docCount", width: 15 },
-      { header: "Created Date", key: "createdAt", width: 18 },
-      { header: "Updated Date", key: "updatedAt", width: 18 },
+      { header: "Created Date", key: "createdAt", width: 22, numFmt: "@" },
+      { header: "Updated Date", key: "updatedAt", width: 22, numFmt: "@" },
     ];
 
     const data = rows.map((r) => {
@@ -343,6 +345,7 @@ export const GET = handler(async (req: NextRequest) => {
         designation: r.designation?.name ?? "",
         employmentType: r.employmentType?.name ?? "",
         joiningDate: formatDate(r.joiningDate),
+        bscExperience: calculateExactExperience(r.joiningDate).formatted,
         status: r.status.name,
         manager: r.reportingManager?.name ?? "",
         qualification: r.highestQualification ?? "",

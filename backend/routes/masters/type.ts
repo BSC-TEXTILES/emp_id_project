@@ -175,7 +175,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 });
 
 export const DELETE = handler(async (req: NextRequest, ctx) => {
-  const user = await requireApiUser("masters.manage");
+  const user = await requireApiUser("masters.delete");
   const { type } = await ctx.params;
   const masterType = assertType(type);
   const id = req.nextUrl.searchParams.get("id");

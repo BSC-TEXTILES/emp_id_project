@@ -33,6 +33,16 @@ export const optionalEmail = z.preprocess(
 
 const optionalDate = z.preprocess(emptyToUndefined, z.coerce.date().optional());
 
+export const birthDateField = z.preprocess(
+  emptyToUndefined,
+  z.coerce
+    .date({
+      message: "Enter a valid date of birth",
+    })
+    .refine((d) => d <= new Date(), "Date of birth cannot be in the future")
+    .refine((d) => d >= new Date("1920-01-01"), "Enter a valid date of birth")
+);
+
 const optionalAddressText = (max: number) =>
   z.preprocess(emptyToUndefined, z.string().trim().max(max, `Must be ${max} characters or fewer`).optional());
 
@@ -66,7 +76,7 @@ export const registrationSchema = z.object({
   fullName: requiredText("Employee full name", 120),
   fatherName: requiredText("Father's name", 120),
   motherName: optionalText(120),
-  dateOfBirth: optionalDate,
+  dateOfBirth: birthDateField,
   gender: genderField,
   mobile: mobileField,
   altMobile: optionalMobile,

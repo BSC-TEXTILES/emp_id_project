@@ -8,10 +8,18 @@ export async function writeAudit(params: {
   entityId?: string | number | null;
   details?: string | null;
   ip?: string | null;
+  actorRole?: string | null;
+  result?: "SUCCESS" | "PARTIAL" | "FAILED" | "DENIED" | null;
+  referenceId?: string | null;
+  employeeCode?: string | null;
 }) {
   try {
     await prisma.auditLog.create({
       data: {
+        actorRole: params.actorRole ?? null,
+        result: params.result ?? null,
+        referenceId: params.referenceId ?? null,
+        employeeCode: params.employeeCode ?? null,
         actorId: params.actorId ?? null,
         actorName: params.actorName ?? null,
         action: params.action,
