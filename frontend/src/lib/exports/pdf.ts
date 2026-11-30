@@ -9,7 +9,8 @@ const BORDER = rgb(0.85, 0.89, 0.94);
 
 export type PdfColumn = { header: string; width: number };
 
-function truncate(text: string, font: PDFFont, size: number, maxWidth: number): string {
+function truncate(value: unknown, font: PDFFont, size: number, maxWidth: number): string {
+  const text = value == null ? "" : String(value);
   if (font.widthOfTextAtSize(text, size) <= maxWidth) return text;
   let out = text;
   while (out.length > 1 && font.widthOfTextAtSize(`${out}…`, size) > maxWidth) out = out.slice(0, -1);

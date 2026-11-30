@@ -87,10 +87,15 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
     const duplicate = await tx.employee.findFirst({ where: { mobile: reg.mobile }, select: { id: true } });
     if (duplicate) throw new HttpError(409, "An employee with this mobile number already exists");
 
+    const locRecord = reg.locationId ? await tx.location.findUnique({ where: { id: reg.locationId } }) : null;
     const requestedCode = input.employeeCode?.trim() || reg.requestedEmployeeCode?.trim();
     const employeeCode = requestedCode
       ? await reserveManualEmployeeCode(tx, requestedCode, settings.employeeIdPrefix)
-      : await generateEmployeeCode(tx, settings.employeeIdPrefix, settings.employeeIdPadding);
+      : await generateEmployeeCode(tx, {
+          prefix: settings.employeeIdPrefix,
+          padding: settings.employeeIdPadding,
+          location: locRecord?.name || locRecord?.code,
+        });
 
     const employee = await tx.employee.create({
       data: {

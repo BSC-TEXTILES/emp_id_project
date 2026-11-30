@@ -12,7 +12,8 @@ const BORDER = rgb(0.85, 0.89, 0.94);
 
 export type PdfColumn = { header: string; width: number };
 
-function truncate(text: string, font: PDFFont, size: number, maxWidth: number): string {
+function truncate(value: unknown, font: PDFFont, size: number, maxWidth: number): string {
+  const text = value == null ? "" : String(value);
   if (font.widthOfTextAtSize(text, size) <= maxWidth) return text;
   let out = text;
   while (out.length > 1 && font.widthOfTextAtSize(`${out}…`, size) > maxWidth) out = out.slice(0, -1);
@@ -639,17 +640,17 @@ export async function createEmployeeCardPdf(options: {
   // =========================================================================
   if (back) {
     // 4 Company Values below logo
-    centered(back, "INNOVATE   ·   SUPPORT   ·   OPTIMIZE   ·   GROW", h - 45, 4.8, bold, navy);
-    back.drawLine({ start: { x: 18, y: h - 48.5 }, end: { x: w - 18, y: h - 48.5 }, thickness: 0.75, color: red });
+    centered(back, "INNOVATE   |   SUPPORT   |   OPTIMIZE   |   GROW", h - 43, 4.8, bold, navy);
+    back.drawLine({ start: { x: 16, y: h - 46.5 }, end: { x: w - 16, y: h - 46.5 }, thickness: 0.75, color: red });
 
-    // Small Scannable Centered QR Code
-    const qrSize = 44;
-    const qrY = h - 53 - qrSize;
+    // Small Scannable Centered QR Code (neatly sized to allow full address and return notice details)
+    const qrSize = 40;
+    const qrY = h - 51 - qrSize;
     back.drawRectangle({
-      x: (w - qrSize) / 2 - 1.5,
-      y: qrY - 1.5,
-      width: qrSize + 3,
-      height: qrSize + 3,
+      x: (w - qrSize) / 2 - 2,
+      y: qrY - 2,
+      width: qrSize + 4,
+      height: qrSize + 4,
       color: rgb(1, 1, 1),
       borderColor: borderLight,
       borderWidth: 0.5,
@@ -657,53 +658,53 @@ export async function createEmployeeCardPdf(options: {
     back.drawImage(qr, { x: (w - qrSize) / 2, y: qrY, width: qrSize, height: qrSize });
 
     // Unique Employee ID under QR
-    centered(back, "Employee ID: " + options.employee.employeeCode, qrY - 8.5, 6, bold, navy);
-    back.drawLine({ start: { x: 22, y: qrY - 11.5 }, end: { x: w - 22, y: qrY - 11.5 }, thickness: 0.5, color: borderLight });
+    centered(back, "Employee ID: " + options.employee.employeeCode, qrY - 8, 5.8, bold, navy);
+    back.drawLine({ start: { x: 24, y: qrY - 11 }, end: { x: w - 24, y: qrY - 11 }, thickness: 0.5, color: borderLight });
 
     // Company Contact Details
-    const contactY = qrY - 18;
-    centered(back, "Phone: +91 90715 55508  ·  Email: bscdvgtechteam@gmail.com", contactY, 4.5, bold, navy);
-    centered(back, "Website: https://www.bsctextiles.in", contactY - 6.5, 4.5, bold, red);
+    const contactY = qrY - 17.5;
+    centered(back, "Phone: +91 90715 55508  |  Email: bscdvgtechteam@gmail.com", contactY, 4.2, bold, navy);
+    centered(back, "Website: https://www.bsctextiles.in", contactY - 6.5, 4.4, bold, red);
     back.drawLine({ start: { x: 14, y: contactY - 9.5 }, end: { x: w - 14, y: contactY - 9.5 }, thickness: 0.75, color: red });
 
-    // 3 Complete Store Addresses (Belagavi, Davangere, Shivamogga)
+    // 3 Complete Physical Store Addresses (Belagavi, Davangere, Shivamogga)
     const stores = [
       {
+        title: "BSC Textiles – Belagavi",
         city: "BELAGAVI",
-        code: "BEL",
-        line1: "BSC Textiles, 1st Gate Road, Tilakwadi,",
-        line2: "Belagavi – 590006, Karnataka, India.",
+        code: "BLG",
+        address: "1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.",
       },
       {
+        title: "BSC Textiles – Davangere",
         city: "DAVANGERE",
-        code: "DAV",
-        line1: "BSC Textiles, Medical College Road, MCC B Block,",
-        line2: "Kuvempu Nagar, Davangere – 577004, Karnataka, India.",
+        code: "DVG",
+        address: "Old PB Road, Davangere – 577002, Karnataka, India.",
       },
       {
+        title: "BSC Textiles – Shivamogga",
         city: "SHIVAMOGGA",
-        code: "SHI",
-        line1: "BSC Textiles, Parekh Vinayak Mall, BH Road,",
-        line2: "Shivamogga, Karnataka, India.",
+        code: "SHV",
+        address: "Nehru Road, Durgigudi, Shivamogga – 577201, Karnataka, India.",
       },
     ];
 
     const empLoc = (options.employee.location || "").toUpperCase();
     const empLocCode = (options.employee.locationCode || "").toUpperCase();
 
-    let curY = contactY - 14;
+    let curY = contactY - 14.5;
     const cardMargin = 8;
     const cardWidth = w - cardMargin * 2;
 
     for (const store of stores) {
-      const isAssigned = empLoc.includes(store.city) || empLocCode === store.code;
-      const boxH = 20;
+      const isAssigned = empLoc.includes(store.city) || empLocCode === store.code || (store.city === "DAVANGERE" && empLoc.includes("DAVANAGERE"));
+      const boxH = 18;
 
       if (isAssigned) {
         // Highlight employee's assigned store location
         back.drawRectangle({
           x: cardMargin,
-          y: curY - boxH + 4,
+          y: curY - boxH + 3.5,
           width: cardWidth,
           height: boxH,
           color: rgb(0.93, 0.96, 1),
@@ -714,37 +715,48 @@ export async function createEmployeeCardPdf(options: {
 
       // City Bullet & Header
       back.drawCircle({
-        x: cardMargin + 6,
-        y: curY + 1.8,
+        x: cardMargin + 5,
+        y: curY + 1.2,
         size: 1.4,
         color: isAssigned ? red : navy,
       });
-      back.drawText(isAssigned ? `${store.city}  [ASSIGNED STORE]` : store.city, {
-        x: cardMargin + 11,
+      back.drawText(isAssigned ? `${store.title}  [ASSIGNED]` : store.title, {
+        x: cardMargin + 10,
         y: curY,
-        size: 4.8,
+        size: 4.5,
         font: bold,
         color: isAssigned ? red : navy,
       });
 
-      // Address lines
-      back.drawText(store.line1, {
-        x: cardMargin + 4,
+      // Address line
+      back.drawText(store.address, {
+        x: cardMargin + 5,
         y: curY - 5.8,
-        size: 4.1,
-        font,
-        color: navy,
-      });
-      back.drawText(store.line2, {
-        x: cardMargin + 4,
-        y: curY - 11.2,
-        size: 4.1,
+        size: 3.8,
         font,
         color: navy,
       });
 
-      curY -= (boxH + 2);
+      curY -= (boxH + 1.5);
     }
+
+    // Prominent Return Notice Banner at bottom
+    const returnY = 7;
+    const returnH = 12;
+    back.drawRectangle({
+      x: 6,
+      y: returnY,
+      width: w - 12,
+      height: returnH,
+      color: navy,
+    });
+    back.drawLine({
+      start: { x: 6, y: returnY + returnH },
+      end: { x: w - 6, y: returnY + returnH },
+      thickness: 0.8,
+      color: red,
+    });
+    centered(back, "If found, please return to any BSC Textiles store or contact the numbers above.", returnY + 3.2, 3.6, bold, rgb(1, 1, 1));
   }
 
   return doc.save();

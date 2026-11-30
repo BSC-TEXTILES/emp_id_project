@@ -1,8 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { LoanExcel } from "./loan-excel";
 import { BulkRecovery } from "./bulk-recovery";
 import { LoanAnalyticsPanel } from "./loan-analytics-panel";
+import { EmployeePicker, type PickedEmployee } from "@/components/employees/employee-picker";
 import { toast } from "sonner";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -62,9 +64,10 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
   const [selectedInstallment, setSelectedInstallment] = useState<{ number: number; dueDate: string; due: number; paid: number; remaining: number; status: string } | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [search, setSearch] = useState("");
-  const [employee, setEmployee] = useState<Employee | null>(null);
+  const [employee, setEmployee] = useState<PickedEmployee | null>(null);
+  const [newLoanAmount, setNewLoanAmount] = useState<string>("");
+  const [newLoanTenure, setNewLoanTenure] = useState<string>("8");
+  const [repayRef, setRepayRef] = useState<string>("");
 
   const allowed = (key: string) => permissions.includes(key);
 
@@ -111,16 +114,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
     }
   }
 
-  async function searchEmployees() {
-    try {
-      const r = await fetch("/api/employees?q=" + encodeURIComponent(search));
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error);
-      setEmployees(data.rows);
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  }
+
 
   return (
     <div className="space-y-6">
@@ -190,112 +184,182 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
       )}
 
       {allowed("loans.create") && (
-        <details className="card p-4">
-          <summary className="cursor-pointer font-semibold text-brand-900">Add New Loan Application</summary>
-          <div className="my-3 flex gap-2">
-            <input
-              className="rounded border p-2 flex-1"
-              aria-label="Find employee"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search employee by name, ID or mobile..."
-            />
-            <button type="button" className="rounded border px-4 hover:bg-slate-50 font-medium" onClick={() => void searchEmployees()}>
-              Find Employee
-            </button>
-          </div>
-          {employees.length > 0 && (
-            <ul className="mb-3 max-h-48 overflow-y-auto divide-y border rounded">
-              {employees.map((e) => (
-                <li key={e.id}>
-                  <button
-                    type="button"
-                    className="w-full p-2 text-left hover:bg-brand-50"
-                    onClick={() => {
-                      setEmployee(e);
-                      setEmployees([]);
-                    }}
-                  >
-                    <span className="font-bold">{e.employeeCode}</span> · {e.fullName} · {e.mobile}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {employee && (
-            <div className="mb-3 rounded bg-emerald-50 border border-emerald-200 p-2 text-sm font-semibold text-emerald-800">
-              Selected Employee: {employee.fullName} ({employee.employeeCode}) — Mobile: {employee.mobile}
+        <details className="card p-5 border border-brand-200 shadow-xs">
+          <summary className="cursor-pointer font-bold text-brand-900 text-base">
+            + Add New Loan Application
+          </summary>
+          <div className="mt-4 space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Select Employee <span className="text-rose-500">*</span>
+              </label>
+              <EmployeePicker
+                selectedId={employee?.id ?? null}
+                selectedDisplay={employee ? `${employee.fullName} (${employee.employeeCode})` : null}
+                onSelect={setEmployee}
+                label=""
+                placeholder="Search employee by name, ID (e.g. BSC-DVG-0001), or mobile..."
+              />
             </div>
-          )}
 
-          <form
-            className="grid gap-3 sm:grid-cols-2"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!employee) {
-                toast.error("Please select an employee first");
-                return;
-              }
-              const form = e.currentTarget;
-              const f = new FormData(form);
-              const body = {
-                ...Object.fromEntries(f),
-                action: "CREATE",
-                employeeId: employee.id,
-                tenure: Number(f.get("tenure")),
-              };
-              if (await send(body)) {
-                form.reset();
-                setEmployee(null);
-              }
-            }}
-          >
-            <label>
-              Category
-              <select name="category" className="block w-full rounded border p-2">
-                {["PERSONAL", "EMERGENCY", "MEDICAL", "SALARY_ADVANCE", "FESTIVAL_ADVANCE", "OTHER"].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Purpose
-              <input required minLength={3} maxLength={2000} name="purpose" className="block w-full rounded border p-2" />
-            </label>
-            <label>
-              Loan amount (₹)
-              <input required name="amount" type="number" min="0.01" step="0.01" className="block w-full rounded border p-2" />
-            </label>
-            <label>
-              Tenure in months
-              <input required name="tenure" type="number" min="1" max="600" defaultValue="8" className="block w-full rounded border p-2" />
-            </label>
-            <label>
-              Application date
-              <input required name="applicationDate" type="date" defaultValue={today()} className="block w-full rounded border p-2" />
-            </label>
-            <label>
-              First repayment date
-              <input required name="firstDate" type="date" className="block w-full rounded border p-2" />
-            </label>
-            <label className="sm:col-span-2">
-              Remarks
-              <textarea name="remarks" maxLength={2000} className="block w-full rounded border p-2" />
-            </label>
-            <button disabled={busy} className="rounded bg-brand-700 p-2 text-white font-medium hover:bg-brand-800">
-              Submit Application
-            </button>
-          </form>
+            <form
+              className="grid gap-3 sm:grid-cols-2 pt-2 border-t"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!employee) {
+                  toast.error("Please select an employee first");
+                  return;
+                }
+                const form = e.currentTarget;
+                const f = new FormData(form);
+                const body = {
+                  ...Object.fromEntries(f),
+                  action: "CREATE",
+                  employeeId: employee.id,
+                  tenure: Number(f.get("tenure")),
+                };
+                if (await send(body)) {
+                  form.reset();
+                  setEmployee(null);
+                  setNewLoanAmount("");
+                  setNewLoanTenure("8");
+                }
+              }}
+            >
+              <label className="text-xs font-semibold text-slate-700">
+                Loan Category <span className="text-rose-500">*</span>
+                <select name="category" className="block w-full rounded border p-2 mt-1 font-medium">
+                  {[
+                    "PERSONAL",
+                    "EMERGENCY",
+                    "MEDICAL",
+                    "SALARY_ADVANCE",
+                    "FESTIVAL_ADVANCE",
+                    "EDUCATION",
+                    "HOME",
+                    "VEHICLE",
+                    "OTHER",
+                  ].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="text-xs font-semibold text-slate-700">
+                Purpose of Loan <span className="text-rose-500">*</span>
+                <input
+                  required
+                  minLength={3}
+                  maxLength={2000}
+                  name="purpose"
+                  placeholder="e.g. Medical emergency or household repair"
+                  className="block w-full rounded border p-2 mt-1"
+                />
+              </label>
+
+              <label className="text-xs font-semibold text-slate-700">
+                Loan Amount (₹) <span className="text-rose-500">*</span>
+                <input
+                  required
+                  name="amount"
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  value={newLoanAmount}
+                  onChange={(e) => setNewLoanAmount(e.target.value)}
+                  placeholder="e.g. 50000"
+                  className="block w-full rounded border p-2 mt-1 font-semibold"
+                />
+              </label>
+
+              <label className="text-xs font-semibold text-slate-700">
+                Tenure in Months <span className="text-rose-500">*</span>
+                <input
+                  required
+                  name="tenure"
+                  type="number"
+                  min="1"
+                  max="600"
+                  value={newLoanTenure}
+                  onChange={(e) => setNewLoanTenure(e.target.value)}
+                  className="block w-full rounded border p-2 mt-1 font-semibold"
+                />
+              </label>
+
+              {/* Automatic Installment Calculation Preview */}
+              <div className="rounded-lg bg-blue-50/70 border border-blue-200 p-3 text-xs text-blue-900 flex flex-wrap justify-between items-center sm:col-span-2">
+                <span className="font-semibold">Automatic Equal Installment Calculation:</span>
+                <span className="font-bold text-sm text-blue-800">
+                  {Number(newLoanAmount) > 0 && Number(newLoanTenure) > 0
+                    ? `~ ${money(Math.round((Number(newLoanAmount) * 100) / Number(newLoanTenure)))} / month (${newLoanTenure} months, final month absorbs rounding)`
+                    : "Enter loan amount and tenure to view calculated installment"}
+                </span>
+              </div>
+
+              <label className="text-xs font-semibold text-slate-700">
+                Application Date <span className="text-rose-500">*</span>
+                <input
+                  required
+                  name="applicationDate"
+                  type="date"
+                  defaultValue={today()}
+                  className="block w-full rounded border p-2 mt-1"
+                />
+              </label>
+
+              <label className="text-xs font-semibold text-slate-700">
+                First Repayment Date <span className="text-rose-500">*</span>
+                <input
+                  required
+                  name="firstDate"
+                  type="date"
+                  defaultValue={today()}
+                  className="block w-full rounded border p-2 mt-1"
+                />
+              </label>
+
+              <label className="sm:col-span-2 text-xs font-semibold text-slate-700">
+                Remarks / Notes
+                <textarea
+                  name="remarks"
+                  maxLength={2000}
+                  placeholder="Additional context or sanction conditions..."
+                  className="block w-full rounded border p-2 mt-1"
+                  rows={2}
+                />
+              </label>
+
+              <div className="sm:col-span-2 flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-lg bg-brand-700 px-6 py-2.5 text-white font-semibold hover:bg-brand-800 shadow-sm transition disabled:opacity-50"
+                >
+                  Submit Application (Pending Approval)
+                </button>
+              </div>
+            </form>
+          </div>
         </details>
       )}
 
-      {/* Loans Table */}
+      {/* Loans Table - Exact 9 Specified Columns */}
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="bg-slate-50 border-b">
-              {["Employee", "Loan ID", "Category", "Principal", "Repaid", "Outstanding", "Status", "Actions"].map((h) => (
-                <th className="p-3 font-semibold text-slate-700" key={h}>
+              {[
+                "Employee Name",
+                "Employee ID",
+                "Category",
+                "Principal ₹",
+                "Repaid ₹",
+                "Outstanding ₹",
+                "Next Due",
+                "Status",
+                "Actions",
+              ].map((h) => (
+                <th className="p-3 font-semibold text-slate-700 whitespace-nowrap" key={h}>
                   {h}
                 </th>
               ))}
@@ -304,18 +368,30 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
           <tbody>
             {rows.map((l) => (
               <tr key={l.id} className="border-t hover:bg-slate-50/50">
-                <td className="p-3">
-                  <div className="font-semibold text-slate-900">{l.employee.fullName}</div>
-                  <div className="text-xs text-slate-500 font-mono">{l.employee.employeeCode}</div>
+                <td className="p-3 font-semibold text-slate-900 whitespace-nowrap">
+                  {l.employee.fullName}
                 </td>
-                <td className="p-3 font-mono font-medium">{l.reference}</td>
-                <td className="p-3 text-xs">{l.category}</td>
-                <td className="p-3 font-medium">{money(l.principal)}</td>
-                <td className="p-3 text-emerald-700">{money(l.summary.totalRepaid)}</td>
-                <td className="p-3 font-bold text-slate-800">{money(l.summary.outstanding)}</td>
-                <td className="p-3">
+                <td className="p-3 font-mono font-bold text-brand-900 whitespace-nowrap">
+                  {l.employee.employeeCode}
+                </td>
+                <td className="p-3 text-xs font-medium text-slate-600 whitespace-nowrap">
+                  {l.category}
+                </td>
+                <td className="p-3 font-semibold text-slate-900 whitespace-nowrap">
+                  {money(l.principal)}
+                </td>
+                <td className="p-3 text-emerald-700 font-medium whitespace-nowrap">
+                  {money(l.summary.totalRepaid)}
+                </td>
+                <td className="p-3 font-bold text-rose-700 whitespace-nowrap">
+                  {money(l.summary.outstanding)}
+                </td>
+                <td className="p-3 text-xs text-slate-600 whitespace-nowrap">
+                  {l.summary.nextRepaymentDate ? l.summary.nextRepaymentDate.slice(0, 10) : "—"}
+                </td>
+                <td className="p-3 whitespace-nowrap">
                   <span
-                    className={`inline-block px-2 py-0.5 rounded text-xs font-bold ${
+                    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
                       l.status === "ACTIVE"
                         ? "bg-emerald-100 text-emerald-800"
                         : l.status === "APPROVED"
@@ -330,10 +406,61 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                     {l.status}
                   </span>
                 </td>
-                <td className="p-3">
-                  <button className="text-brand-700 font-semibold underline hover:text-brand-900" onClick={() => setSelected(l)}>
-                    Manage
-                  </button>
+                <td className="p-3 whitespace-nowrap">
+                  <div className="flex items-center gap-2">
+                    <button
+                      className="rounded border border-brand-200 bg-brand-50/60 px-2.5 py-1 text-xs font-semibold text-brand-800 hover:bg-brand-100 transition"
+                      onClick={() => {
+                        setSelected(l);
+                        setRepayRef(`PAY-${today().replace(/-/g, "")}-${String(Math.floor(Math.random() * 9000 + 1000))}`);
+                      }}
+                    >
+                      Manage
+                    </button>
+                    <Link
+                      href={`/dashboard/loan-documents?employeeId=${l.employee.id}&loanId=${l.id}`}
+                      className="rounded border border-indigo-200 bg-indigo-50/60 px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 transition"
+                    >
+                      Attach Doc
+                    </Link>
+                    {l.status === "PENDING" && allowed("loans.approve") && (
+                      <>
+                        <button
+                          type="button"
+                          className="rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                          onClick={() => {
+                            if (window.confirm(`Approve loan for ${l.employee.fullName}?`)) {
+                              void send({
+                                action: "APPROVE",
+                                loanId: l.id,
+                                date: today(),
+                                remarks: "Approved via quick action",
+                              });
+                            }
+                          }}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded bg-rose-600 px-2 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+                          onClick={() => {
+                            const rem = window.prompt(`Enter rejection remarks for ${l.employee.fullName}:`);
+                            if (rem?.trim()) {
+                              void send({
+                                action: "REJECT",
+                                loanId: l.id,
+                                date: today(),
+                                remarks: rem.trim(),
+                              });
+                            }
+                          }}
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -435,23 +562,71 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
 
           {/* Repayment Recording */}
           {allowed("loans.repay") && selected.status === "ACTIVE" && (
-            <form
-              className="flex flex-wrap items-center gap-3 bg-emerald-50/50 p-4 rounded-lg border border-emerald-100"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const f = new FormData(form);
-                if (await send({ ...Object.fromEntries(f), loanId: selected.id, action: "REPAY" })) form.reset();
-              }}
-            >
-              <span className="text-xs font-bold uppercase text-emerald-800">Record Repayment:</span>
-              <input required name="amount" type="number" min="0.01" step="0.01" placeholder="Amount ₹" className="rounded border p-2 text-sm w-32" />
-              <input required name="date" type="date" defaultValue={today()} className="rounded border p-2 text-sm" />
-              <input required name="reference" maxLength={100} placeholder="Unique payment ref (e.g. REC-001)" className="rounded border p-2 text-sm flex-1" />
-              <button disabled={busy} className="rounded bg-emerald-700 px-4 py-2 text-white font-medium hover:bg-emerald-800 text-sm">
-                Save Repayment
-              </button>
-            </form>
+            <div className="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 space-y-3">
+              <div className="flex flex-wrap justify-between items-center text-xs">
+                <span className="font-bold uppercase text-emerald-900 tracking-wide">
+                  Record Repayment for {selected.employee.fullName} ({selected.employee.employeeCode})
+                </span>
+                <span className="font-medium text-emerald-800">
+                  Current Outstanding: <b>{money(selected.summary.outstanding)}</b>
+                </span>
+              </div>
+              <form
+                className="flex flex-wrap items-center gap-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  const f = new FormData(form);
+                  const amt = Number(f.get("amount"));
+                  if (amt > selected.summary.outstanding / 100) {
+                    toast.error(`Repayment cannot exceed outstanding balance of ${money(selected.summary.outstanding)}`);
+                    return;
+                  }
+                  if (await send({ ...Object.fromEntries(f), loanId: selected.id, action: "REPAY" })) {
+                    form.reset();
+                    setRepayRef(`PAY-${today().replace(/-/g, "")}-${String(Math.floor(Math.random() * 9000 + 1000))}`);
+                  }
+                }}
+              >
+                <div>
+                  <label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">Amount (₹)</label>
+                  <input
+                    required
+                    name="amount"
+                    type="number"
+                    min="1"
+                    max={selected.summary.outstanding / 100}
+                    step="0.01"
+                    placeholder="Amount ₹"
+                    className="rounded border border-emerald-300 p-2 text-sm w-36 font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">Payment Date</label>
+                  <input required name="date" type="date" defaultValue={today()} className="rounded border border-emerald-300 p-2 text-sm" />
+                </div>
+                <div className="flex-1 min-w-[200px]">
+                  <label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">Payment Reference</label>
+                  <input
+                    required
+                    name="reference"
+                    maxLength={100}
+                    value={repayRef}
+                    onChange={(e) => setRepayRef(e.target.value)}
+                    placeholder="e.g. PAY-20261201-1001"
+                    className="rounded border border-emerald-300 p-2 text-sm w-full font-mono text-xs"
+                  />
+                </div>
+                <div className="pt-4">
+                  <button
+                    disabled={busy}
+                    className="rounded-lg bg-emerald-700 px-5 py-2 text-white font-semibold hover:bg-emerald-800 text-sm shadow-xs transition"
+                  >
+                    Save Repayment
+                  </button>
+                </div>
+              </form>
+            </div>
           )}
 
           {/* Repayment Schedule with Installment Edit option */}

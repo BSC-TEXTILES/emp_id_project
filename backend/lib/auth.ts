@@ -19,7 +19,7 @@ import {
 export const SESSION_COOKIE = "bsc_session";
 
 const IDLE_MINUTES = Number(process.env.SESSION_IDLE_MINUTES ?? 30);
-const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // absolute maximum lifetime
+const SESSION_TTL_MS = REFRESH_TOKEN_TTL_SEC * 1000; // 1 hour absolute lifetime, same as the refresh token
 const IDLE_MS = 1000 * 60 * IDLE_MINUTES;
 
 export type SessionUser = {
@@ -79,7 +79,7 @@ export async function createSession(userId: number): Promise<string> {
   const familyId = randomToken(16);
   const rawRefreshToken = randomToken(48);
 
-  registerRefreshToken({
+  await registerRefreshToken({
     rawToken: rawRefreshToken,
     familyId,
     userId,
@@ -136,7 +136,7 @@ export async function destroySession(): Promise<void> {
       select: { id: true },
     });
     if (existing) {
-      revokeSessionTokens(existing.id);
+      await revokeSessionTokens(existing.id);
       await prisma.session.deleteMany({ where: { id: existing.id } });
     }
   }

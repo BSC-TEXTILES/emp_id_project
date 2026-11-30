@@ -359,6 +359,15 @@ async function main() {
   const hrEmail = process.env.SEED_HR_EMAIL ?? "hr@bsctextiles.com";
   const hrPassword = process.env.SEED_HR_PASSWORD ?? "HrAdmin@12345";
 
+  // Never create production admins with the well-known fallback passwords.
+  if (process.env.NODE_ENV === "production") {
+    for (const [name, value] of [["SEED_ADMIN_PASSWORD", process.env.SEED_ADMIN_PASSWORD], ["SEED_HR_PASSWORD", process.env.SEED_HR_PASSWORD]] as const) {
+      if (!value || value.length < 12) {
+        throw new Error(`${name} must be set (12+ characters) when seeding in production`);
+      }
+    }
+  }
+
   const passwordHash = await hash(adminPassword, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
   await prisma.user.upsert({
     where: { email: adminEmail },

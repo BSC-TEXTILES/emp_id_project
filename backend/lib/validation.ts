@@ -286,4 +286,8 @@ export const settingsSchema = z.object({
   company_email: optionalEmail,
   employee_id_prefix: optionalText(10),
   employee_id_padding: optionalText(2),
+  employee_id_default_location: optionalText(10),
+  employee_id_location_map: optionalText(4000),
+  loan_categories: optionalText(4000),
+  loan_document_categories: optionalText(4000),
 });

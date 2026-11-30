@@ -86,7 +86,13 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
     const requestedCode = input.employeeCode?.trim() || reg.requestedEmployeeCode?.trim();
     const employeeCode = requestedCode
       ? await reserveManualEmployeeCode(tx, requestedCode, settings.employeeIdPrefix)
-      : await generateEmployeeCode(tx, settings.employeeIdPrefix, settings.employeeIdPadding);
+      : await generateEmployeeCode(tx, {
+          prefix: settings.employeeIdPrefix,
+          padding: settings.employeeIdPadding,
+          location: reg.locationId
+            ? ((await tx.location.findUnique({ where: { id: reg.locationId } }))?.name ?? null)
+            : null,
+        });
 
     const employee = await tx.employee.create({
       data: {

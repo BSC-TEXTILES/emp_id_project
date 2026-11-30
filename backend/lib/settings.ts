@@ -8,22 +8,99 @@ export type AppSettings = {
   companyEmail: string;
   employeeIdPrefix: string;
   employeeIdPadding: number;
+  defaultLocationCode: string;
+  locationCodeMap: Record<string, string>;
+  loanCategories: string[];
+  loanDocumentCategories: string[];
+};
+
+export const DEFAULT_LOAN_CATEGORIES = [
+  "PERSONAL",
+  "MEDICAL",
+  "EDUCATION",
+  "HOME",
+  "VEHICLE",
+  "OTHER",
+];
+
+export const DEFAULT_LOAN_DOCUMENT_CATEGORIES = [
+  "Application",
+  "Sanction Letter",
+  "Agreement",
+  "Salary Slip",
+  "Promissory Note",
+  "Repayment Receipt",
+  "KYC",
+  "OTHER",
+];
+
+export const DEFAULT_LOCATION_MAP: Record<string, string> = {
+  default: "DVG",
+  davangere: "DVG",
+  davanagere: "DVG",
+  dvg: "DVG",
+  dav: "DVG",
+  shivamogga: "SHV",
+  shimoga: "SHV",
+  shv: "SHV",
+  shi: "SHV",
+  belagavi: "BLG",
+  belgaum: "BLG",
+  blg: "BLG",
+  bel: "BLG",
 };
 
 const DEFAULTS: AppSettings = {
   companyName: "BSC Textiles",
   companyTagline: "Employee Management & Digital Records",
   companyAddress: "BSC Textiles, Hubballi, Karnataka",
-  companyPhone: "",
-  companyEmail: "hr@bsctextiles.com",
+  companyPhone: "+91 90715 55508",
+  companyEmail: "bscdvgtechteam@gmail.com",
   employeeIdPrefix: "BSC",
   employeeIdPadding: 4,
+  defaultLocationCode: "DVG",
+  locationCodeMap: DEFAULT_LOCATION_MAP,
+  loanCategories: DEFAULT_LOAN_CATEGORIES,
+  loanDocumentCategories: DEFAULT_LOAN_DOCUMENT_CATEGORIES,
 };
 
 export async function getSettings(): Promise<AppSettings> {
   try {
     const rows = await prisma.systemSetting.findMany();
     const map = new Map(rows.map((r) => [r.key, r.value ?? ""]));
+
+    let locationMap = DEFAULT_LOCATION_MAP;
+    const rawMap = map.get("employee_id_location_map");
+    if (rawMap) {
+      try {
+        locationMap = { ...DEFAULT_LOCATION_MAP, ...JSON.parse(rawMap) };
+      } catch {
+        // ignore JSON parse error, use default
+      }
+    }
+
+    let loanCats = DEFAULT_LOAN_CATEGORIES;
+    const rawLoanCats = map.get("loan_categories");
+    if (rawLoanCats) {
+      try {
+        const parsed = JSON.parse(rawLoanCats);
+        if (Array.isArray(parsed) && parsed.length > 0) loanCats = parsed;
+      } catch {
+        // ignore
+      }
+    }
+
+    let docCats = DEFAULT_LOAN_DOCUMENT_CATEGORIES;
+    const rawDocCats = map.get("loan_document_categories");
+    if (rawDocCats) {
+      try {
+        const parsed = JSON.parse(rawDocCats);
+        if (Array.isArray(parsed) && parsed.length > 0) docCats = parsed;
+      } catch {
+        // ignore
+      }
+    }
+
     return {
       companyName: map.get("company_name") || DEFAULTS.companyName,
       companyTagline: map.get("company_tagline") || DEFAULTS.companyTagline,
@@ -32,6 +109,10 @@ export async function getSettings(): Promise<AppSettings> {
       companyEmail: map.get("company_email") || DEFAULTS.companyEmail,
       employeeIdPrefix: (map.get("employee_id_prefix") || DEFAULTS.employeeIdPrefix).toUpperCase(),
       employeeIdPadding: Math.min(8, Math.max(1, Number(map.get("employee_id_padding")) || 4)),
+      defaultLocationCode: (map.get("employee_id_default_location") || DEFAULTS.defaultLocationCode).toUpperCase(),
+      locationCodeMap: locationMap,
+      loanCategories: loanCats,
+      loanDocumentCategories: docCats,
     };
   } catch {
     return DEFAULTS;

@@ -258,11 +258,33 @@ model Session {
   userAgent  String?  @db.VarChar(255)
   createdAt  DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
 
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// Rotating refresh tokens (hash only). A presented token that is already
+/// `used` means replay: the whole family (session) is revoked.
+model RefreshToken {
+  id         Int      @id @default(autoincrement())
+  tokenHash  String   @unique @db.VarChar(64)
+  familyId   String   @db.VarChar(64)
+  sessionId  String
+  userId     Int
+  used       Boolean  @default(false)
+  revoked    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([sessionId])
+  @@index([createdAt])
+  @@map("refresh_tokens")
 }
 
 model LoginActivity {

@@ -401,11 +401,11 @@ export const GET = handler(async (req: NextRequest) => {
         mobile: r.mobile,
         altMobile: r.altMobile ?? "",
         email: r.email ?? "",
-        permanentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "permanent")) || r.permanentAddress || "",
+        permanentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "permanent")) || r.permanentAddress || "Not Available",
         district: r.district ?? "",
         state: r.state ?? "",
         pincode: r.pincode ?? "",
-        presentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "present")) || r.currentAddress || "",
+        presentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "present")) || r.currentAddress || "Not Available",
         location: r.location?.name ?? "",
         locationCode: r.location?.code ?? "",
         department: r.department?.name ?? "",
@@ -488,8 +488,8 @@ export const GET = handler(async (req: NextRequest) => {
       email: r.email ?? "",
       emergencyName: r.emergencyContactName ?? "",
       emergencyPhone: r.emergencyContactPhone ?? "",
-      permanentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "permanent")) || r.permanentAddress || "",
-      presentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "present")) || r.currentAddress || "",
+      permanentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "permanent")) || r.permanentAddress || "Not Available",
+      presentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "present")) || r.currentAddress || "Not Available",
     }));
     table = { columns, data };
     title = "BSC Textiles — Employee Personal Details Report";

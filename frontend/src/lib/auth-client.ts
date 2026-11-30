@@ -66,7 +66,11 @@ export function initAuthRefreshInterceptor() {
     }
 
     // User is active, refresh the 15-minute token smoothly in the background
-    await refreshAuthToken();
+    const ok = await refreshAuthToken();
+    // Session hit its 1-hour limit or was revoked: send the user to log in again.
+    if (!ok && !window.location.pathname.startsWith("/login")) {
+      window.location.href = `/login?reason=session_expired`;
+    }
   }, REFRESH_INTERVAL_MS);
 
   // 2. Wrap window.fetch to automatically catch 401s and retry after refresh

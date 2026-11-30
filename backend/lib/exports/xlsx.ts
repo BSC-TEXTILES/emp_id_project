@@ -9,6 +9,17 @@ export type SheetColumn = {
   numFmt?: string;
 };
 
+/** Converts common date strings into the ISO YYYY-MM-DD format used across exports. */
+function excelDate(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "—" || trimmed === "Not Available") return null;
+  if (/^\d{4}-\d{2}-\d{2}([T ].*)?$/.test(trimmed)) return trimmed.slice(0, 10);
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString().slice(0, 10);
+}
+
 export type SheetSpec = {
   name: string;
   columns: SheetColumn[];
@@ -132,9 +143,14 @@ export async function createWorkbook(
         if (typeof v === "string" && /^[=+\-@\t\r]/.test(v) && !/^[+\-]?\d+(\.\d+)?$/.test(v)) {
           rowCopy[k] = `'${v}`;
         }
+        if (/date|dob/i.test(k) && !/experience/i.test(k)) {
+          const iso = excelDate(v);
+          if (iso) rowCopy[k] = iso;
+        }
       }
       if (photoColumnIdx >= 0 && sheetSpec.photoColumnKey) {
-        rowCopy[sheetSpec.photoColumnKey] = "";
+        const hasPhoto = Boolean(sheetSpec.photoData?.get(rowIndex)?.length);
+        rowCopy[sheetSpec.photoColumnKey] = hasPhoto ? "" : "Not Available";
       }
       if (qrColumnIdx >= 0 && sheetSpec.qrColumnKey) {
         rowCopy[sheetSpec.qrColumnKey] = "";
@@ -148,16 +164,29 @@ export async function createWorkbook(
         const photoBuffer = sheetSpec.photoData.get(rowIndex);
         if (photoBuffer && photoBuffer.length > 0) {
           try {
-            const { buffer, extension } = await exportPhoto(photoBuffer);
+            const { buffer, extension, width, height } = await exportPhoto(photoBuffer);
             const imageId = workbook.addImage({
               buffer: buffer as any,
               extension,
             });
 
-            // Position photo neatly centered inside the cell
+            // Fit the photo inside a fixed frame while keeping its aspect ratio,
+            // then centre it in the Employee Photo column.
+            const boxWidth = 54;
+            const boxHeight = 58;
+            let drawWidth = boxWidth;
+            let drawHeight = boxHeight;
+            if (width && height) {
+              const scale = Math.min(boxWidth / width, boxHeight / height);
+              drawWidth = Math.max(1, Math.round(width * scale));
+              drawHeight = Math.max(1, Math.round(height * scale));
+            }
+            const columnWidthPx = Math.max(60, (sheetSpec.columns[photoColumnIdx]?.width ?? 14) * 7);
+            const leftInset = Math.max(0, (columnWidthPx - drawWidth) / 2) / columnWidthPx;
+
             sheet.addImage(imageId, {
-              tl: { col: photoColumnIdx + 0.1, row: rowNum - 1 + 0.08 },
-              ext: { width: 52, height: 62 },
+              tl: { col: photoColumnIdx + Math.min(0.2, leftInset), row: rowNum - 1 + 0.04 },
+              ext: { width: drawWidth, height: drawHeight },
               editAs: "oneCell",
             });
           } catch (err) {
@@ -241,21 +270,31 @@ export async function createWorkbook(
 
 export async function loadEmployeePhotos(employeeIds: number[]): Promise<Map<number, Uint8Array>> {
   const photoMap = new Map<number, Uint8Array>();
-  for (const id of employeeIds) {
+  const unique = [...new Set(employeeIds)];
+  if (unique.length === 0) return photoMap;
+
+  const { prisma } = await import("../db");
+  const chunkSize = 500;
+  for (let offset = 0; offset < unique.length; offset += chunkSize) {
+    const chunk = unique.slice(offset, offset + chunkSize);
+    let employees: { id: number; photoPath: string | null }[] = [];
     try {
-      const { prisma } = await import("../db");
-      const employee = await prisma.employee.findUnique({
-        where: { id },
-        select: { photoPath: true },
+      employees = await prisma.employee.findMany({
+        where: { id: { in: chunk } },
+        select: { id: true, photoPath: true },
       });
-      if (employee?.photoPath) {
-        const photo = await tryReadLocal(employee.photoPath);
-        if (photo && photo.length > 0) {
-          photoMap.set(id, new Uint8Array(photo));
-        }
-      }
     } catch {
-      // Continue next employee
+      continue;
+    }
+    // Read sequentially so a large export never spikes memory with hundreds of images at once.
+    for (const employee of employees) {
+      if (!employee.photoPath) continue;
+      try {
+        const photo = await tryReadLocal(employee.photoPath);
+        if (photo && photo.length > 0) photoMap.set(employee.id, new Uint8Array(photo));
+      } catch {
+        // Missing photo: the cell shows "Not Available".
+      }
     }
   }
   return photoMap;

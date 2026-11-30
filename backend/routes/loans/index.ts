@@ -17,7 +17,18 @@ import { calendarDate, loanSummary, parseMoney } from "../../lib/loans/accountin
 
 const date = z.string().refine(value => { try { calendarDate(value); return true; } catch { return false; } }, "Invalid date");
 const amount = z.string().regex(/^\d+(\.\d{1,2})?$/).transform(parseMoney).refine(n => n > 0 && n <= 100000000000, "Amount is outside the supported range");
-const create = z.object({ action: z.literal("CREATE"), employeeId: z.number().int().positive(), category: z.enum(["PERSONAL","EMERGENCY","MEDICAL","SALARY_ADVANCE","FESTIVAL_ADVANCE","OTHER"]), purpose: z.string().trim().min(3).max(2000), amount, tenure: z.number().int().min(1).max(600), applicationDate: date, firstDate: date, monthlyInstallment: amount.optional(), remarks: z.string().max(2000).optional() });
+const create = z.object({
+  action: z.literal("CREATE"),
+  employeeId: z.number().int().positive(),
+  category: z.string().trim().min(2).max(80),
+  purpose: z.string().trim().min(3).max(2000),
+  amount,
+  tenure: z.number().int().min(1).max(600),
+  applicationDate: date,
+  firstDate: date,
+  monthlyInstallment: amount.optional(),
+  remarks: z.string().max(2000).optional(),
+});
 const recover = z.object({ action: z.literal("REPAY"), loanId: z.number().int().positive(), amount, date, reference: z.string().trim().min(1).max(100), remarks: z.string().max(2000).optional() });
 const reversal = z.object({ action: z.literal("REVERSE"), loanId: z.number().int().positive(), repaymentId: z.number().int().positive(), reason: z.string().trim().min(1).max(2000) });
 const transition = z.object({ action: z.enum(["APPROVE","REJECT","DISBURSE"]), loanId: z.number().int().positive(), date, remarks: z.string().trim().min(1).max(2000) });
@@ -25,7 +36,7 @@ const transition = z.object({ action: z.enum(["APPROVE","REJECT","DISBURSE"]), l
 const editApplication = z.object({
   action: z.literal("EDIT_APPLICATION"),
   loanId: z.number().int().positive(),
-  category: z.enum(["PERSONAL","EMERGENCY","MEDICAL","SALARY_ADVANCE","FESTIVAL_ADVANCE","OTHER"]).optional(),
+  category: z.string().trim().min(2).max(80).optional(),
   purpose: z.string().trim().min(3).max(2000).optional(),
   amount: amount.optional(),
   tenure: z.number().int().min(1).max(600).optional(),

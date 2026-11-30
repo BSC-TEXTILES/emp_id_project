@@ -1,8 +1,23 @@
 "use client";
+
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import {
+  FileText,
+  UploadCloud,
+  CheckCircle,
+  Archive,
+  Eye,
+  Download,
+  History,
+  RotateCcw,
+  Edit,
+  FolderOpen,
+} from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { EmployeePicker, type PickedEmployee as EmployeeSummary } from "@/components/employees/employee-picker";
 
 type Document = {
   id: number;
@@ -10,7 +25,7 @@ type Document = {
   category: string;
   status: string;
   deletedAt: string | null;
-  loan: { id: number; reference: string; employee: { fullName: string; employeeCode: string } };
+  loan: { id: number; reference: string; employee: { id: number; fullName: string; employeeCode: string } };
   versions: {
     version: number;
     size: number;
@@ -21,22 +36,59 @@ type Document = {
   }[];
 };
 
+type LoanOption = {
+  id: number;
+  reference: string;
+  category: string;
+  principal: string;
+  status: string;
+};
+
+const DOCUMENT_CATEGORIES = [
+  "Application",
+  "Agreement",
+  "ID Proof",
+  "Salary Slip",
+  "Approval Letter",
+  "Promissory Note",
+  "Disbursement Receipt",
+  "Repayment Receipt",
+  "Other",
+];
+
+const money = (val: string | number) =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(val) / 100);
+
 export function LoanDocuments({ permissions }: { permissions: string[] }) {
+  const searchParams = useSearchParams();
   const [rows, setRows] = useState<Document[]>([]);
   const [q, setQ] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // Modals & form state
   const [replacement, setReplacement] = useState<Document | null>(null);
   const [editMeta, setEditMeta] = useState<Document | null>(null);
   const [historyDoc, setHistoryDoc] = useState<Document | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [previewDoc, setPreviewDoc] = useState<{ id: number; name: string; version?: number; mimeType?: string } | null>(null);
+
+  // Upload employee & loan linkage
+  const [selectedEmployee, setSelectedEmployee] = useState<EmployeeSummary | null>(null);
+  const [employeeLoans, setEmployeeLoans] = useState<LoanOption[]>([]);
+  const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
+  const [loadingLoans, setLoadingLoans] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const url = `/api/loan-documents?q=${encodeURIComponent(q)}${showArchived ? "&archived=1" : ""}`;
-      const r = await fetch(url);
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (showArchived) params.set("archived", "1");
+      const r = await fetch(`/api/loan-documents?${params.toString()}`);
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
       setRows(d.documents);
@@ -51,6 +103,58 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Load loans for chosen employee
+  const loadEmployeeLoans = useCallback(async (emp: EmployeeSummary | null, targetLoanId?: number) => {
+    if (!emp) {
+      setEmployeeLoans([]);
+      setSelectedLoanId(null);
+      return;
+    }
+    setLoadingLoans(true);
+    try {
+      const r = await fetch(`/api/loans?q=${encodeURIComponent(emp.employeeCode)}`);
+      const data = await r.json();
+      if (r.ok && Array.isArray(data.loans)) {
+        setEmployeeLoans(data.loans);
+        if (targetLoanId && data.loans.some((l: LoanOption) => l.id === targetLoanId)) {
+          setSelectedLoanId(targetLoanId);
+        } else if (data.loans.length > 0) {
+          setSelectedLoanId(data.loans[0].id);
+        } else {
+          setSelectedLoanId(null);
+        }
+      }
+    } catch {
+      setEmployeeLoans([]);
+    } finally {
+      setLoadingLoans(false);
+    }
+  }, []);
+
+  // Pre-select employee and loan from URL query params (e.g. from Attach Document action)
+  useEffect(() => {
+    const empId = searchParams.get("employeeId");
+    const lnId = searchParams.get("loanId");
+    if (empId) {
+      setUploadOpen(true);
+      fetch(`/api/employees/${empId}`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (data?.employee) {
+            const emp: EmployeeSummary = {
+              id: data.employee.id,
+              fullName: data.employee.fullName,
+              employeeCode: data.employee.employeeCode,
+              mobile: data.employee.mobile,
+            };
+            setSelectedEmployee(emp);
+            void loadEmployeeLoans(emp, lnId ? Number(lnId) : undefined);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [searchParams, loadEmployeeLoans]);
 
   async function openHistory(docId: number) {
     try {
@@ -92,61 +196,138 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
     }
   }
 
+  // Header statistics
+  const totalCount = rows.length;
+  const activeCount = rows.filter((r) => !r.deletedAt && r.status !== "ARCHIVED").length;
+  const archivedCount = rows.filter((r) => !!r.deletedAt || r.status === "ARCHIVED").length;
+
+  const filteredRows = rows.filter((r) => {
+    if (!categoryFilter) return true;
+    return r.category.toLowerCase() === categoryFilter.toLowerCase();
+  });
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Loan Documents</h1>
           <p className="text-sm text-slate-500">
-            Encrypted private repository for loan sanction letters, agreements, salary slips, and promissory notes
+            Encrypted repository for loan agreements, sanction letters, promissory notes, and salary slips
           </p>
         </div>
         {permissions.includes("loan_documents.delete") && (
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer bg-white px-3 py-1.5 rounded-lg border shadow-xs">
             <input
               type="checkbox"
               checked={showArchived}
               onChange={(e) => setShowArchived(e.target.checked)}
-              className="rounded border-slate-300"
+              className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
             />
             Show Archived Documents
           </label>
         )}
       </header>
 
-      <div className="card flex flex-wrap gap-3 p-4">
+      {/* Header Statistics Cards */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border bg-white p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Total Documents</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900">{totalCount}</p>
+          </div>
+          <span className="p-2.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
+            <FolderOpen className="h-5 w-5" />
+          </span>
+        </div>
+        <div className="rounded-xl border bg-white p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Active Documents</p>
+            <p className="mt-1 text-2xl font-bold text-emerald-700">{activeCount}</p>
+          </div>
+          <span className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <CheckCircle className="h-5 w-5" />
+          </span>
+        </div>
+        <div className="rounded-xl border bg-white p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Archived Documents</p>
+            <p className="mt-1 text-2xl font-bold text-slate-600">{archivedCount}</p>
+          </div>
+          <span className="p-2.5 rounded-lg bg-slate-50 text-slate-600 border border-slate-200">
+            <Archive className="h-5 w-5" />
+          </span>
+        </div>
+      </div>
+
+      {/* Toolbar: Search & Category Filter */}
+      <div className="card flex flex-wrap items-center gap-3 p-4">
         <input
           aria-label="Search documents"
-          className="rounded border p-2 flex-1"
-          placeholder="Search by employee name, employee ID, or loan reference..."
+          className="rounded border p-2 flex-1 min-w-[240px] text-sm"
+          placeholder="Search by employee name, ID (e.g. BSC-DVG-0001), or loan reference..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <button className="rounded border px-4 hover:bg-slate-50 font-medium text-sm" onClick={() => void load()}>
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          className="rounded border p-2 text-sm"
+        >
+          <option value="">All Categories</option>
+          {DOCUMENT_CATEGORIES.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+        <button
+          className="rounded border px-4 py-2 hover:bg-slate-50 font-medium text-sm transition"
+          onClick={() => void load()}
+        >
           Refresh
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-red-700">
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
-        </p>
+        </div>
       )}
 
+      {/* Upload New Document Collapsible Form */}
       {permissions.includes("loan_documents.upload") && (
-        <details open={!!replacement} className="card p-5 border-brand-200">
-          <summary className="cursor-pointer font-bold text-brand-900">
-            {replacement ? `Upload New Version for "${replacement.name}"` : "Upload New Loan Document"}
+        <details
+          open={uploadOpen || !!replacement}
+          onToggle={(e) => setUploadOpen((e.target as HTMLDetailsElement).open)}
+          className="card p-5 border-2 border-brand-100 shadow-sm"
+        >
+          <summary className="cursor-pointer font-bold text-brand-900 text-base flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <UploadCloud className="h-5 w-5 text-brand-700" />
+              {replacement ? `Upload New Version for "${replacement.name}"` : "Upload New Loan Document"}
+            </span>
           </summary>
+
           <form
             key={replacement?.id ?? "new"}
-            className="mt-4 grid gap-3 sm:grid-cols-2"
+            className="mt-4 space-y-4"
             onSubmit={async (e) => {
               e.preventDefault();
               setBusy(true);
               const form = e.currentTarget;
               const data = new FormData(form);
-              if (replacement) data.set("documentId", String(replacement.id));
+
+              if (replacement) {
+                data.set("documentId", String(replacement.id));
+                data.set("loanId", String(replacement.loan.id));
+              } else {
+                if (!selectedLoanId) {
+                  toast.error("Please select an employee and an active loan record");
+                  setBusy(false);
+                  return;
+                }
+                data.set("loanId", String(selectedLoanId));
+              }
+
               try {
                 const r = await fetch("/api/loan-documents", {
                   method: "POST",
@@ -158,6 +339,7 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
                 toast.success(replacement ? "New document version uploaded successfully" : "Loan document saved");
                 form.reset();
                 setReplacement(null);
+                setUploadOpen(false);
                 await load();
               } catch (err) {
                 toast.error((err as Error).message);
@@ -166,69 +348,110 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
               }
             }}
           >
-            <label className="text-xs font-semibold">
-              Loan Record ID
-              <input
-                required
-                name="loanId"
-                type="number"
-                min="1"
-                defaultValue={replacement?.loan.id}
-                readOnly={!!replacement}
-                className="block w-full rounded border p-2 mt-1"
-              />
-            </label>
-            <label className="text-xs font-semibold">
-              Document Title
-              <input
-                required
-                maxLength={200}
-                name="name"
-                defaultValue={replacement?.name}
-                className="block w-full rounded border p-2 mt-1"
-                placeholder="e.g. Loan Agreement Signed"
-              />
-            </label>
-            <label className="text-xs font-semibold">
-              Category
-              <select name="category" defaultValue={replacement?.category} className="block w-full rounded border p-2 mt-1">
-                {[
-                  "Application",
-                  "Agreement",
-                  "ID Proof",
-                  "Salary Slip",
-                  "Approval Letter",
-                  "Sanction Letter",
-                  "Repayment Agreement",
-                  "Declaration",
-                  "Other",
-                ].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs font-semibold">
-              File (PDF, JPG, PNG, DOC, DOCX up to 15 MB)
-              <input
-                required
-                type="file"
-                name="file"
-                accept="application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                className="block w-full p-2 mt-1 text-xs"
-              />
-            </label>
-            <label className="text-xs font-semibold sm:col-span-2">
-              Version Remarks / Description
-              <textarea
-                name="remarks"
-                maxLength={2000}
-                placeholder="Description of changes or document summary..."
-                className="block w-full rounded border p-2 mt-1"
-                rows={2}
-              />
-            </label>
-            <div className="sm:col-span-2 flex items-center gap-2 pt-2">
-              <Button disabled={busy} type="submit">
+            {/* Employee Picker & Linked Loan dropdown (when not replacing) */}
+            {!replacement ? (
+              <div className="grid gap-4 sm:grid-cols-2 bg-slate-50 p-4 rounded-xl border">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Select Employee <span className="text-rose-500">*</span>
+                  </label>
+                  <EmployeePicker
+                    selectedId={selectedEmployee?.id ?? null}
+                    selectedDisplay={selectedEmployee ? `${selectedEmployee.fullName} (${selectedEmployee.employeeCode})` : null}
+                    label=""
+                    onSelect={(emp) => {
+                      setSelectedEmployee(emp);
+                      void loadEmployeeLoans(emp);
+                    }}
+                    placeholder="Search borrower by name or ID..."
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Linked Loan <span className="text-rose-500">*</span>
+                  </label>
+                  {loadingLoans ? (
+                    <p className="text-xs text-slate-500 py-2">Loading employee loans...</p>
+                  ) : employeeLoans.length === 0 ? (
+                    <p className="text-xs text-amber-700 bg-amber-50 p-2 rounded border border-amber-200">
+                      {selectedEmployee ? "No loan records found for this employee." : "Select an employee to view their loans."}
+                    </p>
+                  ) : (
+                    <select
+                      value={selectedLoanId ?? ""}
+                      onChange={(e) => setSelectedLoanId(Number(e.target.value))}
+                      className="block w-full rounded border p-2 text-sm bg-white font-medium"
+                      required
+                    >
+                      {employeeLoans.map((ln) => (
+                        <option key={ln.id} value={ln.id}>
+                          {ln.reference} — {ln.category} ({money(ln.principal)}) [{ln.status}]
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900 border border-blue-200">
+                Uploading next version (<b>v{(replacement.versions[0]?.version ?? 0) + 1}</b>) for employee:{" "}
+                <b>{replacement.loan.employee.fullName} ({replacement.loan.employee.employeeCode})</b> — Loan Ref:{" "}
+                <b>{replacement.loan.reference}</b>
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">
+                Document Title <span className="text-rose-500">*</span>
+                <input
+                  required
+                  maxLength={200}
+                  name="name"
+                  defaultValue={replacement?.name}
+                  className="block w-full rounded border p-2 mt-1 text-sm"
+                  placeholder="e.g. Loan Agreement Signed"
+                />
+              </label>
+
+              <label className="text-xs font-semibold text-slate-700">
+                Category <span className="text-rose-500">*</span>
+                <select
+                  name="category"
+                  defaultValue={replacement?.category ?? "Agreement"}
+                  className="block w-full rounded border p-2 mt-1 text-sm bg-white"
+                >
+                  {DOCUMENT_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                File Attachment (PDF, JPG, JPEG, PNG, DOC, DOCX up to 15 MB) <span className="text-rose-500">*</span>
+                <input
+                  required
+                  type="file"
+                  name="file"
+                  accept="application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  className="block w-full p-2 mt-1 text-xs border rounded bg-white"
+                />
+              </label>
+
+              <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                Version Remarks / Description
+                <textarea
+                  name="remarks"
+                  maxLength={2000}
+                  placeholder="Sanction details, verification notes, or reason for revision..."
+                  className="block w-full rounded border p-2 mt-1 text-sm"
+                  rows={2}
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2 border-t">
+              <Button disabled={busy || (!replacement && !selectedLoanId)} type="submit">
                 {replacement ? "Save New Version" : "Upload Document"}
               </Button>
               {replacement && (
@@ -241,24 +464,29 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
         </details>
       )}
 
+      {/* Document List */}
       {loading ? (
-        <p className="p-4 text-slate-500">Loading documents…</p>
-      ) : rows.length === 0 ? (
-        <p className="p-4 text-slate-500">No matching loan documents found.</p>
+        <p className="p-8 text-center text-slate-500">Loading documents…</p>
+      ) : filteredRows.length === 0 ? (
+        <div className="card p-8 text-center text-slate-500">
+          <FileText className="mx-auto h-8 w-8 text-slate-300 mb-2" />
+          <p className="font-medium">No matching loan documents found.</p>
+        </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {rows.map((row) => (
-            <article key={row.id} className="card space-y-3 p-5 border hover:border-brand-300 transition">
+          {filteredRows.map((row) => (
+            <article key={row.id} className="card space-y-3 p-5 border hover:border-brand-300 transition shadow-xs">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="font-bold text-slate-900 text-base">{row.name}</h2>
-                  <p className="text-xs text-slate-600 font-medium">
-                    {row.loan.employee.fullName} ({row.loan.employee.employeeCode}) · Loan:{" "}
-                    <span className="font-mono">{row.loan.reference}</span>
+                  <p className="text-xs text-slate-600 font-medium mt-0.5">
+                    {row.loan.employee.fullName}{" "}
+                    <span className="font-mono font-bold text-brand-900">({row.loan.employee.employeeCode})</span>
+                    {" · "}Loan: <span className="font-mono font-semibold">{row.loan.reference}</span>
                   </p>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded text-xs font-bold ${
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                     row.deletedAt
                       ? "bg-slate-200 text-slate-700"
                       : row.status === "APPROVED"
@@ -272,50 +500,51 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
                 </span>
               </div>
 
-              <div className="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1 bg-slate-50 p-2.5 rounded">
-                <span>
-                  Category: <b>{row.category}</b>
-                </span>
-                <span>
-                  Current Version: <b>v{row.versions[0]?.version ?? 1}</b>
-                </span>
-                <span>
-                  Size: <b>{row.versions[0]?.size ? `${Math.round(row.versions[0].size / 1024)} KB` : "—"}</b>
-                </span>
+              <div className="text-xs text-slate-600 flex flex-wrap gap-x-4 gap-y-1 bg-slate-50 p-2.5 rounded-lg border">
+                <span>Category: <b>{row.category}</b></span>
+                <span>Version: <b className="font-mono">v{row.versions[0]?.version ?? 1}</b></span>
+                <span>Size: <b>{row.versions[0]?.size ? `${Math.round(row.versions[0].size / 1024)} KB` : "—"}</b></span>
+                <span>Type: <b>{row.versions[0]?.mimeType?.split("/")[1] ?? "file"}</b></span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1 border-t text-xs">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t text-xs">
                 {!row.deletedAt ? (
                   <>
-                    <a
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded border px-2.5 py-1 text-brand-800 hover:bg-brand-50 font-medium"
-                      href={`/api/loan-documents?id=${row.id}`}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewDoc({
+                          id: row.id,
+                          name: row.name,
+                          version: row.versions[0]?.version,
+                          mimeType: row.versions[0]?.mimeType,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded border px-2.5 py-1 text-brand-800 hover:bg-brand-50 font-medium"
                     >
-                      Preview
-                    </a>
+                      <Eye className="h-3.5 w-3.5" /> Preview
+                    </button>
                     <a
-                      className="rounded border px-2.5 py-1 text-slate-700 hover:bg-slate-50 font-medium"
+                      className="inline-flex items-center gap-1 rounded border px-2.5 py-1 text-slate-700 hover:bg-slate-50 font-medium"
                       href={`/api/loan-documents?id=${row.id}&download=1`}
                     >
-                      Download
+                      <Download className="h-3.5 w-3.5" /> Download
                     </a>
                     {permissions.includes("loan_documents.upload") && (
                       <>
                         <button
                           type="button"
-                          className="rounded border px-2.5 py-1 text-brand-700 hover:bg-brand-50 font-medium"
+                          className="inline-flex items-center gap-1 rounded border px-2.5 py-1 text-brand-700 hover:bg-brand-50 font-medium"
                           onClick={() => setEditMeta(row)}
                         >
-                          Edit Info
+                          <Edit className="h-3.5 w-3.5" /> Edit Info
                         </button>
                         <button
                           type="button"
-                          className="rounded border px-2.5 py-1 text-blue-700 hover:bg-blue-50 font-medium"
+                          className="inline-flex items-center gap-1 rounded border px-2.5 py-1 text-blue-700 hover:bg-blue-50 font-medium"
                           onClick={() => setReplacement(row)}
                         >
-                          New Version
+                          <UploadCloud className="h-3.5 w-3.5" /> New Version
                         </button>
                       </>
                     )}
@@ -351,24 +580,72 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
                   permissions.includes("loan_documents.delete") && (
                     <button
                       type="button"
-                      className="rounded bg-brand-700 px-3 py-1 text-white hover:bg-brand-800 font-medium text-xs"
+                      className="inline-flex items-center gap-1 rounded bg-brand-700 px-3 py-1 text-white hover:bg-brand-800 font-medium text-xs"
                       onClick={() => void change(row, "RESTORE")}
                     >
-                      Restore Document
+                      <RotateCcw className="h-3.5 w-3.5" /> Restore Document
                     </button>
                   )
                 )}
                 <button
                   type="button"
-                  className="text-brand-700 hover:underline font-medium text-xs ml-auto"
+                  className="inline-flex items-center gap-1 text-brand-700 hover:underline font-medium text-xs ml-auto"
                   onClick={() => void openHistory(row.id)}
                 >
-                  Version History ({row.versions.length})
+                  <History className="h-3.5 w-3.5" /> Version History ({row.versions.length})
                 </button>
               </div>
             </article>
           ))}
         </div>
+      )}
+
+      {/* Modal: Document Preview */}
+      {previewDoc && (
+        <Dialog open={!!previewDoc} onOpenChange={() => setPreviewDoc(null)}>
+          <DialogContent title={`Preview — ${previewDoc.name}`} className="max-w-4xl h-[85vh] flex flex-col p-4">
+            <div className="flex-1 w-full h-full rounded border overflow-hidden bg-slate-100 flex items-center justify-center">
+              {previewDoc.mimeType === "application/pdf" ? (
+                <iframe
+                  src={`/api/loan-documents?id=${previewDoc.id}${previewDoc.version ? `&version=${previewDoc.version}` : ""}`}
+                  className="w-full h-full border-0"
+                  title={previewDoc.name}
+                />
+              ) : previewDoc.mimeType?.startsWith("image/") ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/api/loan-documents?id=${previewDoc.id}${previewDoc.version ? `&version=${previewDoc.version}` : ""}`}
+                  alt={previewDoc.name}
+                  className="max-h-full max-w-full object-contain p-2"
+                />
+              ) : (
+                <div className="text-center p-8 space-y-3">
+                  <FileText className="mx-auto h-12 w-12 text-slate-400" />
+                  <p className="text-sm font-medium text-slate-700">
+                    Preview not directly viewable in browser ({previewDoc.mimeType})
+                  </p>
+                  <a
+                    href={`/api/loan-documents?id=${previewDoc.id}&download=1`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2 text-white text-xs font-semibold hover:bg-brand-800"
+                  >
+                    <Download className="h-4 w-4" /> Download File to View
+                  </a>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-between items-center pt-3 border-t">
+              <a
+                href={`/api/loan-documents?id=${previewDoc.id}&download=1`}
+                className="text-xs text-brand-700 hover:underline font-semibold"
+              >
+                Download Document
+              </a>
+              <Button variant="outline" size="sm" onClick={() => setPreviewDoc(null)}>
+                Close
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Modal: Edit Metadata */}
@@ -411,19 +688,9 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
               </label>
               <label className="block text-xs font-semibold">
                 Category
-                <select name="category" defaultValue={editMeta.category} className="block w-full rounded border p-2 mt-1">
-                  {[
-                    "Application",
-                    "Agreement",
-                    "ID Proof",
-                    "Salary Slip",
-                    "Approval Letter",
-                    "Sanction Letter",
-                    "Repayment Agreement",
-                    "Declaration",
-                    "Other",
-                  ].map((c) => (
-                    <option key={c}>{c}</option>
+                <select name="category" defaultValue={editMeta.category} className="block w-full rounded border p-2 mt-1 bg-white">
+                  {DOCUMENT_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
               </label>
@@ -450,7 +717,8 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
           <DialogContent title={`Version History — ${historyDoc.name}`} className="max-w-xl">
             <div className="space-y-3 max-h-[70vh] overflow-y-auto">
               <p className="text-xs text-slate-500">
-                Loan: <b>{historyDoc.loan.reference}</b> · Employee: <b>{historyDoc.loan.employee.fullName}</b>
+                Loan: <b>{historyDoc.loan.reference}</b> · Employee: <b>{historyDoc.loan.employee.fullName}</b> (
+                <span className="font-mono">{historyDoc.loan.employee.employeeCode}</span>)
               </p>
               <div className="divide-y border rounded-lg">
                 {historyDoc.versions.map((v) => (
@@ -464,14 +732,20 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
                     </div>
                     {v.remarks && <p className="text-slate-700 italic bg-white p-1.5 rounded border text-[11px]">{v.remarks}</p>}
                     <div className="flex items-center gap-3 pt-1">
-                      <a
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewDoc({
+                            id: historyDoc.id,
+                            name: `${historyDoc.name} (v${v.version})`,
+                            version: v.version,
+                            mimeType: v.mimeType,
+                          })
+                        }
                         className="text-brand-700 hover:underline font-medium"
-                        href={`/api/loan-documents?id=${historyDoc.id}&version=${v.version}`}
                       >
                         Preview v{v.version}
-                      </a>
+                      </button>
                       <a
                         className="text-slate-700 hover:underline font-medium"
                         href={`/api/loan-documents?id=${historyDoc.id}&version=${v.version}&download=1`}
