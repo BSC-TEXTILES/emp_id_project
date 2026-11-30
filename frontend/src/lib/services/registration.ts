@@ -189,6 +189,22 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
       },
     });
 
+    if (reg.bankName || reg.accountNumber) {
+      await tx.employeeBankDetail.create({
+        data: {
+          employeeId: employee.id,
+          bankName: reg.bankName || "Bank",
+          accountHolderName: reg.accountHolderName || reg.fullName,
+          accountNumberEncrypted: reg.accountNumber || "",
+          accountNumberMasked: reg.accountNumber ? `****${reg.accountNumber.slice(-4)}` : "",
+          ifscCode: reg.ifscCode || "",
+          branchName: reg.branch || null,
+          verificationStatus: "VERIFIED",
+          isSalaryAccount: true,
+        },
+      });
+    }
+
     const qr = await createQrToken(employee.id, actor.id, tx);
 
     await tx.employeeRegistration.update({

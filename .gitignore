@@ -16,6 +16,8 @@ backend/storage/
 storage/
 !storage/.gitkeep
 
+database/data/
+
 coverage/
 test-results/
 playwright-report/
