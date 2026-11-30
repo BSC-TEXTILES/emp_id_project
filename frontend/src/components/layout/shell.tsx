@@ -30,6 +30,7 @@ import {
   UsersRound,
   KeySquare,
   LayoutGrid,
+  UserX,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChangePasswordDialog } from "./change-password";
@@ -46,6 +47,7 @@ const NAV: NavItem[] = [
   { labelKey: "nav.dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
   { labelKey: "nav.registration", href: "/dashboard/registrations/new", icon: UserPlus, permission: "registrations.create" },
   { labelKey: "nav.pendingRegistrations", href: "/dashboard/registrations", icon: ClipboardList, permission: "registrations.view" },
+  { labelKey: "nav.rejectedRecords", href: "/dashboard/rejected-records", icon: UserX, permission: "registrations.view" },
   { labelKey: "nav.employees", href: "/dashboard/employees", icon: Users, permission: "employees.view" },
   { labelKey: "nav.documents", href: "/dashboard/documents", icon: FolderOpen, permission: "documents.view" },
   { labelKey: "nav.pfEsi", href: "/dashboard/pf-esi", icon: FileText, permission: "pf_esi.view" },

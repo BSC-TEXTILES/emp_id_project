@@ -6,6 +6,16 @@ import { randomToken, sha256 } from "./crypto";
 import { grantsToPermissionKeys, resolveGrants, type Grant } from "./modules";
 import { resolveDataScope, type DataScope } from "./data-scope";
 
+import {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+  ACCESS_TOKEN_TTL_SEC,
+  REFRESH_TOKEN_TTL_SEC,
+  createAccessToken,
+  registerRefreshToken,
+  revokeSessionTokens,
+} from "./jwt";
+
 export const SESSION_COOKIE = "bsc_session";
 
 const IDLE_MINUTES = Number(process.env.SESSION_IDLE_MINUTES ?? 30);
@@ -52,7 +62,7 @@ export async function createSession(userId: number): Promise<string> {
   const token = randomToken(32);
   const meta = await clientMeta();
   const now = new Date();
-  await prisma.session.create({
+  const createdSession = await prisma.session.create({
     data: {
       tokenHash: sha256(token),
       userId,
@@ -61,15 +71,59 @@ export async function createSession(userId: number): Promise<string> {
       ip: meta.ip,
       userAgent: meta.userAgent,
     },
+    include: {
+      user: { select: { email: true, role: { select: { code: true } } } },
+    },
   });
+
+  const familyId = randomToken(16);
+  const rawRefreshToken = randomToken(48);
+
+  registerRefreshToken({
+    rawToken: rawRefreshToken,
+    familyId,
+    userId,
+    sessionId: createdSession.id,
+  });
+
+  const accessToken = createAccessToken({
+    userId,
+    email: createdSession.user.email,
+    role: createdSession.user.role.code,
+    sessionId: createdSession.id,
+    familyId,
+  });
+
   const store = await cookies();
+  const isProd = process.env.NODE_ENV === "production";
+
+  // Session cookie
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isProd,
     path: "/",
     maxAge: Math.floor(SESSION_TTL_MS / 1000),
   });
+
+  // 15-Minute Short-Lived Access Token Cookie
+  store.set(ACCESS_TOKEN_COOKIE, accessToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isProd,
+    path: "/",
+    maxAge: ACCESS_TOKEN_TTL_SEC,
+  });
+
+  // Rotated Refresh Token Cookie (Strictly HttpOnly, Secure)
+  store.set(REFRESH_TOKEN_COOKIE, rawRefreshToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isProd,
+    path: "/",
+    maxAge: REFRESH_TOKEN_TTL_SEC,
+  });
+
   return token;
 }
 
@@ -77,9 +131,18 @@ export async function destroySession(): Promise<void> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (token) {
-    await prisma.session.deleteMany({ where: { tokenHash: sha256(token) } });
+    const existing = await prisma.session.findUnique({
+      where: { tokenHash: sha256(token) },
+      select: { id: true },
+    });
+    if (existing) {
+      revokeSessionTokens(existing.id);
+      await prisma.session.deleteMany({ where: { id: existing.id } });
+    }
   }
   store.delete(SESSION_COOKIE);
+  store.delete(ACCESS_TOKEN_COOKIE);
+  store.delete(REFRESH_TOKEN_COOKIE);
 }
 
 /**

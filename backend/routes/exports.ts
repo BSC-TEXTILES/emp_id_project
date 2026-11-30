@@ -5,7 +5,7 @@ import { requireApiUser, handler, HttpError } from "../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
 import { createCsv, csvResponse } from "../lib/exports/csv";
 import { createWorkbook, xlsxResponse, loadEmployeePhotos } from "../lib/exports/xlsx";
-import { createTablePdf, createProfilePdf, createEmployeeCardPdf } from "../lib/exports/pdf";
+import { createTablePdf, createProfilePdf, createEmployeeCardPdf, createRejectedRecordDossierPdf } from "../lib/exports/pdf";
 import { getSettings } from "../lib/settings";
 import { tryReadLocal } from "../lib/storage";
 import { generateQrPng, qrVerifyUrl, createQrToken } from "../lib/qr";
@@ -32,7 +32,9 @@ type Report =
   | "profile"
   | "registration-form"
   | "id-card"
-  | "checklist";
+  | "checklist"
+  | "rejected-record"
+  | "rejected-list";
 type Format = "csv" | "xlsx" | "pdf" | "zip";
 
 type Column = { header: string; key: string; width: number; numFmt?: string };
@@ -131,6 +133,59 @@ export const GET = handler(async (req: NextRequest) => {
   const settings = await getSettings();
 
   // Individual exports
+  if (report === "rejected-record") {
+    const regId = Number(p.get("id") || p.get("registrationId"));
+    if (!regId) throw new HttpError(422, "Select a registration record");
+    const reg = await prisma.employeeRegistration.findUnique({
+      where: { id: regId },
+      include: {
+        department: true,
+        section: true,
+        designation: true,
+        location: true,
+        reviewedBy: true,
+        documents: true,
+      },
+    });
+    if (!reg) throw new HttpError(404, "Rejected record not found");
+    const { assertRegistrationInScope } = await import("../lib/scope");
+    await assertRegistrationInScope(user, reg.id);
+
+    const pdf = await createRejectedRecordDossierPdf({
+      company: settings.companyName,
+      companyAddress: settings.companyAddress,
+      registration: {
+        referenceNo: reg.referenceNo,
+        fullName: reg.fullName,
+        fatherName: reg.fatherName,
+        motherName: reg.motherName,
+        mobile: reg.mobile,
+        email: reg.email,
+        dateOfBirth: reg.dateOfBirth ? formatDate(reg.dateOfBirth) : null,
+        gender: reg.gender,
+        currentAddress: reg.currentAddress,
+        permanentAddress: reg.permanentAddress,
+        location: reg.location?.name,
+        department: reg.department?.name,
+        section: reg.section?.name,
+        designation: reg.designation?.name,
+        createdAt: reg.createdAt.toISOString(),
+        reviewedAt: reg.reviewedAt ? reg.reviewedAt.toISOString() : null,
+        reviewedByName: reg.reviewedBy?.name,
+        rejectionReason: reg.hrRemarks,
+        documents: reg.documents.map((d) => ({ title: d.title, fileName: d.fileName })),
+      },
+    });
+
+    return new Response(new Uint8Array(pdf), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="${reg.referenceNo}-Rejection-Dossier.pdf"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
   if (report === "profile" || report === "registration-form" || report === "id-card" || report === "checklist") {
     const employeeId = Number(p.get("employeeId"));
     if (!employeeId) throw new HttpError(422, "Select an employee");
@@ -638,6 +693,70 @@ export const GET = handler(async (req: NextRequest) => {
     };
     title = "BSC Textiles — Employee Registration Queue Report";
     baseFilename = "BSC_Registration_Report";
+  } else if (report === "rejected-list") {
+    // Dedicated Rejected Records & Applications Audit Report
+    const where: Prisma.EmployeeRegistrationWhereInput = { statusCode: "REJECTED" };
+    const locationId = p.get("locationId");
+    if (locationId) where.locationId = Number(locationId);
+    const departmentId = p.get("departmentId");
+    if (departmentId) where.departmentId = Number(departmentId);
+    const { narrow: narrowReg, registrationWhereFor: regScope } = await import("../lib/scope");
+    narrowReg(where, regScope(user));
+
+    const from = p.get("from");
+    const to = p.get("to");
+    if (from || to) {
+      where.reviewedAt = {
+        ...(from ? { gte: new Date(from) } : {}),
+        ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+      };
+    }
+    const reason = p.get("reason");
+    if (reason) where.hrRemarks = { contains: reason };
+    const q = p.get("q")?.trim();
+    if (q) {
+      where.OR = [
+        { fullName: { contains: q } },
+        { fatherName: { contains: q } },
+        { mobile: { contains: q } },
+        { referenceNo: { contains: q } },
+        { hrRemarks: { contains: q } },
+      ];
+    }
+
+    const rows = await prisma.employeeRegistration.findMany({
+      where,
+      orderBy: { reviewedAt: "desc" },
+      take: MAX_ROWS,
+      include: { department: true, location: true, section: true, reviewedBy: true },
+    });
+
+    table = {
+      columns: [
+        { header: "Reference No", key: "referenceNo", width: 110 },
+        { header: "Candidate Name", key: "fullName", width: 130 },
+        { header: "Mobile Number", key: "mobile", width: 95 },
+        { header: "Location", key: "location", width: 95 },
+        { header: "Department", key: "department", width: 105 },
+        { header: "Submission Date", key: "createdAt", width: 90 },
+        { header: "Rejection Date", key: "reviewedAt", width: 100 },
+        { header: "Rejected By", key: "reviewedBy", width: 110 },
+        { header: "Rejection Reason", key: "hrRemarks", width: 180 },
+      ],
+      data: rows.map((r) => ({
+        referenceNo: r.referenceNo,
+        fullName: r.fullName,
+        mobile: r.mobile,
+        location: r.location?.name ?? "—",
+        department: r.department?.name ?? "—",
+        createdAt: formatDate(r.createdAt),
+        reviewedAt: r.reviewedAt ? formatDate(r.reviewedAt) : "—",
+        reviewedBy: r.reviewedBy?.name ?? "HR Administrator",
+        hrRemarks: r.hrRemarks || "Criteria not met",
+      })),
+    };
+    title = "BSC Textiles — Rejected Registrations Audit Report";
+    baseFilename = "BSC_Rejected_Records_Report";
   } else if (report === "documents") {
     // 9. Employee Document Status Report
     const rows = await loadFullEmployees(user, p);

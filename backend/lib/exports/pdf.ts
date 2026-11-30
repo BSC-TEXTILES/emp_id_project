@@ -288,6 +288,199 @@ export async function createProfilePdf(options: {
   return doc.save();
 }
 
+export async function createRejectedRecordDossierPdf(options: {
+  company: string;
+  companyAddress: string;
+  registration: {
+    referenceNo: string;
+    fullName: string;
+    fatherName: string;
+    motherName?: string | null;
+    mobile: string;
+    email?: string | null;
+    dateOfBirth?: string | null;
+    gender?: string | null;
+    currentAddress: string;
+    permanentAddress?: string | null;
+    location?: string | null;
+    department?: string | null;
+    section?: string | null;
+    designation?: string | null;
+    createdAt: string;
+    reviewedAt?: string | null;
+    reviewedByName?: string | null;
+    rejectionReason?: string | null;
+    documents?: { title: string; fileName: string }[];
+  };
+}): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const width = 595;
+  const height = 842;
+  const margin = 36;
+  const page = doc.addPage([width, height]);
+  const reg = options.registration;
+
+  const navy = rgb(0.04, 0.14, 0.25);
+  const red = rgb(0.82, 0.08, 0.12);
+  const lightRed = rgb(0.99, 0.94, 0.94);
+  const borderRed = rgb(0.94, 0.76, 0.76);
+  const muted = rgb(0.4, 0.46, 0.54);
+  const borderLight = rgb(0.88, 0.91, 0.95);
+
+  // Top Navy Header Banner
+  page.drawRectangle({ x: 0, y: height - 68, width, height: 68, color: navy });
+  page.drawText(options.company.toUpperCase(), {
+    x: margin,
+    y: height - 30,
+    size: 14,
+    font: bold,
+    color: rgb(1, 1, 1),
+  });
+  page.drawText("OFFICIAL EMPLOYEE REGISTRATION REJECTION DOSSIER", {
+    x: margin,
+    y: height - 48,
+    size: 9,
+    font: bold,
+    color: rgb(0.82, 0.89, 1),
+  });
+  const generatedStamp = `Ref: ${reg.referenceNo}  |  Generated: ${new Date().toLocaleDateString("en-IN")}`;
+  page.drawText(generatedStamp, {
+    x: width - margin - font.widthOfTextAtSize(generatedStamp, 8),
+    y: height - 30,
+    size: 8,
+    font,
+    color: rgb(0.82, 0.89, 1),
+  });
+
+  // Rejection Status Alert Box
+  let y = height - 90;
+  const boxW = width - margin * 2;
+  page.drawRectangle({
+    x: margin,
+    y: y - 56,
+    width: boxW,
+    height: 56,
+    color: lightRed,
+    borderColor: borderRed,
+    borderWidth: 1,
+  });
+
+  page.drawText("CURRENT STATUS: REJECTED", {
+    x: margin + 12,
+    y: y - 18,
+    size: 10,
+    font: bold,
+    color: red,
+  });
+
+  const rejDate = reg.reviewedAt ? new Date(reg.reviewedAt).toLocaleString("en-IN") : "Recorded";
+  const rejBy = reg.reviewedByName || "Authorized HR Administrator";
+  page.drawText(`Rejection Timestamp: ${rejDate}    |    Reviewed By: ${rejBy}`, {
+    x: margin + 12,
+    y: y - 32,
+    size: 8,
+    font,
+    color: muted,
+  });
+
+  const reasonSnippet = `Reason: ${reg.rejectionReason || "Verification criteria not met"}`;
+  page.drawText(reasonSnippet.length > 95 ? `${reasonSnippet.slice(0, 92)}...` : reasonSnippet, {
+    x: margin + 12,
+    y: y - 46,
+    size: 8.5,
+    font: bold,
+    color: red,
+  });
+
+  y -= 74;
+
+  // Candidate Details Section
+  const sections: { title: string; rows: [string, string][] }[] = [
+    {
+      title: "CANDIDATE IDENTIFICATION & CONTACT INFORMATION",
+      rows: [
+        ["Reference Number", reg.referenceNo],
+        ["Full Name", reg.fullName],
+        ["Father's Name", reg.fatherName],
+        ["Mother's Name", reg.motherName || "—"],
+        ["Date of Birth", reg.dateOfBirth || "—"],
+        ["Gender", reg.gender || "—"],
+        ["Mobile Number", reg.mobile],
+        ["Email Address", reg.email || "—"],
+        ["Present Address", reg.currentAddress || "—"],
+        ["Permanent Address", reg.permanentAddress || reg.currentAddress || "—"],
+      ],
+    },
+    {
+      title: "APPLICATION & POSITION APPLIED DETAILS",
+      rows: [
+        ["Showroom Location", reg.location || "—"],
+        ["Department", reg.department || "—"],
+        ["Section / Subsection", reg.section || "—"],
+        ["Designation Applied", reg.designation || "—"],
+        ["Initial Submission Date", reg.createdAt ? new Date(reg.createdAt).toLocaleDateString("en-IN") : "—"],
+      ],
+    },
+  ];
+
+  for (const sec of sections) {
+    page.drawRectangle({ x: margin, y: y - 16, width: boxW, height: 18, color: rgb(0.94, 0.96, 0.99) });
+    page.drawText(sec.title, { x: margin + 8, y: y - 11, size: 8, font: bold, color: navy });
+    y -= 26;
+
+    for (const [label, val] of sec.rows) {
+      page.drawText(label, { x: margin + 8, y, size: 8, font, color: muted });
+      const safeVal = val.length > 75 ? `${val.slice(0, 72)}...` : val;
+      page.drawText(safeVal, { x: margin + 160, y, size: 8, font: bold, color: navy });
+      page.drawLine({ start: { x: margin, y: y - 3 }, end: { x: margin + boxW, y: y - 3 }, thickness: 0.3, color: borderLight });
+      y -= 14;
+    }
+    y -= 8;
+  }
+
+  // Attached Documents Summary
+  if (reg.documents && reg.documents.length > 0) {
+    page.drawRectangle({ x: margin, y: y - 16, width: boxW, height: 18, color: rgb(0.94, 0.96, 0.99) });
+    page.drawText("ATTACHED SUPPORTING DOCUMENTS", { x: margin + 8, y: y - 11, size: 8, font: bold, color: navy });
+    y -= 26;
+    for (const docItem of reg.documents.slice(0, 4)) {
+      page.drawText(`- ${docItem.title}: ${docItem.fileName}`, { x: margin + 8, y, size: 7.5, font, color: navy });
+      y -= 13;
+    }
+  }
+
+  // Official Signature Block
+  y = 100;
+  page.drawLine({ start: { x: margin, y }, end: { x: margin + 180, y }, thickness: 0.8, color: muted });
+  page.drawText("HR Reviewer / Authority Signature", { x: margin, y: y - 12, size: 7.5, font: bold, color: navy });
+  page.drawText(`Name: ${rejBy}`, { x: margin, y: y - 22, size: 7, font, color: muted });
+
+  page.drawLine({ start: { x: width - margin - 180, y }, end: { x: width - margin, y }, thickness: 0.8, color: muted });
+  page.drawText("BSC Textiles Compliance & Audit Seal", { x: width - margin - 180, y: y - 12, size: 7.5, font: bold, color: navy });
+  page.drawText("Statutory HR Audit Dossier", { x: width - margin - 180, y: y - 22, size: 7, font, color: muted });
+
+  // Confidential Footer
+  page.drawLine({ start: { x: margin, y: 36 }, end: { x: width - margin, y: 36 }, thickness: 0.5, color: borderLight });
+  page.drawText(`${options.company} — Official Rejection Audit Dossier (Confidential)`, {
+    x: margin,
+    y: 22,
+    size: 7,
+    font,
+    color: muted,
+  });
+  page.drawText("Page 1 of 1", {
+    x: width - margin - 45,
+    y: 22,
+    size: 7,
+    font,
+    color: muted,
+  });
+
+  return doc.save();
+}
+
 export async function createEmployeeCardPdf(options: {
   company: string;
   side?: "front" | "back" | "both";

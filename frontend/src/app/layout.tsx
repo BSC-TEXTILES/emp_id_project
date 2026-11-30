@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import { getI18n } from "@/lib/i18n/server";
 import { I18nProvider } from "@/components/i18n/i18n-provider";
+import { TokenRefreshProvider } from "@/components/auth/token-refresh-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <I18nProvider locale={locale} messages={messages}>
           {children}
         </I18nProvider>
+        <TokenRefreshProvider />
         <Toaster position="top-right" richColors closeButton />
       </body>
     </html>
