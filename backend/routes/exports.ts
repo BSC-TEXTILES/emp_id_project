@@ -40,6 +40,29 @@ type Format = "csv" | "xlsx" | "pdf" | "zip";
 type Column = { header: string; key: string; width: number; numFmt?: string };
 
 const MAX_ROWS = 10000;
+const NOT_AVAILABLE = "Not Available";
+
+/** Reports whose rows are one employee per line: these get identity, photo and address columns in Excel. */
+const EMPLOYEE_REPORTS = new Set(["personal", "idcard", "id-card-details", "joining", "documents", "pf-esi", "bank-verification"]);
+
+/** Complete saved address (structured present, then permanent, then the legacy free-text field). */
+function employeeAddress(employee: Record<string, unknown>): string {
+  const present = composeAddress(readAddress(employee, "present"));
+  const permanent = composeAddress(readAddress(employee, "permanent"));
+  const legacy = typeof employee.currentAddress === "string" ? employee.currentAddress.trim() : "";
+  return present || permanent || legacy || NOT_AVAILABLE;
+}
+
+/** Shared Excel identity block: real photo, ID, name, mobile, full address and branch. */
+const identityColumns: Column[] = [
+  { header: "Employee Photo", key: "photo", width: 14 },
+  { header: "Employee ID", key: "employeeCode", width: 18 },
+  { header: "Employee Name", key: "fullName", width: 24 },
+  { header: "Mobile Number", key: "mobile", width: 16, numFmt: "@" },
+  { header: "Complete Address", key: "fullAddress", width: 42 },
+  { header: "Branch / Location", key: "location", width: 20 },
+];
+const identityKeys = new Set(["employeeCode", "fullName", "mobile", "location", "photo", "fullAddress"]);
 
 function buildEmployeeWhere(user: SessionUser, p: URLSearchParams): Prisma.EmployeeWhereInput {
   const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
@@ -928,6 +951,8 @@ export const GET = handler(async (req: NextRequest) => {
           { header: "Employee Photograph", key: "photo", width: 16 },
           { header: "Employee ID", key: "employeeCode", width: 18 },
           { header: "Employee Name", key: "fullName", width: 24 },
+          { header: "Mobile Number", key: "mobile", width: 16, numFmt: "@" },
+          { header: "Complete Address", key: "fullAddress", width: 42 },
           { header: "Store Location", key: "location", width: 22 },
           { header: "Department", key: "department", width: 22 },
           { header: "Section", key: "section", width: 20 },
@@ -939,11 +964,13 @@ export const GET = handler(async (req: NextRequest) => {
           { header: "Experience", key: "bscExperience", width: 26, numFmt: "@" },
           { header: "QR Code", key: "qrCode", width: 16 },
         ],
-        rows: table.data.map((r) => ({
+        rows: table.data.map((r, idx) => ({
           serialNumber: r.serialNumber,
           photo: "",
           employeeCode: r.employeeCode,
           fullName: r.fullName,
+          mobile: rows[idx].mobile || NOT_AVAILABLE,
+          fullAddress: employeeAddress(rows[idx] as unknown as Record<string, unknown>),
           location: r.location,
           department: r.department,
           section: r.section,
@@ -967,8 +994,11 @@ export const GET = handler(async (req: NextRequest) => {
       const sheet3 = {
         name: "Documents Summary",
         columns: [
+          { header: "Employee Photo", key: "photo", width: 14 },
           { header: "Employee ID", key: "employeeCode", width: 16 },
           { header: "Full Name", key: "fullName", width: 24 },
+          { header: "Mobile Number", key: "mobile", width: 16, numFmt: "@" },
+          { header: "Complete Address", key: "fullAddress", width: 42 },
           { header: "Department", key: "department", width: 22 },
           { header: "Location", key: "location", width: 22 },
           { header: "Total Uploaded", key: "totalDocs", width: 18 },
@@ -979,26 +1009,35 @@ export const GET = handler(async (req: NextRequest) => {
         rows: rows.map((r) => {
           const uniqueCats = new Set(r.documents.map((d) => d.categoryId)).size;
           return {
+            photo: "",
             employeeCode: r.employeeCode,
             fullName: r.fullName,
+            mobile: r.mobile || NOT_AVAILABLE,
+            fullAddress: employeeAddress(r as unknown as Record<string, unknown>),
             department: r.department?.name ?? "",
-            location: r.location?.name ?? "",
+            location: r.location?.name ?? NOT_AVAILABLE,
             totalDocs: r.documents.length,
             verifiedDocs: r.documents.filter((d) => d.verificationStatus === "VERIFIED").length,
             pendingDocs: r.documents.filter((d) => d.verificationStatus === "PENDING").length,
             missingCategories: Math.max(0, categoriesCount - uniqueCats),
           };
         }),
-        rowHeight: 24,
-        freezeCols: 2,
+        photoColumnKey: "photo",
+        photoData,
+        rowHeight: 62,
+        freezeCols: 3,
       };
 
       // Sheet 4: Employment & Statutory Details
       const sheet4 = {
         name: "Employment & Statutory",
         columns: [
+          { header: "Employee Photo", key: "photo", width: 14 },
           { header: "Employee ID", key: "employeeCode", width: 16 },
           { header: "Full Name", key: "fullName", width: 24 },
+          { header: "Mobile Number", key: "mobile", width: 16, numFmt: "@" },
+          { header: "Complete Address", key: "fullAddress", width: 42 },
+          { header: "Branch / Location", key: "location", width: 22 },
           { header: "Joining Date", key: "joiningDate", width: 16 },
           { header: "Employment Type", key: "employmentType", width: 18 },
           { header: "Status", key: "status", width: 16 },
@@ -1012,9 +1051,13 @@ export const GET = handler(async (req: NextRequest) => {
           { header: "IFSC Code", key: "ifscCode", width: 16 },
           { header: "Branch Name", key: "branch", width: 20 },
         ],
-        rows: table.data.map((r) => ({
+        rows: table.data.map((r, idx) => ({
+          photo: "",
           employeeCode: r.employeeCode,
           fullName: r.fullName,
+          mobile: rows[idx].mobile || NOT_AVAILABLE,
+          fullAddress: employeeAddress(rows[idx] as unknown as Record<string, unknown>),
+          location: rows[idx].location?.name || NOT_AVAILABLE,
           joiningDate: r.joiningDate,
           employmentType: r.employmentType,
           status: r.status,
@@ -1028,8 +1071,10 @@ export const GET = handler(async (req: NextRequest) => {
           ifscCode: r.ifscCode,
           branch: r.branch,
         })),
-        rowHeight: 24,
-        freezeCols: 2,
+        photoColumnKey: "photo",
+        photoData,
+        rowHeight: 62,
+        freezeCols: 3,
       };
 
       const buffer = await createWorkbook([sheet1, sheet2, sheet3, sheet4], {
@@ -1039,16 +1084,37 @@ export const GET = handler(async (req: NextRequest) => {
       return xlsxResponse(buffer, `${baseFilename}_${dateStamp}.xlsx`);
     }
 
-    // Single-sheet report for other sections
+    // Single-sheet report for other sections. Employee reports get the real photograph,
+    // Employee ID, name, mobile, complete saved address and branch before their own fields.
+    const withIdentity = EMPLOYEE_REPORTS.has(report);
+    const columns = withIdentity
+      ? [...identityColumns, ...table.columns.filter((c) => !identityKeys.has(c.key))]
+      : table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width, numFmt: c.numFmt }));
+    const data = withIdentity
+      ? table.data.map((row, idx) => {
+          const employee = rows[idx];
+          return {
+            photo: photosById.has(employee.id) ? "" : NOT_AVAILABLE,
+            employeeCode: employee.employeeCode,
+            fullName: employee.fullName,
+            mobile: employee.mobile || NOT_AVAILABLE,
+            fullAddress: employeeAddress(employee as unknown as Record<string, unknown>),
+            location: employee.location?.name || NOT_AVAILABLE,
+            ...row,
+          };
+        })
+      : table.data;
+
     const buffer = await createWorkbook(
       [
         {
           name: title.slice(0, 28),
-          columns: table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width })),
-          rows: table.data,
-          photoColumnKey: report.includes("idcard") ? "photoStatus" : undefined,
-          photoData,
-          rowHeight: report.includes("idcard") ? 65 : 24,
+          columns,
+          rows: data,
+          photoColumnKey: withIdentity ? "photo" : undefined,
+          photoData: withIdentity ? photoData : undefined,
+          rowHeight: withIdentity ? 62 : 24,
+          freezeCols: withIdentity ? 3 : undefined,
         },
       ],
       { title, company: settings.companyName },

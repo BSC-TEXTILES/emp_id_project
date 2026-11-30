@@ -216,17 +216,27 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
             Encrypted repository for loan agreements, sanction letters, promissory notes, and salary slips
           </p>
         </div>
-        {permissions.includes("loan_documents.delete") && (
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer bg-white px-3 py-1.5 rounded-lg border shadow-xs">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-              className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-            />
-            Show Archived Documents
-          </label>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {permissions.includes("loan_documents.view") && (
+            <a
+              className="inline-flex items-center gap-2 rounded-lg bg-brand-700 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-800"
+              href={`/api/loan-documents?format=xlsx${q ? `&q=${encodeURIComponent(q)}` : ""}${showArchived ? "&archived=1" : ""}`}
+            >
+              <Download className="h-4 w-4" /> Export Excel
+            </a>
+          )}
+          {permissions.includes("loan_documents.delete") && (
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer bg-white px-3 py-1.5 rounded-lg border shadow-xs">
+              <input
+                type="checkbox"
+                checked={showArchived}
+                onChange={(e) => setShowArchived(e.target.checked)}
+                className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              />
+              Show Archived Documents
+            </label>
+          )}
+        </div>
       </header>
 
       {/* Header Statistics Cards */}

@@ -4,13 +4,98 @@ import { can } from "../../lib/auth";
 import { handler, requireApiUser, HttpError, json } from "../../lib/http";
 import { assertEmployeeIdInScope, employeeWhereFor } from "../../lib/scope";
 import { saveUploadedFile, readStoredFile, deleteStoredFile, ALLOWED_DOC_TYPES } from "../../lib/storage";
+import { createWorkbook, xlsxResponse, loadEmployeePhotos } from "../../lib/exports/xlsx";
+import { composeAddress, readAddress } from "../../lib/address";
 const positive=z.coerce.number().int().positive();
+const NOT_AVAILABLE = "Not Available";
 export const GET=handler(async req=>{
  const user=await requireApiUser();
  const managed=can(user,"loan_documents.view");
  if(!managed&&!can(user,"employee.self_service"))throw new HttpError(403,"Document access is not permitted");
  const where=employeeWhereFor(user);
  if(!managed){const account=await prisma.user.findUnique({where:{id:user.id},select:{employee:{select:{id:true}}}});where.id=account?.employee?.id??-1;}
+
+ if (req.nextUrl.searchParams.get('format') === 'xlsx') {
+  if (!managed) throw new HttpError(403, 'Exporting the loan document register requires loan document access');
+  const q = req.nextUrl.searchParams.get('q')?.trim();
+  const exportArchived = req.nextUrl.searchParams.get('archived') === '1';
+  const documents = await prisma.loanDocument.findMany({
+    where: {
+      ...(exportArchived ? { deletedAt: { not: null } } : { deletedAt: null }),
+      loan: { employee: where, ...(q ? { OR: [{ reference: { contains: q } }, { employee: { fullName: { contains: q } } }, { employee: { employeeCode: { contains: q } } }] } : {}) },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 10000,
+    include: {
+      loan: { include: { employee: { include: { location: true } } } },
+      versions: { orderBy: { version: 'desc' }, take: 1 },
+    },
+  });
+
+  const photos = await loadEmployeePhotos([...new Set(documents.map(d => d.loan.employeeId))]);
+  const photoData = new Map<number, Uint8Array>();
+  const rows = documents.map((doc, idx) => {
+    const employee = doc.loan.employee;
+    const photo = photos.get(employee.id);
+    if (photo) photoData.set(idx + 1, photo);
+    const address = composeAddress(readAddress(employee as unknown as Record<string, unknown>, 'present'))
+      || composeAddress(readAddress(employee as unknown as Record<string, unknown>, 'permanent'))
+      || employee.currentAddress?.trim()
+      || NOT_AVAILABLE;
+    const version = doc.versions[0];
+    return {
+      photo: '',
+      employeeCode: employee.employeeCode,
+      fullName: employee.fullName,
+      mobile: employee.mobile || NOT_AVAILABLE,
+      fullAddress: address,
+      location: employee.location?.name || NOT_AVAILABLE,
+      loanReference: doc.loan.reference,
+      documentName: doc.name,
+      category: doc.category,
+      status: doc.deletedAt ? 'ARCHIVED' : doc.status,
+      versionNumber: version?.version ?? 1,
+      fileType: version?.mimeType ?? NOT_AVAILABLE,
+      sizeKb: version ? Math.round(version.size / 1024) : 0,
+      uploadedOn: version ? version.createdAt.toISOString().slice(0, 10) : NOT_AVAILABLE,
+    };
+  });
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  return xlsxResponse(
+    await createWorkbook(
+      [
+        {
+          name: 'Loan Documents',
+          columns: [
+            { header: 'Employee Photo', key: 'photo', width: 14 },
+            { header: 'Employee ID', key: 'employeeCode', width: 18 },
+            { header: 'Employee Name', key: 'fullName', width: 24 },
+            { header: 'Mobile Number', key: 'mobile', width: 16, numFmt: '@' },
+            { header: 'Complete Address', key: 'fullAddress', width: 42 },
+            { header: 'Branch / Location', key: 'location', width: 20 },
+            { header: 'Loan Reference', key: 'loanReference', width: 22 },
+            { header: 'Document Title', key: 'documentName', width: 30 },
+            { header: 'Category', key: 'category', width: 18 },
+            { header: 'Status', key: 'status', width: 14 },
+            { header: 'Version', key: 'versionNumber', width: 10 },
+            { header: 'File Type', key: 'fileType', width: 20 },
+            { header: 'File Size (KB)', key: 'sizeKb', width: 14 },
+            { header: 'Uploaded On', key: 'uploadedOn', width: 16, numFmt: '@' },
+          ],
+          rows,
+          photoColumnKey: 'photo',
+          photoData,
+          rowHeight: 62,
+          freezeCols: 3,
+        },
+      ],
+      { title: 'BSC Textiles — Loan Documents Register', company: 'BSC Textiles' },
+    ),
+    `BSC-Loan-Documents-${stamp}.xlsx`,
+  );
+ }
+
  const id=req.nextUrl.searchParams.get('id');
  const showArchived = req.nextUrl.searchParams.get('archived') === '1' && managed;
  if(id){

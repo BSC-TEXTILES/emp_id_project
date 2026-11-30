@@ -51,7 +51,7 @@ const employeeColumns = [
   { header: "Employee Name", key: "Employee Name", width: 22 },
   { header: "Mobile Number", key: "Mobile Number", width: 16, numFmt: "@" },
   { header: "Complete Address", key: "Address", width: 40 },
-  { header: "Branch / Location", key: "Location", width: 18 },
+  { header: "Branch / Location", key: "Location", width: 20 },
   { header: "Photo Status", key: "Photo Status", width: 14 },
 ];
 
@@ -192,10 +192,10 @@ export const GET = handler(async (req) => {
       "Employee Display": empDisplay,
       "Employee ID": l.employee.employeeCode,
       "Employee Name": l.employee.fullName,
-      "Mobile Number": l.employee.mobile,
+      "Mobile Number": l.employee.mobile || NOT_AVAILABLE,
       Department: l.employee.department?.name ?? "",
       Designation: l.employee.designation?.name ?? "",
-      Location: l.employee.location?.name ?? "",
+      Location: l.employee.location?.name || NOT_AVAILABLE,
       "Loan Category": l.category,
       "Loan Purpose": l.purpose,
       "Application Date": iso(l.applicationDate),
