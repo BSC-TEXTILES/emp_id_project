@@ -36,6 +36,7 @@ import { ChangePasswordDialog } from "./change-password";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { RealtimeListener } from "@/components/realtime/realtime-listener";
 
 type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string };
 
@@ -237,6 +238,7 @@ export function Shell({
         <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">{children}</main>
       </div>
 
+      <RealtimeListener />
       <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
     </div>
   );

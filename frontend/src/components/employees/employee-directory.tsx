@@ -546,14 +546,27 @@ export function EmployeeDirectory({
 
 function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
   const [failed, setFailed] = useState(false);
+  const [cacheBuster, setCacheBuster] = useState<number>(Date.now());
   const imgRef = useRef<HTMLImageElement>(null);
   const size = large ? "h-14 w-12" : "h-9 w-9";
+
+  useEffect(() => {
+    function onRealtime(e: Event) {
+      const custom = e as CustomEvent<{ type: string; payload: { id?: number; timestamp?: number } }>;
+      if (custom.detail?.type === "EMPLOYEE_PHOTO_UPDATED" && custom.detail?.payload?.id === row.id) {
+        setFailed(false);
+        setCacheBuster(custom.detail.payload.timestamp ?? Date.now());
+      }
+    }
+    window.addEventListener("bsc:realtime", onRealtime);
+    return () => window.removeEventListener("bsc:realtime", onRealtime);
+  }, [row.id]);
 
   useEffect(() => {
     if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth === 0) {
       setFailed(true);
     }
-  }, [row.id]);
+  }, [row.id, cacheBuster]);
 
   if (!row.photoPath || failed) {
     return (
@@ -566,7 +579,7 @@ function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img
       ref={imgRef}
-      src={`/api/employees/${row.id}/photo`}
+      src={`/api/employees/${row.id}/photo?t=${cacheBuster}`}
       alt={row.fullName}
       onError={() => setFailed(true)}
       className={cn("shrink-0 rounded-md border border-slate-200 object-cover", size)}

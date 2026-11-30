@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Barcode,
   Building2,
@@ -65,6 +65,18 @@ export function IdentityCardPreview({
   const [selectedTag, setSelectedTag] = useState<string>(
     employee.department ? `BSC ${employee.department.toUpperCase()}` : "BSC TECH TEAM"
   );
+  const [photoTime, setPhotoTime] = useState(Date.now());
+
+  useEffect(() => {
+    function onRealtime(e: Event) {
+      const custom = e as CustomEvent<{ type: string; payload: { id?: number; timestamp?: number } }>;
+      if (custom.detail?.type === "EMPLOYEE_PHOTO_UPDATED" && custom.detail?.payload?.id === employee.id) {
+        setPhotoTime(custom.detail.payload.timestamp ?? Date.now());
+      }
+    }
+    window.addEventListener("bsc:realtime", onRealtime);
+    return () => window.removeEventListener("bsc:realtime", onRealtime);
+  }, [employee.id]);
 
   const activeLanyard = LANYARD_OPTIONS.find((l) => l.id === selectedLanyard) ?? LANYARD_OPTIONS[0];
 
@@ -150,7 +162,7 @@ export function IdentityCardPreview({
               <div className="relative h-[28mm] w-[24mm] overflow-hidden rounded-xl border-2 border-[#082c4c] bg-slate-100 shadow-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/api/employees/${employee.id}/photo?t=${Date.now()}`}
+                  src={`/api/employees/${employee.id}/photo?t=${photoTime}`}
                   alt={employee.fullName}
                   className="h-full w-full object-cover"
                 />

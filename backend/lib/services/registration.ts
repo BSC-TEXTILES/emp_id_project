@@ -4,6 +4,7 @@ import { generateEmployeeCode, reserveManualEmployeeCode } from "../employee-cod
 import { createQrToken } from "../qr";
 import { getSettings } from "../settings";
 import { notifyRoles, writeAudit, HR_ROLES } from "../audit";
+import { broadcast } from "../realtime";
 import type { SessionUser } from "../auth";
 
 export type ReviewInput = {
@@ -62,6 +63,9 @@ export async function reviewRegistration(registrationId: number, actor: SessionU
       ip,
     }),
   ]);
+
+  broadcast("REGISTRATION_STATUS_CHANGED", { id: registrationId, status: statusCode });
+  broadcast("METRICS_UPDATED", {});
 
   return { status: statusCode };
 }
@@ -255,6 +259,15 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
         link: `/dashboard/employees/${employee.id}`,
       })),
     });
+
+    broadcast("EMPLOYEE_CREATED", {
+      id: employee.id,
+      employeeCode,
+      fullName: employee.fullName,
+      locationId: employee.locationId,
+    });
+    broadcast("REGISTRATION_STATUS_CHANGED", { id: registrationId, status: "APPROVED" });
+    broadcast("METRICS_UPDATED", {});
 
     return { employeeId: employee.id, employeeCode, qrToken: qr.token };
   });

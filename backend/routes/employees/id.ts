@@ -7,6 +7,7 @@ import { encryptSecret, decryptSecret, maskAccount, maskAadhaar, maskPan } from 
 import { HR_ROLES, logActivity, notifyRoles, writeAudit } from "../../lib/audit";
 import { resolveOrgAssignment } from "../../lib/org";
 import { resolveAddressPayload } from "../../lib/services/address-payload";
+import { broadcast } from "../../lib/realtime";
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.view");
@@ -263,6 +264,14 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     }),
   ]);
 
+  broadcast("EMPLOYEE_UPDATED", {
+    id: updated.id,
+    employeeCode: updated.employeeCode,
+    fullName: updated.fullName,
+    locationId: updated.locationId,
+  });
+  broadcast("METRICS_UPDATED", {});
+
   return json({ id: updated.id, employeeCode: updated.employeeCode });
 });
 
@@ -309,6 +318,13 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
     details: `Deleted employee ${employee.employeeCode} (${employee.fullName})`,
     ip: clientIp(req),
   });
+
+  broadcast("EMPLOYEE_DELETED", {
+    id: employeeId,
+    employeeCode: employee.employeeCode,
+    fullName: employee.fullName,
+  });
+  broadcast("METRICS_UPDATED", {});
 
   return json({ ok: true, message: `Employee ${employee.employeeCode} deleted successfully` });
 });

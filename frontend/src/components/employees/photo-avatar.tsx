@@ -15,13 +15,26 @@ export function EmployeePhotoAvatar({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [cacheBuster, setCacheBuster] = useState<number>(Date.now());
   const imgRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    function onRealtime(e: Event) {
+      const custom = e as CustomEvent<{ type: string; payload: { id?: number; timestamp?: number } }>;
+      if (custom.detail?.type === "EMPLOYEE_PHOTO_UPDATED" && custom.detail?.payload?.id === employeeId) {
+        setFailed(false);
+        setCacheBuster(custom.detail.payload.timestamp ?? Date.now());
+      }
+    }
+    window.addEventListener("bsc:realtime", onRealtime);
+    return () => window.removeEventListener("bsc:realtime", onRealtime);
+  }, [employeeId]);
 
   useEffect(() => {
     if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth === 0) {
       setFailed(true);
     }
-  }, [employeeId]);
+  }, [employeeId, cacheBuster]);
 
   const initials =
     fullName
@@ -48,7 +61,7 @@ export function EmployeePhotoAvatar({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       ref={imgRef}
-      src={`/api/employees/${employeeId}/photo`}
+      src={`/api/employees/${employeeId}/photo?t=${cacheBuster}`}
       alt={fullName}
       onError={() => setFailed(true)}
       className={cn(

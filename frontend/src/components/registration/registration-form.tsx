@@ -582,9 +582,8 @@ export function RegistrationForm({
                   />
                   {idStatus && (
                     <span
-                      className={`absolute right-3 top-2.5 text-xs font-semibold ${
-                        idStatus.available ? "text-emerald-600" : "text-rose-600"
-                      }`}
+                      className={`absolute right-3 top-2.5 text-xs font-semibold ${idStatus.available ? "text-emerald-600" : "text-rose-600"
+                        }`}
                     >
                       {idStatus.available ? "✓ Available" : "✗ In use"}
                     </span>

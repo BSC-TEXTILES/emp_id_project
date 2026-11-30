@@ -4,6 +4,7 @@ import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib
 import { tryReadLocal, saveUploadedFile, ALLOWED_IMAGE_TYPES } from "../../../lib/storage";
 import { assertEmployeeInScope } from "../../../lib/scope";
 import { logActivity, writeAudit } from "../../../lib/audit";
+import { broadcast } from "../../../lib/realtime";
 
 import { getSessionUser } from "../../../lib/auth";
 
@@ -133,6 +134,13 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     entity: "employee",
     entityId: employeeId,
     ip: clientIp(req),
+  });
+
+  broadcast("EMPLOYEE_PHOTO_UPDATED", {
+    id: employeeId,
+    employeeCode: employee.employeeCode,
+    photoPath: stored.relativePath,
+    timestamp: Date.now(),
   });
 
   return json({ photoPath: stored.relativePath });

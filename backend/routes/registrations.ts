@@ -9,6 +9,7 @@ import { notifyRoles, writeAudit, HR_ROLES } from "../lib/audit";
 import { rateLimit, rateLimitKey } from "../lib/rate-limit";
 import { resolveOrgAssignment } from "../lib/org";
 import { resolveAddressPayload } from "../lib/services/address-payload";
+import { broadcast } from "../lib/realtime";
 
 export const POST = handler(async (req: NextRequest) => {
   const ip = clientIp(req);
@@ -150,6 +151,13 @@ export const POST = handler(async (req: NextRequest) => {
         ip,
       }),
     ]);
+
+    broadcast("REGISTRATION_CREATED", {
+      id: registration.id,
+      referenceNo: registration.referenceNo,
+      fullName: registration.fullName,
+    });
+    broadcast("METRICS_UPDATED", {});
 
     return json(
       {

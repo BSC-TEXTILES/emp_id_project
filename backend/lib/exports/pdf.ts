@@ -320,7 +320,7 @@ export async function createEmployeeCardPdf(options: {
   const logo = logoBytes ? await doc.embedPng(logoBytes) : null;
   const logoW = 84, logoH = logoW / BRAND_ASSETS.aspect;
   for (const page of [front, back]) {
-    page.drawRectangle({ x: 0, y: 0, width: w, height: h, color: rgb(1,1,1) });
+    page.drawRectangle({ x: 0, y: 0, width: w, height: h, color: rgb(1, 1, 1) });
     page.drawSvgPath('M 0 0 L 42 0 L 0 42 Z', { x: 0, y: h, color: navy });
     page.drawSvgPath('M 0 0 L 7 0 L 0 7 Z', { x: 0, y: h - 40, color: red });
     page.drawRectangle({ x: 0, y: 0, width: w, height: 18, color: navy });
