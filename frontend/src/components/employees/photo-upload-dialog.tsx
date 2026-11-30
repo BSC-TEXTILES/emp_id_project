@@ -13,11 +13,13 @@ export function PhotoUploadDialog({
   employeeName,
   currentPhotoPath,
   canEdit = true,
+  trigger = "icon",
 }: {
   employeeId: number;
   employeeName: string;
   currentPhotoPath: string | null;
   canEdit?: boolean;
+  trigger?: "button" | "icon";
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -97,14 +99,26 @@ export function PhotoUploadDialog({
 
   return (
     <>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5"
-      >
-        <Camera className="h-3.5 w-3.5" /> Photo
-      </Button>
+      {trigger === "icon" ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-brand-700 text-white shadow-md hover:bg-brand-800 transition focus:outline-none focus:ring-2 focus:ring-brand-500"
+          title="Update photograph"
+          aria-label="Update photograph"
+        >
+          <Camera className="h-4 w-4" />
+        </button>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1.5"
+        >
+          <Camera className="h-3.5 w-3.5" /> Photo
+        </Button>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent

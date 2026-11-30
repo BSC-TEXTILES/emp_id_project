@@ -1,3 +1,4 @@
+import { exportPhoto } from "./photo";
 import { PDFDocument, PDFFont, rgb, StandardFonts } from "pdf-lib";
 import QRCode from "qrcode";
 
@@ -197,7 +198,7 @@ export async function createProfilePdf(options: {
   let y = 750;
   if (options.photo) {
     try {
-      const img = options.photo[0] === 0x89 ? await doc.embedPng(options.photo) : await doc.embedJpg(options.photo);
+      const img = await embedPhoto(doc, options.photo);
       page.drawImage(img, { x: width - margin - 72, y: 660, width: 72, height: 90 });
       page.drawRectangle({ x: width - margin - 72, y: 660, width: 72, height: 90, borderColor: BORDER, borderWidth: 0.8 });
     } catch {
@@ -300,72 +301,45 @@ export async function createEmployeeCardPdf(options: {
   photo?: Buffer | null;
 }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const page = doc.addPage([595, 842]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const cardW = 420;
-  const cardH = 260;
-  const x0 = (595 - cardW) / 2;
-  const y0 = 470;
-
-  page.drawText(options.company, { x: x0, y: y0 + cardH + 24, size: 14, font: bold, color: TEXT });
-  page.drawText("Employee Identity Card", { x: x0, y: y0 + cardH + 10, size: 9, font, color: MUTED });
-
-  page.drawRectangle({ x: x0, y: y0, width: cardW, height: cardH, color: rgb(1, 1, 1), borderColor: BORDER, borderWidth: 1 });
-  page.drawRectangle({ x: x0, y: y0 + cardH - 46, width: cardW, height: 46, color: BRAND });
-  page.drawText(options.company.toUpperCase(), { x: x0 + 16, y: y0 + cardH - 24, size: 13, font: bold, color: rgb(1, 1, 1) });
-  page.drawText("EMPLOYEE IDENTITY CARD", { x: x0 + 16, y: y0 + cardH - 38, size: 6.5, font, color: rgb(0.82, 0.89, 1) });
-
+  const serif = await doc.embedFont(StandardFonts.TimesRomanBoldItalic);
+  const w = 54 * 72 / 25.4, h = 85.6 * 72 / 25.4;
+  const navy = rgb(0.03, 0.17, 0.29), red = rgb(0.8, 0.04, 0.08);
+  const front = doc.addPage([w, h]), back = doc.addPage([w, h]);
+  function centered(page: typeof front, value: string, y: number, size: number, face = font, color = navy) {
+    const text = value || "-";
+    const fitted = Math.min(size, (w - 20) / Math.max(1, face.widthOfTextAtSize(text, 1)));
+    page.drawText(text, { x: (w - face.widthOfTextAtSize(text, fitted)) / 2, y, size: fitted, font: face, color });
+  }
+  for (const page of [front, back]) {
+    page.drawRectangle({ x: 0, y: 0, width: w, height: h, color: rgb(1,1,1) });
+    page.drawSvgPath('M 0 0 L 42 0 L 0 42 Z', { x: 0, y: h, color: navy });
+    page.drawSvgPath('M 0 0 L 7 0 L 0 7 Z', { x: 0, y: h - 40, color: red });
+    page.drawRectangle({ x: 0, y: 0, width: w, height: 18, color: navy });
+    centered(page, 'BSC', h - 40, 30, serif, red);
+    centered(page, 'T E X T I L E S', h - 51, 9, bold);
+    centered(page, 'SINCE 1938', h - 59, 4.5);
+  }
+  centered(front, options.employee.department ?? '', h - 72, 6, bold);
   if (options.photo) {
-    try {
-      const img = options.photo[0] === 0x89 ? await doc.embedPng(options.photo) : await doc.embedJpg(options.photo);
-      page.drawImage(img, { x: x0 + 16, y: y0 + 62, width: 92, height: 112 });
-      page.drawRectangle({ x: x0 + 16, y: y0 + 62, width: 92, height: 112, borderColor: BORDER, borderWidth: 1 });
-    } catch {
-      /* skip unsupported photo */
-    }
-  } else {
-    page.drawRectangle({ x: x0 + 16, y: y0 + 62, width: 92, height: 112, color: rgb(0.96, 0.98, 1), borderColor: BORDER, borderWidth: 1 });
-    page.drawText("PHOTO", { x: x0 + 46, y: y0 + 114, size: 8, font, color: MUTED });
+    const photo = await embedPhoto(doc, options.photo);
+    front.drawImage(photo, { x: (w - 66) / 2, y: 85, width: 66, height: 77 });
   }
-
-  let ty = y0 + 158;
-  page.drawText(options.employee.fullName, { x: x0 + 122, y: ty, size: 14, font: bold, color: TEXT });
-  ty -= 18;
-  page.drawText(options.employee.designation ?? "—", { x: x0 + 122, y: ty, size: 9, font, color: BRAND });
-  ty -= 16;
-  const details: [string, string][] = [
-    ["Employee ID", options.employee.employeeCode],
-    ["Department", options.employee.department ?? "—"],
-    ["Location", options.employee.location ?? "—"],
-    ["Blood group", options.employee.bloodGroup ?? "—"],
-    ["Mobile", options.employee.mobile],
-  ];
-  for (const [label, value] of details) {
-    page.drawText(`${label}:`, { x: x0 + 122, y: ty, size: 7, font, color: MUTED });
-    page.drawText(value, { x: x0 + 190, y: ty, size: 7.5, font: bold, color: TEXT });
-    ty -= 13;
-  }
-
-  const qrImage = await doc.embedPng(options.qrPng);
-  page.drawImage(qrImage, { x: x0 + cardW - 106, y: y0 + 66, width: 88, height: 88 });
-  page.drawText("SCAN TO VERIFY", { x: x0 + cardW - 104, y: y0 + 54, size: 5.5, font, color: MUTED });
-
-  page.drawRectangle({ x: x0, y: y0, width: cardW, height: 30, color: BRAND_LIGHT });
-  page.drawText("Property of BSC Textiles. If found, please return to the nearest showroom.", {
-    x: x0 + 16,
-    y: y0 + 11,
-    size: 6.5,
-    font,
-    color: BRAND,
-  });
-
-  page.drawText("Cut along the border and laminate. QR codes are employee-specific and revocable.", {
-    x: x0,
-    y: y0 - 24,
-    size: 7.5,
-    font,
-    color: MUTED,
-  });
+  centered(front, options.employee.fullName, 72, 10, bold);
+  centered(front, options.employee.designation ?? '', 61, 7);
+  front.drawRectangle({ x: 12, y: 43, width: w - 24, height: 12, color: navy });
+  centered(front, options.employee.department ?? '', 47, 6, bold, rgb(1,1,1));
+  centered(front, 'ID: ' + options.employee.employeeCode, 32, 7, bold);
+  centered(front, options.employee.location ?? '', 23, 6);
+  const qr = await doc.embedPng(options.qrPng);
+  centered(back, 'INNOVATE  SUPPORT  GROW', h - 88, 5, bold);
+  back.drawImage(qr, { x: (w - 75) / 2, y: 67, width: 75, height: 75 });
+  centered(back, 'Employee ID: ' + options.employee.employeeCode, 57, 6);
+  centered(back, options.company, 40, 7, bold);
+  centered(back, options.employee.location ?? '', 29, 6);
+  centered(back, 'Return to the nearest BSC Textiles showroom', 7, 4.5, font, rgb(1,1,1));
   return doc.save();
 }
+
+async function embedPhoto(doc: PDFDocument, photo: Buffer) { const bytes = await exportPhoto(photo); return bytes[0] === 0xff ? doc.embedJpg(bytes) : doc.embedPng(bytes); }

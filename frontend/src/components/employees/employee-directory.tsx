@@ -514,13 +514,22 @@ export function EmployeeDirectory({
 }
 
 function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
+  const [failed, setFailed] = useState(false);
   const size = large ? "h-14 w-12" : "h-9 w-9";
-  return row.photoPath ? (
+  if (!row.photoPath || failed) {
+    return (
+      <div className={cn("flex shrink-0 items-center justify-center rounded-md bg-brand-50 text-xs font-semibold text-brand-700", size)}>
+        {initials(row.fullName)}
+      </div>
+    );
+  }
+  return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={`/api/employees/${row.id}/photo`} alt={row.fullName} className={cn("shrink-0 rounded-md border border-slate-200 object-cover", size)} />
-  ) : (
-    <div className={cn("flex shrink-0 items-center justify-center rounded-md bg-brand-50 text-xs font-semibold text-brand-700", size)}>
-      {initials(row.fullName)}
-    </div>
+    <img
+      src={`/api/employees/${row.id}/photo`}
+      alt={row.fullName}
+      onError={() => setFailed(true)}
+      className={cn("shrink-0 rounded-md border border-slate-200 object-cover", size)}
+    />
   );
 }

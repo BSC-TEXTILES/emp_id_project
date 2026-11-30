@@ -193,7 +193,13 @@ export function UsersManager({
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title={editing ? "Edit user" : "Add user"} description="Passwords must be at least 10 characters with upper, lower case and a number.">
-          <div className="space-y-4">
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+          >
             <Field label="Full name" required>
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>
@@ -228,28 +234,34 @@ export function UsersManager({
             </Field>
             {!editing ? (
               <Field label="Initial password" required>
-                <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                <Input type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               </Field>
             ) : null}
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button onClick={save} loading={saving}>{editing ? "Save changes" : "Create user"}</Button>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" loading={saving}>{editing ? "Save changes" : "Create user"}</Button>
             </div>
-          </div>
+          </form>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!passwordTarget} onOpenChange={(open) => !open && setPasswordTarget(null)}>
         <DialogContent title="Reset password" description={passwordTarget?.email}>
-          <div className="space-y-4">
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void resetPassword();
+            }}
+          >
             <Field label="New password" required hint="Minimum 10 characters with upper, lower case and a number.">
-              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setPasswordTarget(null)}>Cancel</Button>
-              <Button onClick={resetPassword} loading={saving}>Reset password</Button>
+              <Button type="button" variant="outline" onClick={() => setPasswordTarget(null)}>Cancel</Button>
+              <Button type="submit" loading={saving}>Reset password</Button>
             </div>
-          </div>
+          </form>
         </DialogContent>
       </Dialog>
 

@@ -5,13 +5,30 @@ import { HttpError } from "./http";
 
 function resolveStorageRoot(): string {
   const envVal = process.env.STORAGE_ROOT;
-  if (envVal && path.isAbsolute(envVal)) return envVal;
+  if (envVal && path.isAbsolute(envVal) && !envVal.includes(`${path.sep}hbuilds${path.sep}`)) return path.resolve(envVal);
   const cwd = process.cwd();
+  // On Hostinger Linux, domains are structured as /home/<user>/domains/<domain_name>/
+  // Place persistent uploads in /home/<user>/domains/<domain_name>/storage outside git/webroot
+  const hostingerDomainMatch = cwd.match(/^(\/home\/[^/]+\/domains\/[^/]+)/);
+  if (hostingerDomainMatch) {
+    return path.join(hostingerDomainMatch[1], "storage");
+  }
+  // Hostinger switches version directories on every deploy. Keep uploads beside
+  // hbuilds, outside both the version tree and the public web root.
+  const deploymentMarker = `${path.sep}hbuilds${path.sep}`;
+  const markerIndex = cwd.indexOf(deploymentMarker);
+  if (process.env.NODE_ENV === "production" && markerIndex >= 0) {
+    return path.join(cwd.slice(0, markerIndex), "storage");
+  }
   const root = cwd.endsWith("frontend") || cwd.endsWith("backend") ? path.resolve(cwd, "..") : cwd;
   return path.resolve(root, envVal ?? "backend/storage");
 }
 
 export const STORAGE_ROOT = resolveStorageRoot();
+
+function sanitizeRelative(relativePath: string): string {
+  return relativePath.replace(/^[/\\]+/, "").replace(/\\/g, "/");
+}
 
 const MAX_BYTES = Number(process.env.MAX_UPLOAD_MB ?? 15) * 1024 * 1024;
 
@@ -80,26 +97,33 @@ export async function saveUploadedFile(
 }
 
 export async function readStoredFile(relativePath: string): Promise<{ buffer: Buffer; absolute: string }> {
-  const absolute = path.resolve(STORAGE_ROOT, relativePath);
-  if (!absolute.startsWith(STORAGE_ROOT + path.sep)) {
+  const clean = sanitizeRelative(relativePath);
+  const absolute = path.resolve(STORAGE_ROOT, clean);
+  if (!absolute.startsWith(STORAGE_ROOT + path.sep) && absolute !== STORAGE_ROOT) {
     throw new HttpError(400, "Invalid file path");
   }
   try {
     const buffer = await fs.readFile(absolute);
     return { buffer, absolute };
   } catch {
+    const fallbackBuffer = await tryReadLocal(relativePath);
+    if (fallbackBuffer) {
+      return { buffer: fallbackBuffer, absolute };
+    }
     throw new HttpError(404, "File not found on the server");
   }
 }
 
 export async function deleteStoredFile(relativePath: string): Promise<void> {
-  const absolute = path.resolve(STORAGE_ROOT, relativePath);
+  const clean = sanitizeRelative(relativePath);
+  const absolute = path.resolve(STORAGE_ROOT, clean);
   if (!absolute.startsWith(STORAGE_ROOT + path.sep)) return;
-  await fs.rm(absolute, { force: true });
+  await fs.rm(absolute, { force: true }).catch(() => undefined);
 }
 
 export function absolutePath(relativePath: string): string {
-  const absolute = path.resolve(STORAGE_ROOT, relativePath);
+  const clean = sanitizeRelative(relativePath);
+  const absolute = path.resolve(STORAGE_ROOT, clean);
   if (!absolute.startsWith(STORAGE_ROOT + path.sep)) throw new HttpError(400, "Invalid file path");
   return absolute;
 }
@@ -107,9 +131,21 @@ export function absolutePath(relativePath: string): string {
 /** Reads a local file into a buffer, falling back to null when missing. */
 export async function tryReadLocal(relativePath: string | null): Promise<Buffer | null> {
   if (!relativePath) return null;
-  try {
-    return (await readStoredFile(relativePath)).buffer;
-  } catch {
-    return null;
+  const clean = sanitizeRelative(relativePath);
+  const cwd = process.cwd();
+  const candidates = [
+    path.resolve(STORAGE_ROOT, clean),
+    path.resolve(cwd, "backend/storage", clean),
+    path.resolve(cwd, "storage", clean),
+    path.resolve(cwd, "../backend/storage", clean),
+    path.resolve(cwd, "../../backend/storage", clean),
+  ];
+  for (const abs of candidates) {
+    try {
+      return await fs.readFile(abs);
+    } catch {
+      // try next path
+    }
   }
+  return null;
 }

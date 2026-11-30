@@ -149,6 +149,8 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
         previousExperience: reg.previousExperience,
         totalExperience: reg.totalExperience,
         skills: reg.skills,
+        certifications: reg.certifications,
+        otherInformation: reg.otherInformation,
         emergencyContactName: reg.emergencyContactName,
         emergencyContactPhone: reg.emergencyContactPhone,
         emergencyContactRelation: reg.emergencyContactRelation,

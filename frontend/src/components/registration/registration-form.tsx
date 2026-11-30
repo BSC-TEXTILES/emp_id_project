@@ -59,8 +59,8 @@ const STEP_FIELDS: string[][] = [
   ["mobile", "altMobile", "email", "emergencyContactName", "emergencyContactPhone", "emergencyContactRelation"],
   ["permanentHouse", "permanentStreet", "permanentArea", "permanentVillage", "permanentCity", "permanentDistrict", "permanentState", "permanentPincode", "permanentCountry"],
   ["presentHouse", "presentStreet", "presentArea", "presentVillage", "presentCity", "presentDistrict", "presentState", "presentPincode", "presentCountry", "currentAddress", "sameAsPermanent"],
-  ["designationId", "employmentTypeId", "reportingManagerId", "joiningDate", "assignedFloor", "requestedEmployeeCode"],
-  ["locationId", "floorId", "departmentId", "sectionId", "subsectionId"],
+  ["designationId", "employmentTypeId", "reportingManagerId", "joiningDate", "requestedEmployeeCode"],
+  ["locationId", "departmentId", "sectionId", "subsectionId"],
   ["aadhaarNumber", "panNumber", "bankName", "accountHolderName", "accountNumber", "ifscCode", "branch"],
   ["highestQualification", "totalExperience", "previousCompany", "previousExperience", "educationDetails", "skills"],
   ["declaration"],
@@ -157,10 +157,6 @@ export function RegistrationForm({
       ),
     [options.departments, storeId],
   );
-  const filteredFloors = useMemo(
-    () => options.floors.filter((floor) => !storeId || floor.locationId === storeId),
-    [options.floors, storeId],
-  );
   const filteredSections = useMemo(
     () => options.sections.filter((section) => !departmentId || section.departmentId === departmentId),
     [options.sections, departmentId],
@@ -204,19 +200,6 @@ export function RegistrationForm({
       const next: Values = { ...previous, locationId: value, floorId: "" };
       const department = options.departments.find((item) => String(item.id) === next.departmentId);
       if (department?.storeId && String(department.storeId) !== value) {
-        next.departmentId = "";
-        next.sectionId = "";
-        next.subsectionId = "";
-      }
-      return next;
-    });
-  }
-
-  function changeFloor(value: string) {
-    setValues((previous: Values) => {
-      const next: Values = { ...previous, floorId: value };
-      const department = options.departments.find((item) => String(item.id) === next.departmentId);
-      if (department?.floorId && value && String(department.floorId) !== value) {
         next.departmentId = "";
         next.sectionId = "";
         next.subsectionId = "";
@@ -412,7 +395,7 @@ export function RegistrationForm({
     { label: t("registration.email"), value: values.email || "—" },
     { label: t("address.permanentTitle"), value: composeAddress(readAddress(values, "permanent")) || "—" },
     { label: t("address.presentTitle"), value: composeAddress(readAddress(values, "present")) || "—" },
-    { label: t("registration.store"), value: locationLabel(values.locationId) },
+    { label: "Location", value: locationLabel(values.locationId) },
     { label: t("registration.department"), value: selectedDepartment ? localizedName(selectedDepartment, locale) : "—" },
     { label: t("registration.sectionField"), value: filteredSections.find((item) => String(item.id) === values.sectionId)?.name ?? "—" },
     { label: t("registration.subsection"), value: filteredSubsections.find((item) => String(item.id) === values.subsectionId)?.name ?? "—" },
@@ -785,7 +768,7 @@ export function RegistrationForm({
         {step === 5 ? (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t("registration.store")} error={errors.locationId} htmlFor="locationId">
+              <Field label={"Location"} error={errors.locationId} htmlFor="locationId">
                 <ComboSelect
                   id="locationId"
                   value={values.locationId ?? ""}
@@ -797,17 +780,6 @@ export function RegistrationForm({
                   }))}
                   placeholder={t("common.select")}
                   emptyLabel={t("common.select")}
-                />
-              </Field>
-              <Field label={t("registration.floor")} error={errors.floorId} htmlFor="floorId">
-                <ComboSelect
-                  id="floorId"
-                  value={values.floorId ?? ""}
-                  onChange={changeFloor}
-                  options={filteredFloors.map((item) => ({ value: String(item.id), label: item.name }))}
-                  placeholder={storeId ? t("common.select") : t("registration.store")}
-                  emptyLabel={t("common.select")}
-                  disabled={!storeId}
                 />
               </Field>
               <Field label={t("registration.department")} error={errors.departmentId} htmlFor="departmentId">

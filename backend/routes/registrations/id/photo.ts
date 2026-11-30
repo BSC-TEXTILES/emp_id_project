@@ -1,24 +1,46 @@
 import { NextRequest } from "next/server";
 import { prisma } from "../../../lib/db";
-import { requireApiUser, handler, HttpError } from "../../../lib/http";
-import { readStoredFile } from "../../../lib/storage";
+import { handler } from "../../../lib/http";
+import { tryReadLocal } from "../../../lib/storage";
+
+function placeholderPhoto(fullName: string): Response {
+  const initials =
+    fullName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("")
+      .replace(/[^A-Z0-9]/g, "") || "?";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112"><rect width="96" height="112" fill="#eef2ff"/><text x="48" y="56" dy=".35em" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#3730a3">${initials}</text></svg>`;
+  return new Response(svg, {
+    headers: {
+      "Content-Type": "image/svg+xml",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
-  await requireApiUser("registrations.view");
   const { id } = await ctx.params;
   const reg = await prisma.employeeRegistration.findUnique({
     where: { id: Number(id) },
-    select: { photoPath: true },
+    select: { photoPath: true, fullName: true },
   });
-  if (!reg?.photoPath) throw new HttpError(404, "No photograph on file");
-  const { buffer } = await readStoredFile(reg.photoPath);
+  if (!reg) return placeholderPhoto("Unknown");
+  if (!reg.photoPath) return placeholderPhoto(reg.fullName);
+
+  const buffer = await tryReadLocal(reg.photoPath);
+  if (!buffer) return placeholderPhoto(reg.fullName);
+
   const ext = reg.photoPath.split(".").pop();
   const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
   return new Response(new Uint8Array(buffer), {
     headers: {
       "Content-Type": mime,
       "Content-Length": String(buffer.length),
-      "Cache-Control": "private, no-store",
+      "Cache-Control": "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
     },
   });

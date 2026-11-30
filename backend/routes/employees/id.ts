@@ -156,6 +156,8 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
         previousExperience: data.previousExperience,
         totalExperience: data.totalExperience,
         skills: data.skills,
+        certifications: data.certifications,
+        otherInformation: data.otherInformation,
         emergencyContactName: data.emergencyContactName,
         emergencyContactPhone: data.emergencyContactPhone,
         emergencyContactRelation: data.emergencyContactRelation,

@@ -274,6 +274,35 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   return json(updated);
 });
 
+/** Usage of the given sections and all of their subsections. */
+async function childUsage(sectionIds: number[]) {
+  if (sectionIds.length === 0) return { employees: 0, registrations: 0, assignments: 0 };
+  const subsections = await prisma.subsection.findMany({ where: { sectionId: { in: sectionIds } }, select: { id: true } });
+  const subIds = subsections.map((s) => s.id);
+  const where = {
+    OR: [{ sectionId: { in: sectionIds } }, ...(subIds.length ? [{ subsectionId: { in: subIds } }] : [])],
+  };
+  const [employees, registrations, assignments] = await Promise.all([
+    prisma.employee.count({ where }),
+    prisma.employeeRegistration.count({ where }),
+    prisma.employeeDepartmentAssignment.count({ where }),
+  ]);
+  return { employees, registrations, assignments };
+}
+
+/** Throws a 409 that names exactly what still uses the record. */
+function assertUnused(name: string, counts: Record<string, number>) {
+  const used = Object.entries(counts)
+    .filter(([, n]) => n > 0)
+    .map(([label, n]) => `${n} ${n === 1 ? label.replace(/ies$/, "y").replace(/s$/, "") : label}`);
+  if (used.length === 0) return;
+  throw new HttpError(
+    409,
+    `"${name}" cannot be deleted because it is used by ${used.join(", ")}. Move them to another department/section first, or deactivate it instead.`,
+    { reason: "in_use" },
+  );
+}
+
 export const DELETE = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("masters.manage");
   const { entity } = await ctx.params;
@@ -287,30 +316,44 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
     if (type === "departments") {
       const department = await prisma.department.findUnique({
         where: { id },
-        include: {
-          _count: { select: { employees: true, registrations: true, sections: true, assignments: true, historyFrom: true, historyTo: true } },
+        select: {
+          name: true,
+          sections: { select: { id: true } },
+          _count: { select: { employees: true, registrations: true, assignments: true, historyFrom: true, historyTo: true } },
         },
       });
       if (!department) throw new HttpError(404, "Department not found");
       name = department.name;
-      const counts = department._count;
-      if (counts.employees || counts.registrations || counts.sections || counts.assignments || counts.historyFrom || counts.historyTo) {
-        throw new HttpError(409, "This department is in use. Deactivate it instead of deleting.", {
-          reason: "in_use",
-        });
-      }
-      await prisma.department.delete({ where: { id } });
-    } else if (type === "sections") {
-      const section = await prisma.employeeSection.findUnique({
-        where: { id },
-        include: { _count: { select: { employees: true, registrations: true, subsections: true } } },
+      const sectionIds = department.sections.map((s) => s.id);
+      const nested = await childUsage(sectionIds);
+      const c = department._count;
+      assertUnused(name, {
+        employees: c.employees + nested.employees,
+        registrations: c.registrations + nested.registrations,
+        "current assignments": c.assignments + nested.assignments,
+        "transfer history entries": c.historyFrom + c.historyTo,
       });
+      // Unused sections/subsections are removed together with the department.
+      await prisma.$transaction([
+        prisma.subsection.deleteMany({ where: { sectionId: { in: sectionIds } } }),
+        prisma.employeeSection.deleteMany({ where: { id: { in: sectionIds } } }),
+        prisma.department.delete({ where: { id } }),
+      ]);
+    } else if (type === "sections") {
+      const section = await prisma.employeeSection.findUnique({ where: { id }, select: { name: true } });
       if (!section) throw new HttpError(404, "Section not found");
       name = section.name;
-      if (section._count.employees || section._count.registrations || section._count.subsections) {
-        throw new HttpError(409, "This section is in use. Deactivate it instead of deleting.", { reason: "in_use" });
-      }
-      await prisma.employeeSection.delete({ where: { id } });
+      const usage = await childUsage([id]);
+      assertUnused(name, {
+        employees: usage.employees,
+        registrations: usage.registrations,
+        "current assignments": usage.assignments,
+      });
+      // Unused subsections are removed together with the section.
+      await prisma.$transaction([
+        prisma.subsection.deleteMany({ where: { sectionId: id } }),
+        prisma.employeeSection.delete({ where: { id } }),
+      ]);
     } else if (type === "subsections") {
       const subsection = await prisma.subsection.findUnique({
         where: { id },

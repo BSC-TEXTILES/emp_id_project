@@ -18,7 +18,7 @@ validate(src);
 fs.rmSync(dest, { recursive: true, force: true });
 fs.cpSync(src, dest, {
   recursive: true,
-  filter: (file) => file !== path.join(src, 'cache') && !file.startsWith(path.join(src, 'cache') + path.sep),
+  filter: (file) => !['cache', 'dev'].some((folder) => file === path.join(src, folder) || file.startsWith(path.join(src, folder) + path.sep)),
 });
 const standalone = path.join(dest, 'standalone');
 const app = path.join(standalone, 'frontend');

@@ -723,7 +723,8 @@ export const GET = handler(async (req: NextRequest) => {
     
     if ((report === "master" || report === "employees" || report === "idcard" || report === "id-card-details") && table.data.length > 0) {
       const rows = await loadFullEmployees(user, p);
-      photoData = await loadEmployeePhotos(rows.map(r => r.id));
+      const photosById = await loadEmployeePhotos(rows.map(r => r.id));
+      photoData = new Map(rows.map((row, index) => [index + 1, photosById.get(row.id)]).filter((entry): entry is [number, Uint8Array] => entry[1] instanceof Uint8Array));
       photoColumnKey = "photoStatus"; // Embed in the photo status column
     }
     

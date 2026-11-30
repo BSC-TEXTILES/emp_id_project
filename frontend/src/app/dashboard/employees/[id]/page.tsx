@@ -192,12 +192,6 @@ export default async function EmployeeProfilePage({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pb-1">
-              <PhotoUploadDialog
-                employeeId={employee.id}
-                employeeName={employee.fullName}
-                currentPhotoPath={employee.photoPath}
-                canEdit={canEdit}
-              />
               <EmployeeActions
                 employee={{
                   id: employee.id,
@@ -296,6 +290,7 @@ export default async function EmployeeProfilePage({
             <TabsTrigger value="bank">7. Bank Details</TabsTrigger>
             <TabsTrigger value="idCard">8. Employee ID Card</TabsTrigger>
             <TabsTrigger value="activity">9. Activity History</TabsTrigger>
+            <TabsTrigger value="additional">10. Additional Information</TabsTrigger>
           </TabsList>
 
           {/* Tab 1: Personal Information */}
@@ -389,7 +384,12 @@ export default async function EmployeeProfilePage({
               <Item label="Employment Type" value={employee.employmentType?.name ?? "—"} />
               <Item label="Joining Date" value={formatDate(employee.joiningDate)} />
               <Item label="Reporting Manager" value={employee.reportingManager?.name ?? "—"} />
-              <Item label="Assigned Floor" value={employee.assignedFloor ?? "—"} />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="additional" className="p-6">
+            <h2 className="mb-4 text-base font-semibold">Additional Information</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Item label="Highest Qualification" value={employee.highestQualification ?? "—"} />
               <Item label="Total Experience" value={employee.totalExperience ?? "—"} />
               <Item label="Previous Company" value={employee.previousCompany ?? "—"} />
@@ -402,13 +402,12 @@ export default async function EmployeeProfilePage({
           {/* Tab 4: Department & Section */}
           <TabsContent value="organization" className="p-6">
             <div className="mb-4">
-              <h2 className="text-base font-semibold text-slate-900">Department, Section & Store Location</h2>
-              <p className="text-xs text-slate-500">Showroom location, floor allocation, department, section, and transfer history.</p>
+              <h2 className="text-base font-semibold text-slate-900">Department, Section & Location</h2>
+              <p className="text-xs text-slate-500">Location, department, section, and transfer history.</p>
             </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              <Item label="Store / Showroom Location" value={employee.location ? `${employee.location.code} — ${employee.location.name}` : "—"} />
-              <Item label="Store Code" value={employee.location?.code ?? "—"} />
-              <Item label="Floor" value={employee.floor?.name ?? employee.assignedFloor ?? "—"} />
+              <Item label="Location" value={employee.location ? `${employee.location.code} — ${employee.location.name}` : "—"} />
+              <Item label="Location Code" value={employee.location?.code ?? "—"} />
               <Item label="Department" value={employee.department?.name ?? "—"} />
               <Item label="Section" value={employee.section?.name ?? "—"} />
               <Item label="Subsection" value={employee.subsection?.name ?? "—"} />
@@ -578,6 +577,12 @@ export default async function EmployeeProfilePage({
                     >
                       <Download className="h-3.5 w-3.5" /> Download QR Code (PNG)
                     </a>
+                    <Link
+                      href={`/dashboard/employees/${employee.id}/card`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-brand-600 bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
+                    >
+                      <IdCard className="h-3.5 w-3.5" /> Open ID Card Studio (Front, Back & Lanyards)
+                    </Link>
                     <a
                       href={`/api/employees/${employee.id}/qr-card`}
                       target="_blank"

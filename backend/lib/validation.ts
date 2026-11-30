@@ -133,6 +133,8 @@ export const registrationSchema = z.object({
   previousExperience: optionalText(80),
   totalExperience: optionalText(80),
   skills: optionalText(1000),
+  certifications: optionalText(2000),
+  otherInformation: optionalText(2000),
   emergencyContactName: optionalText(120),
   emergencyContactPhone: optionalMobile,
   emergencyContactRelation: optionalText(60),

@@ -112,49 +112,49 @@ model RolePermission {
 }
 
 model User {
-  id                Int             @id @default(autoincrement())
-  name              String          @db.VarChar(120)
-  email             String          @unique @db.VarChar(160)
-  passwordHash      String          @db.VarChar(255)
-  phone             String?         @db.VarChar(20)
+  id                Int        @id @default(autoincrement())
+  name              String     @db.VarChar(120)
+  email             String     @unique @db.VarChar(160)
+  passwordHash      String     @db.VarChar(255)
+  phone             String?    @db.VarChar(20)
   roleId            Int
   locationId        Int?
-  status            UserStatus      @default(ACTIVE)
-  language          String          @default("en") @db.VarChar(8)
+  status            UserStatus @default(ACTIVE)
+  language          String     @default("en") @db.VarChar(8)
   lastLoginAt       DateTime?
-  passwordChangedAt DateTime        @default(now())
-  failedLoginCount  Int             @default(0)
+  passwordChangedAt DateTime   @default(now())
+  failedLoginCount  Int        @default(0)
   lockedUntil       DateTime?
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
 
-  role              Role            @relation(fields: [roleId], references: [id])
-  location          Location?       @relation(fields: [locationId], references: [id])
-  sessions          Session[]
-  loginActivities   LoginActivity[]
-  uploads           EmployeeDocument[] @relation("DocumentUploader")
-  photoUploads      EmployeePhoto[]    @relation("PhotoUploader")
-  verifiedDocuments EmployeeDocument[] @relation("DocumentVerifier")
-  reviewedRegs      EmployeeRegistration[] @relation("RegistrationReviewer")
-  createdEmployees  Employee[]            @relation("EmployeeCreator")
-  createdQrTokens   EmployeeQrToken[]     @relation("QrCreator")
-  activityLogs      EmployeeActivityLog[] @relation("ActivityActor")
-  auditLogs         AuditLog[]            @relation("AuditActor")
-  notifications     Notification[]
-  assignmentChanges DepartmentAssignmentHistory[] @relation("AssignmentChanger")
-  createdUsers      User[]                @relation("UserCreator")
-  createdById       Int?
-  creator           User?                 @relation("UserCreator", fields: [createdById], references: [id])
-  employeeId        Int?                  @unique
-  employee          Employee?             @relation("EmployeeUser", fields: [employeeId], references: [id], onDelete: SetNull)
-  verifiedPfDetails EmployeePfDetail[]    @relation("PfVerifier")
-  verifiedEsiDetails EmployeeEsiDetail[]  @relation("EsiVerifier")
-  verifiedBankDetails EmployeeBankDetail[] @relation("BankVerifier")
-  convertedApplications JobApplication[]  @relation("ApplicationConverter")
+  role                  Role                          @relation(fields: [roleId], references: [id])
+  location              Location?                     @relation(fields: [locationId], references: [id])
+  sessions              Session[]
+  loginActivities       LoginActivity[]
+  uploads               EmployeeDocument[]            @relation("DocumentUploader")
+  photoUploads          EmployeePhoto[]               @relation("PhotoUploader")
+  verifiedDocuments     EmployeeDocument[]            @relation("DocumentVerifier")
+  reviewedRegs          EmployeeRegistration[]        @relation("RegistrationReviewer")
+  createdEmployees      Employee[]                    @relation("EmployeeCreator")
+  createdQrTokens       EmployeeQrToken[]             @relation("QrCreator")
+  activityLogs          EmployeeActivityLog[]         @relation("ActivityActor")
+  auditLogs             AuditLog[]                    @relation("AuditActor")
+  notifications         Notification[]
+  assignmentChanges     DepartmentAssignmentHistory[] @relation("AssignmentChanger")
+  createdUsers          User[]                        @relation("UserCreator")
+  createdById           Int?
+  creator               User?                         @relation("UserCreator", fields: [createdById], references: [id])
+  employeeId            Int?                          @unique
+  employee              Employee?                     @relation("EmployeeUser", fields: [employeeId], references: [id], onDelete: SetNull)
+  verifiedPfDetails     EmployeePfDetail[]            @relation("PfVerifier")
+  verifiedEsiDetails    EmployeeEsiDetail[]           @relation("EsiVerifier")
+  verifiedBankDetails   EmployeeBankDetail[]          @relation("BankVerifier")
+  convertedApplications JobApplication[]              @relation("ApplicationConverter")
   documentVerifications DocumentVerificationHistory[]
-  leaveApprovals    LeaveRequest[]        @relation("LeaveApprover")
-  processedPayrolls PayrollRun[]          @relation("PayrollProcessor")
-  approvedPayrolls  PayrollRun[]          @relation("PayrollApprover")
+  leaveApprovals        LeaveRequest[]                @relation("LeaveApprover")
+  processedPayrolls     PayrollRun[]                  @relation("PayrollProcessor")
+  approvedPayrolls      PayrollRun[]                  @relation("PayrollApprover")
 
   @@index([roleId])
   @@index([locationId])
@@ -163,16 +163,16 @@ model User {
 }
 
 model Session {
-  id        String   @id @default(cuid())
-  tokenHash String   @unique @db.VarChar(64)
-  userId    Int
-  expiresAt DateTime
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique @db.VarChar(64)
+  userId     Int
+  expiresAt  DateTime
   lastSeenAt DateTime @default(now())
-  ip        String?  @db.VarChar(64)
-  userAgent String?  @db.VarChar(255)
-  createdAt DateTime @default(now())
+  ip         String?  @db.VarChar(64)
+  userAgent  String?  @db.VarChar(255)
+  createdAt  DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
@@ -188,7 +188,7 @@ model LoginActivity {
   userAgent String?  @db.VarChar(255)
   createdAt DateTime @default(now())
 
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([createdAt])
@@ -199,27 +199,27 @@ model LoginActivity {
 // Master Data
 // ============================================================================
 model Location {
-  id        Int        @id @default(autoincrement())
-  code      String     @unique @db.VarChar(10)
-  name      String     @db.VarChar(80)
-  nameKn    String?    @db.VarChar(120)
-  address   String?    @db.VarChar(255)
-  phone     String?    @db.VarChar(20)
-  email     String?    @db.VarChar(160)
-  gstin     String?    @db.VarChar(20)
-  isActive  Boolean    @default(true)
-  isStore   Boolean    @default(true)
-  sortOrder Int        @default(0)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(10)
+  name      String   @db.VarChar(80)
+  nameKn    String?  @db.VarChar(120)
+  address   String?  @db.VarChar(255)
+  phone     String?  @db.VarChar(20)
+  email     String?  @db.VarChar(160)
+  gstin     String?  @db.VarChar(20)
+  isActive  Boolean  @default(true)
+  isStore   Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  employees     Employee[]
-  users         User[]
-  registrations EmployeeRegistration[]
-  floors        Floor[]
-  departments   Department[]          @relation("DepartmentStore")
+  employees       Employee[]
+  users           User[]
+  registrations   EmployeeRegistration[]
+  floors          Floor[]
+  departments     Department[]           @relation("DepartmentStore")
   jobApplications JobApplication[]
-  assets        Asset[]
+  assets          Asset[]
 
   @@index([code])
   @@index([isActive])
@@ -236,7 +236,7 @@ model Floor {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  location      Location              @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  location      Location               @relation(fields: [locationId], references: [id], onDelete: Cascade)
   employees     Employee[]
   registrations EmployeeRegistration[]
   departments   Department[]
@@ -248,26 +248,26 @@ model Floor {
 }
 
 model Department {
-  id        Int               @id @default(autoincrement())
-  name      String            @unique @db.VarChar(80)
-  nameKn    String?           @db.VarChar(120)
-  code      String?           @unique @db.VarChar(40)
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(80)
+  nameKn    String?  @db.VarChar(120)
+  code      String?  @unique @db.VarChar(40)
   storeId   Int?
   floorId   Int?
-  isActive  Boolean           @default(true)
-  sortOrder Int               @default(0)
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   sections          EmployeeSection[]
   employees         Employee[]
   registrations     EmployeeRegistration[]
   reportingManagers ReportingManager[]
-  store             Location?       @relation("DepartmentStore", fields: [storeId], references: [id], onDelete: SetNull)
-  floor             Floor?          @relation(fields: [floorId], references: [id], onDelete: SetNull)
+  store             Location?                      @relation("DepartmentStore", fields: [storeId], references: [id], onDelete: SetNull)
+  floor             Floor?                         @relation(fields: [floorId], references: [id], onDelete: SetNull)
   assignments       EmployeeDepartmentAssignment[]
-  historyFrom       DepartmentAssignmentHistory[] @relation("HistoryFromDepartment")
-  historyTo         DepartmentAssignmentHistory[] @relation("HistoryToDepartment")
+  historyFrom       DepartmentAssignmentHistory[]  @relation("HistoryFromDepartment")
+  historyTo         DepartmentAssignmentHistory[]  @relation("HistoryToDepartment")
 
   @@index([storeId])
   @@index([floorId])
@@ -276,16 +276,16 @@ model Department {
 }
 
 model EmployeeSection {
-  id           Int         @id @default(autoincrement())
-  name         String      @db.VarChar(80)
-  nameKn       String?     @db.VarChar(120)
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(80)
+  nameKn       String?  @db.VarChar(120)
   departmentId Int?
-  isActive     Boolean     @default(true)
-  sortOrder    Int         @default(0)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  department    Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  department    Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   subsections   Subsection[]
   employees     Employee[]
   registrations EmployeeRegistration[]
@@ -306,7 +306,7 @@ model Subsection {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  section       EmployeeSection      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  section       EmployeeSection        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   employees     Employee[]
   registrations EmployeeRegistration[]
 
@@ -317,14 +317,14 @@ model Subsection {
 }
 
 model Designation {
-  id        Int        @id @default(autoincrement())
-  name      String     @unique @db.VarChar(100)
-  nameKn    String?    @db.VarChar(140)
-  code      String?    @unique @db.VarChar(30)
-  isActive  Boolean    @default(true)
-  sortOrder Int        @default(0)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(100)
+  nameKn    String?  @db.VarChar(140)
+  code      String?  @unique @db.VarChar(30)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   employees     Employee[]
   registrations EmployeeRegistration[]
@@ -334,14 +334,14 @@ model Designation {
 }
 
 model EmploymentType {
-  id        Int        @id @default(autoincrement())
-  name          String                 @unique @db.VarChar(60)
-  nameKn        String?                @db.VarChar(120)
-  code          String?                @unique @db.VarChar(20)
-  isActive      Boolean                @default(true)
-  sortOrder     Int                    @default(0)
-  createdAt     DateTime               @default(now())
-  updatedAt     DateTime               @updatedAt
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(60)
+  nameKn    String?  @db.VarChar(120)
+  code      String?  @unique @db.VarChar(20)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   employees     Employee[]
   registrations EmployeeRegistration[]
@@ -351,15 +351,15 @@ model EmploymentType {
 }
 
 model ReportingManager {
-  id        Int        @id @default(autoincrement())
-  name          String                 @db.VarChar(120)
-  nameKn        String?                @db.VarChar(140)
-  mobile        String?                @db.VarChar(20)
-  email         String?                @db.VarChar(160)
-  departmentId  Int?
-  isActive      Boolean                @default(true)
-  createdAt     DateTime               @default(now())
-  updatedAt     DateTime               @updatedAt
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(120)
+  nameKn       String?  @db.VarChar(140)
+  mobile       String?  @db.VarChar(20)
+  email        String?  @db.VarChar(160)
+  departmentId Int?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   employees     Employee[]
   registrations EmployeeRegistration[]
@@ -371,12 +371,12 @@ model ReportingManager {
 }
 
 model EmployeeStatus {
-  code      String     @id @db.VarChar(30)
-  name      String     @db.VarChar(60)
-  nameKn    String?    @db.VarChar(100)
-  color     String?    @db.VarChar(20)
-  isActive  Boolean    @default(true)
-  sortOrder Int        @default(0)
+  code      String  @id @db.VarChar(30)
+  name      String  @db.VarChar(60)
+  nameKn    String? @db.VarChar(100)
+  color     String? @db.VarChar(20)
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
 
   employees Employee[]
 
@@ -384,12 +384,12 @@ model EmployeeStatus {
 }
 
 model RegistrationStatus {
-  code      String     @id @db.VarChar(30)
-  name      String     @db.VarChar(60)
-  nameKn    String?    @db.VarChar(100)
-  color     String?    @db.VarChar(20)
-  isActive  Boolean    @default(true)
-  sortOrder Int        @default(0)
+  code      String  @id @db.VarChar(30)
+  name      String  @db.VarChar(60)
+  nameKn    String? @db.VarChar(100)
+  color     String? @db.VarChar(20)
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
 
   registrations EmployeeRegistration[]
 
@@ -397,19 +397,19 @@ model RegistrationStatus {
 }
 
 model DocumentCategory {
-  id          Int                @id @default(autoincrement())
-  group       String             @default("PERSONAL") @db.VarChar(50)
-  name        String             @unique @db.VarChar(120)
-  nameKn      String?            @db.VarChar(160)
-  code        String?            @db.VarChar(50)
-  description String?            @db.VarChar(255)
-  isMandatory Boolean            @default(false)
-  isActive    Boolean            @default(true)
-  sortOrder   Int                @default(0)
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  id          Int      @id @default(autoincrement())
+  group       String   @default("PERSONAL") @db.VarChar(50)
+  name        String   @unique @db.VarChar(120)
+  nameKn      String?  @db.VarChar(160)
+  code        String?  @db.VarChar(50)
+  description String?  @db.VarChar(255)
+  isMandatory Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  documents   EmployeeDocument[]
+  documents EmployeeDocument[]
 
   @@index([group])
   @@index([isActive])
@@ -420,24 +420,24 @@ model DocumentCategory {
 // Employee Registration (Public Self-Service)
 // ============================================================================
 model EmployeeRegistration {
-  id                    Int      @id @default(autoincrement())
-  referenceNo           String   @unique @db.VarChar(30)
-  fullName              String   @db.VarChar(120)
-  fatherName            String   @db.VarChar(120)
-  motherName            String?  @db.VarChar(120)
-  dateOfBirth           DateTime? @db.Date
-  gender                Gender?
-  mobile                String   @db.VarChar(20)
-  altMobile             String?  @db.VarChar(20)
-  email                 String?  @db.VarChar(160)
-  bloodGroup            String?  @db.VarChar(10)
-  maritalStatus         MaritalStatus?
-  currentAddress        String   @db.Text
-  permanentAddress      String?  @db.Text
-  state                 String?  @db.VarChar(80)
-  district              String?  @db.VarChar(80)
-  pincode               String?  @db.VarChar(10)
-  photoPath             String?  @db.VarChar(255)
+  id               Int            @id @default(autoincrement())
+  referenceNo      String         @unique @db.VarChar(30)
+  fullName         String         @db.VarChar(120)
+  fatherName       String         @db.VarChar(120)
+  motherName       String?        @db.VarChar(120)
+  dateOfBirth      DateTime?      @db.Date
+  gender           Gender?
+  mobile           String         @db.VarChar(20)
+  altMobile        String?        @db.VarChar(20)
+  email            String?        @db.VarChar(160)
+  bloodGroup       String?        @db.VarChar(10)
+  maritalStatus    MaritalStatus?
+  currentAddress   String         @db.Text
+  permanentAddress String?        @db.Text
+  state            String?        @db.VarChar(80)
+  district         String?        @db.VarChar(80)
+  pincode          String?        @db.VarChar(10)
+  photoPath        String?        @db.VarChar(255)
 
   // Present (current) address — structured
   presentHouse     String? @db.VarChar(100)
@@ -477,47 +477,50 @@ model EmployeeRegistration {
   employmentTypeId      Int?
   reportingManagerId    Int?
   joiningDate           DateTime? @db.Date
-  assignedFloor         String?  @db.VarChar(60)
-  requestedEmployeeCode String?  @db.VarChar(30)
+  assignedFloor         String?   @db.VarChar(60)
+  requestedEmployeeCode String?   @db.VarChar(30)
 
-  highestQualification  String?  @db.VarChar(120)
-  educationDetails      String?  @db.Text
-  previousCompany       String?  @db.VarChar(160)
-  previousExperience    String?  @db.VarChar(80)
-  totalExperience       String?  @db.VarChar(80)
-  skills                String?  @db.Text
-  emergencyContactName  String?  @db.VarChar(120)
-  emergencyContactPhone String?  @db.VarChar(20)
+  highestQualification     String? @db.VarChar(120)
+  educationDetails         String? @db.Text
+  previousCompany          String? @db.VarChar(160)
+  previousExperience       String? @db.VarChar(80)
+  totalExperience          String? @db.VarChar(80)
+  skills                   String? @db.Text
+  certifications           String? @db.Text
+  otherInformation         String? @db.Text
+  emergencyContactName     String? @db.VarChar(120)
+  emergencyContactPhone    String? @db.VarChar(20)
   emergencyContactRelation String? @db.VarChar(60)
 
-  bankName              String?  @db.VarChar(120)
-  accountHolderName     String?  @db.VarChar(120)
-  accountNumber         String?  @db.VarChar(255)
-  ifscCode              String?  @db.VarChar(20)
-  branch                String?  @db.VarChar(120)
-  aadhaarNumber         String?  @db.VarChar(255)
-  panNumber             String?  @db.VarChar(255)
+  bankName          String? @db.VarChar(120)
+  accountHolderName String? @db.VarChar(120)
+  accountNumber     String? @db.VarChar(255)
+  ifscCode          String? @db.VarChar(20)
+  branch            String? @db.VarChar(120)
+  aadhaarNumber     String? @db.VarChar(255)
+  panNumber         String? @db.VarChar(255)
 
-  statusCode            String   @default("PENDING") @db.VarChar(30)
-  hrRemarks             String?  @db.Text
-  submittedIp           String?  @db.VarChar(64)
-  reviewedById          Int?
-  reviewedAt            DateTime?
-  approvedEmployeeId    Int?     @unique
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  statusCode         String    @default("PENDING") @db.VarChar(30)
+  hrRemarks          String?   @db.Text
+  submittedIp        String?   @db.VarChar(64)
+  reviewedById       Int?
+  reviewedAt         DateTime?
+  approvedEmployeeId Int?      @unique
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  status                RegistrationStatus  @relation(fields: [statusCode], references: [code])
-  department            Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  section               EmployeeSection?    @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  subsection            Subsection?         @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
-  floor                 Floor?              @relation(fields: [floorId], references: [id], onDelete: SetNull)
-  designation           Designation?        @relation(fields: [designationId], references: [id], onDelete: SetNull)
-  location              Location?           @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  employmentType        EmploymentType?     @relation(fields: [employmentTypeId], references: [id], onDelete: SetNull)
-  reportingManager      ReportingManager?   @relation(fields: [reportingManagerId], references: [id], onDelete: SetNull)
-  reviewedBy            User?               @relation("RegistrationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  approvedEmployee      Employee?           @relation("ApprovedRegistration", fields: [approvedEmployeeId], references: [id], onDelete: SetNull)
+  status           RegistrationStatus     @relation(fields: [statusCode], references: [code])
+  department       Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  section          EmployeeSection?       @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  subsection       Subsection?            @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
+  floor            Floor?                 @relation(fields: [floorId], references: [id], onDelete: SetNull)
+  designation      Designation?           @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  location         Location?              @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  employmentType   EmploymentType?        @relation(fields: [employmentTypeId], references: [id], onDelete: SetNull)
+  reportingManager ReportingManager?      @relation(fields: [reportingManagerId], references: [id], onDelete: SetNull)
+  reviewedBy       User?                  @relation("RegistrationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  approvedEmployee Employee?              @relation("ApprovedRegistration", fields: [approvedEmployeeId], references: [id], onDelete: SetNull)
+  documents        RegistrationDocument[]
 
   @@index([statusCode])
   @@index([mobile])
@@ -532,24 +535,24 @@ model EmployeeRegistration {
 // Employees
 // ============================================================================
 model Employee {
-  id                    Int       @id @default(autoincrement())
-  employeeCode          String    @unique @db.VarChar(30)
-  fullName              String    @db.VarChar(120)
-  fatherName            String    @db.VarChar(120)
-  motherName            String?   @db.VarChar(120)
-  dateOfBirth           DateTime? @db.Date
-  gender                Gender?
-  mobile                String    @db.VarChar(20)
-  altMobile             String?   @db.VarChar(20)
-  email                 String?   @db.VarChar(160)
-  bloodGroup            String?   @db.VarChar(10)
-  maritalStatus         MaritalStatus?
-  currentAddress        String    @db.Text
-  permanentAddress      String?   @db.Text
-  state                 String?   @db.VarChar(80)
-  district              String?   @db.VarChar(80)
-  pincode               String?   @db.VarChar(10)
-  photoPath             String?   @db.VarChar(255)
+  id               Int            @id @default(autoincrement())
+  employeeCode     String         @unique @db.VarChar(30)
+  fullName         String         @db.VarChar(120)
+  fatherName       String         @db.VarChar(120)
+  motherName       String?        @db.VarChar(120)
+  dateOfBirth      DateTime?      @db.Date
+  gender           Gender?
+  mobile           String         @db.VarChar(20)
+  altMobile        String?        @db.VarChar(20)
+  email            String?        @db.VarChar(160)
+  bloodGroup       String?        @db.VarChar(10)
+  maritalStatus    MaritalStatus?
+  currentAddress   String         @db.Text
+  permanentAddress String?        @db.Text
+  state            String?        @db.VarChar(80)
+  district         String?        @db.VarChar(80)
+  pincode          String?        @db.VarChar(10)
+  photoPath        String?        @db.VarChar(255)
 
   presentHouse     String? @db.VarChar(100)
   presentStreet    String? @db.VarChar(180)
@@ -578,70 +581,72 @@ model Employee {
   permanentLongitude Float?
   permanentPlaceId   String? @db.VarChar(255)
 
-  statusCode            String    @default("ACTIVE") @db.VarChar(30)
-  departmentId          Int?
-  sectionId             Int?
-  subsectionId          Int?
-  floorId               Int?
-  designationId         Int?
-  locationId            Int?
-  employmentTypeId      Int?
-  reportingManagerId    Int?
-  joiningDate           DateTime? @db.Date
-  assignedFloor         String?   @db.VarChar(60)
+  statusCode         String    @default("ACTIVE") @db.VarChar(30)
+  departmentId       Int?
+  sectionId          Int?
+  subsectionId       Int?
+  floorId            Int?
+  designationId      Int?
+  locationId         Int?
+  employmentTypeId   Int?
+  reportingManagerId Int?
+  joiningDate        DateTime? @db.Date
+  assignedFloor      String?   @db.VarChar(60)
 
-  highestQualification  String?   @db.VarChar(120)
-  educationDetails      String?   @db.Text
-  previousCompany       String?   @db.VarChar(160)
-  previousExperience    String?   @db.VarChar(80)
-  totalExperience       String?   @db.VarChar(80)
-  skills                String?   @db.Text
-  emergencyContactName  String?   @db.VarChar(120)
-  emergencyContactPhone String?   @db.VarChar(20)
+  highestQualification     String? @db.VarChar(120)
+  educationDetails         String? @db.Text
+  previousCompany          String? @db.VarChar(160)
+  previousExperience       String? @db.VarChar(80)
+  totalExperience          String? @db.VarChar(80)
+  skills                   String? @db.Text
+  certifications           String? @db.Text
+  otherInformation         String? @db.Text
+  emergencyContactName     String? @db.VarChar(120)
+  emergencyContactPhone    String? @db.VarChar(20)
   emergencyContactRelation String? @db.VarChar(60)
 
-  bankName              String?   @db.VarChar(120)
-  accountHolderName     String?   @db.VarChar(120)
-  accountNumberEnc      String?   @db.VarChar(255)
-  ifscCode              String?   @db.VarChar(20)
-  branch                String?   @db.VarChar(120)
-  aadhaarEnc            String?   @db.VarChar(255)
-  panEnc                String?   @db.VarChar(255)
-  uanNumber             String?   @db.VarChar(30)
-  pfMemberId            String?   @db.VarChar(40)
-  esicNumber            String?   @db.VarChar(40)
+  bankName          String? @db.VarChar(120)
+  accountHolderName String? @db.VarChar(120)
+  accountNumberEnc  String? @db.VarChar(255)
+  ifscCode          String? @db.VarChar(20)
+  branch            String? @db.VarChar(120)
+  aadhaarEnc        String? @db.VarChar(255)
+  panEnc            String? @db.VarChar(255)
+  uanNumber         String? @db.VarChar(30)
+  pfMemberId        String? @db.VarChar(40)
+  esicNumber        String? @db.VarChar(40)
 
-  registrationId        Int?      @unique
-  createdById           Int?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  registrationId Int?     @unique
+  createdById    Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  status                EmployeeStatus       @relation(fields: [statusCode], references: [code])
-  department            Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  section               EmployeeSection?     @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  subsection            Subsection?          @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
-  floor                 Floor?               @relation(fields: [floorId], references: [id], onDelete: SetNull)
-  designation           Designation?         @relation(fields: [designationId], references: [id], onDelete: SetNull)
-  location              Location?            @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  employmentType        EmploymentType?      @relation(fields: [employmentTypeId], references: [id], onDelete: SetNull)
-  reportingManager      ReportingManager?    @relation(fields: [reportingManagerId], references: [id], onDelete: SetNull)
-  createdBy             User?                @relation("EmployeeCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  registration          EmployeeRegistration? @relation("ApprovedRegistration")
-  photos                EmployeePhoto[]
-  documents             EmployeeDocument[]
-  qrTokens              EmployeeQrToken[]
-  activityLogs          EmployeeActivityLog[]
-  departmentAssignment  EmployeeDepartmentAssignment?
-  assignmentHistory     DepartmentAssignmentHistory[]
-  pfDetail              EmployeePfDetail?
-  esiDetail             EmployeeEsiDetail?
-  bankDetail            EmployeeBankDetail?
-  user                  User?                 @relation("EmployeeUser")
-  jobApplication        JobApplication?       @relation("ApplicationEmployee")
-  leaveRequests         LeaveRequest[]
-  leaveBalances         LeaveBalance[]
-  payslips              Payslip[]
-  assignedAssets        Asset[]
+  status               EmployeeStatus                @relation(fields: [statusCode], references: [code])
+  department           Department?                   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  section              EmployeeSection?              @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  subsection           Subsection?                   @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
+  floor                Floor?                        @relation(fields: [floorId], references: [id], onDelete: SetNull)
+  designation          Designation?                  @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  location             Location?                     @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  employmentType       EmploymentType?               @relation(fields: [employmentTypeId], references: [id], onDelete: SetNull)
+  reportingManager     ReportingManager?             @relation(fields: [reportingManagerId], references: [id], onDelete: SetNull)
+  createdBy            User?                         @relation("EmployeeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  registration         EmployeeRegistration?         @relation("ApprovedRegistration")
+  photos               EmployeePhoto[]
+  documents            EmployeeDocument[]
+  qrTokens             EmployeeQrToken[]
+  activityLogs         EmployeeActivityLog[]
+  departmentAssignment EmployeeDepartmentAssignment?
+  assignmentHistory    DepartmentAssignmentHistory[]
+  pfDetail             EmployeePfDetail?
+  esiDetail            EmployeeEsiDetail?
+  bankDetail           EmployeeBankDetail?
+  user                 User?                         @relation("EmployeeUser")
+  jobApplication       JobApplication?               @relation("ApplicationEmployee")
+  leaveRequests        LeaveRequest[]
+  leaveBalances        LeaveBalance[]
+  payslips             Payslip[]
+  assignedAssets       Asset[]
 
   @@index([statusCode])
   @@index([departmentId])
@@ -668,8 +673,8 @@ model EmployeePhoto {
   uploadedById Int?
   createdAt    DateTime @default(now())
 
-  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  uploadedBy   User?    @relation("PhotoUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  uploadedBy User?    @relation("PhotoUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
 
   @@index([employeeId])
   @@index([isPrimary])
@@ -688,8 +693,8 @@ model EmployeeQrToken {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  employee      Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  createdBy     User?     @relation("QrCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdBy User?    @relation("QrCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([employeeId])
   @@index([isActive])
@@ -722,10 +727,10 @@ model EmployeeDocument {
   expiresAt          DateTime?          @db.Date
   updatedAt          DateTime           @updatedAt
 
-  employee           Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  category           DocumentCategory   @relation(fields: [categoryId], references: [id])
-  uploadedBy         User?              @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
-  verifiedBy         User?              @relation("DocumentVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  employee            Employee                      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  category            DocumentCategory              @relation(fields: [categoryId], references: [id])
+  uploadedBy          User?                         @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  verifiedBy          User?                         @relation("DocumentVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
   verificationHistory DocumentVerificationHistory[]
 
   @@unique([versionGroupId, version])
@@ -748,8 +753,8 @@ model EmployeeActivityLog {
   details    String?  @db.Text
   createdAt  DateTime @default(now())
 
-  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  actor      User?    @relation("ActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  actor    User?    @relation("ActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([employeeId])
   @@index([actorId])
@@ -758,17 +763,17 @@ model EmployeeActivityLog {
 }
 
 model Notification {
-  id        Int      @id @default(autoincrement())
+  id        Int       @id @default(autoincrement())
   userId    Int?
-  type      String   @db.VarChar(40)
-  title     String   @db.VarChar(160)
-  message   String?  @db.Text
-  link      String?  @db.VarChar(255)
-  isRead    Boolean  @default(false)
+  type      String    @db.VarChar(40)
+  title     String    @db.VarChar(160)
+  message   String?   @db.Text
+  link      String?   @db.VarChar(255)
+  isRead    Boolean   @default(false)
   readAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
-  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isRead])
   @@index([userId, createdAt])
@@ -788,7 +793,7 @@ model AuditLog {
   userAgent String?  @db.VarChar(255)
   createdAt DateTime @default(now())
 
-  actor     User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([entity, entityId])
   @@index([actorId])
@@ -823,18 +828,18 @@ model IdSequence {
 // Organisation Assignments & History
 // ============================================================================
 model EmployeeDepartmentAssignment {
-  id                  Int      @id @default(autoincrement())
-  employeeId          Int      @unique
-  storeId             Int?
-  floorId             Int?
-  departmentId        Int?
-  sectionId           Int?
-  subsectionId        Int?
-  designationId       Int?
-  reportingManagerId  Int?
-  effectiveFrom       DateTime @default(now())
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                 Int      @id @default(autoincrement())
+  employeeId         Int      @unique
+  storeId            Int?
+  floorId            Int?
+  departmentId       Int?
+  sectionId          Int?
+  subsectionId       Int?
+  designationId      Int?
+  reportingManagerId Int?
+  effectiveFrom      DateTime @default(now())
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
@@ -890,16 +895,16 @@ model Translation {
 // Document Verification History
 // ============================================================================
 model DocumentVerificationHistory {
-  id                 Int                @id @default(autoincrement())
-  documentId         Int
-  oldStatus          VerificationStatus
-  newStatus          VerificationStatus
-  remarks            String?            @db.Text
-  verifiedById       Int?
-  createdAt          DateTime           @default(now())
+  id           Int                @id @default(autoincrement())
+  documentId   Int
+  oldStatus    VerificationStatus
+  newStatus    VerificationStatus
+  remarks      String?            @db.Text
+  verifiedById Int?
+  createdAt    DateTime           @default(now())
 
-  document           EmployeeDocument   @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  verifiedBy         User?              @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+  document   EmployeeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  verifiedBy User?            @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
 
   @@index([documentId])
   @@index([createdAt])
@@ -910,13 +915,13 @@ model DocumentVerificationHistory {
 // Leave Management
 // ============================================================================
 model LeaveTypeConfig {
-  id          Int      @id @default(autoincrement())
-  name        String   @unique @db.VarChar(60)
-  nameKn      String?  @db.VarChar(120)
-  code        String?  @unique @db.VarChar(20)
-  color       String?  @db.VarChar(20)
-  isActive    Boolean  @default(true)
-  sortOrder   Int      @default(0)
+  id        Int     @id @default(autoincrement())
+  name      String  @unique @db.VarChar(60)
+  nameKn    String? @db.VarChar(120)
+  code      String? @unique @db.VarChar(20)
+  color     String? @db.VarChar(20)
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
 
   leaveRequests LeaveRequest[]
   leaveBalances LeaveBalance[]
@@ -940,9 +945,9 @@ model LeaveRequest {
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
-  employee      Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  leaveType     LeaveTypeConfig  @relation(fields: [leaveTypeId], references: [id])
-  approver      User?            @relation("LeaveApprover", fields: [approvedById], references: [id])
+  employee  Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType LeaveTypeConfig @relation(fields: [leaveTypeId], references: [id])
+  approver  User?           @relation("LeaveApprover", fields: [approvedById], references: [id])
 
   @@index([employeeId, startDate, endDate])
   @@index([status])
@@ -951,18 +956,18 @@ model LeaveRequest {
 }
 
 model LeaveBalance {
-  id              Int     @id @default(autoincrement())
-  employeeId      Int
-  leaveTypeId     Int
-  year            Int
-  totalAllocated  Float   @default(0)
-  used            Float   @default(0)
-  carriedForward  Float   @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             Int      @id @default(autoincrement())
+  employeeId     Int
+  leaveTypeId    Int
+  year           Int
+  totalAllocated Float    @default(0)
+  used           Float    @default(0)
+  carriedForward Float    @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  employee    Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  leaveType   LeaveTypeConfig  @relation(fields: [leaveTypeId], references: [id])
+  employee  Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType LeaveTypeConfig @relation(fields: [leaveTypeId], references: [id])
 
   @@unique([employeeId, leaveTypeId, year])
   @@index([employeeId])
@@ -993,8 +998,8 @@ model EmployeePfDetail {
   createdAt                DateTime           @default(now())
   updatedAt                DateTime           @updatedAt
 
-  employee                 Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  verifiedBy               User?              @relation("PfVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  verifiedBy User?    @relation("PfVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
 
   @@map("employee_pf_details")
 }
@@ -1016,8 +1021,8 @@ model EmployeeEsiDetail {
   createdAt                DateTime           @default(now())
   updatedAt                DateTime           @updatedAt
 
-  employee                 Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  verifiedBy               User?              @relation("EsiVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  verifiedBy User?    @relation("EsiVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
 
   @@map("employee_esi_details")
 }
@@ -1030,7 +1035,7 @@ model EmployeeBankDetail {
   employeeId             Int                @unique
   bankName               String             @db.VarChar(120)
   accountHolderName      String             @db.VarChar(120)
-  accountNumberEncrypted  String             @db.VarChar(255)
+  accountNumberEncrypted String             @db.VarChar(255)
   accountNumberMasked    String             @db.VarChar(40)
   ifscCode               String             @db.VarChar(20)
   branchName             String?            @db.VarChar(120)
@@ -1045,8 +1050,8 @@ model EmployeeBankDetail {
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
 
-  employee               Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  verifiedBy             User?              @relation("BankVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  verifiedBy User?    @relation("BankVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
 
   @@map("employee_bank_details")
 }
@@ -1055,41 +1060,41 @@ model EmployeeBankDetail {
 // Job Application Management
 // ============================================================================
 model JobApplication {
-  id                    Int                  @id @default(autoincrement())
-  applicationNo         String               @unique @db.VarChar(40)
-  fullName              String               @db.VarChar(120)
-  mobile                String               @db.VarChar(20)
-  email                 String?              @db.VarChar(160)
-  dateOfBirth           DateTime?            @db.Date
-  gender                Gender?
-  address               String?              @db.Text
-  city                  String?              @db.VarChar(100)
-  state                 String?              @db.VarChar(100)
-  pincode               String?              @db.VarChar(20)
+  id                   Int                  @id @default(autoincrement())
+  applicationNo        String               @unique @db.VarChar(40)
+  fullName             String               @db.VarChar(120)
+  mobile               String               @db.VarChar(20)
+  email                String?              @db.VarChar(160)
+  dateOfBirth          DateTime?            @db.Date
+  gender               Gender?
+  address              String?              @db.Text
+  city                 String?              @db.VarChar(100)
+  state                String?              @db.VarChar(100)
+  pincode              String?              @db.VarChar(20)
   highestQualification String?              @db.VarChar(120)
-  educationDetails      String?              @db.Text
-  totalExperience       String?              @db.VarChar(60)
-  previousCompany       String?              @db.VarChar(160)
-  previousDesignation   String?              @db.VarChar(120)
-  previousSalary        String?              @db.VarChar(40)
-  expectedSalary        String?              @db.VarChar(40)
-  applyingPosition      String               @db.VarChar(120)
-  preferredLocationId   Int?
-  resumePath            String?              @db.VarChar(255)
-  photoPath             String?              @db.VarChar(255)
-  status                JobApplicationStatus @default(NEW)
-  interviewDate         DateTime?
-  interviewNotes        String?              @db.Text
-  selectionRemarks      String?              @db.Text
-  convertedEmployeeId   Int?                 @unique
-  convertedAt           DateTime?
-  convertedById         Int?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
+  educationDetails     String?              @db.Text
+  totalExperience      String?              @db.VarChar(60)
+  previousCompany      String?              @db.VarChar(160)
+  previousDesignation  String?              @db.VarChar(120)
+  previousSalary       String?              @db.VarChar(40)
+  expectedSalary       String?              @db.VarChar(40)
+  applyingPosition     String               @db.VarChar(120)
+  preferredLocationId  Int?
+  resumePath           String?              @db.VarChar(255)
+  photoPath            String?              @db.VarChar(255)
+  status               JobApplicationStatus @default(NEW)
+  interviewDate        DateTime?
+  interviewNotes       String?              @db.Text
+  selectionRemarks     String?              @db.Text
+  convertedEmployeeId  Int?                 @unique
+  convertedAt          DateTime?
+  convertedById        Int?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 
-  preferredLocation     Location?            @relation(fields: [preferredLocationId], references: [id], onDelete: SetNull)
-  convertedEmployee     Employee?            @relation("ApplicationEmployee", fields: [convertedEmployeeId], references: [id], onDelete: SetNull)
-  convertedBy           User?                @relation("ApplicationConverter", fields: [convertedById], references: [id], onDelete: SetNull)
+  preferredLocation Location? @relation(fields: [preferredLocationId], references: [id], onDelete: SetNull)
+  convertedEmployee Employee? @relation("ApplicationEmployee", fields: [convertedEmployeeId], references: [id], onDelete: SetNull)
+  convertedBy       User?     @relation("ApplicationConverter", fields: [convertedById], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([mobile])
@@ -1102,24 +1107,24 @@ model JobApplication {
 // Salary / Payroll (Extensible)
 // ============================================================================
 model SalaryStructure {
-  id                  Int      @id @default(autoincrement())
-  name                String   @unique @db.VarChar(80)
-  description         String?  @db.Text
-  basicPercent        Float    @default(40)
-  hraPercent          Float    @default(40)
-  daPercent           Float    @default(0)
-  conveyanceAllowance Float    @default(0)
-  medicalAllowance    Float    @default(0)
-  specialAllowance    Float    @default(0)
-  pfApplicable        Boolean  @default(true)
-  esiApplicable       Boolean  @default(true)
-  ptApplicable        Boolean  @default(true)
-  taxApplicable       Boolean  @default(true)
-  isActive            Boolean  @default(true)
-  effectiveFrom       DateTime @db.Date
+  id                  Int       @id @default(autoincrement())
+  name                String    @unique @db.VarChar(80)
+  description         String?   @db.Text
+  basicPercent        Float     @default(40)
+  hraPercent          Float     @default(40)
+  daPercent           Float     @default(0)
+  conveyanceAllowance Float     @default(0)
+  medicalAllowance    Float     @default(0)
+  specialAllowance    Float     @default(0)
+  pfApplicable        Boolean   @default(true)
+  esiApplicable       Boolean   @default(true)
+  ptApplicable        Boolean   @default(true)
+  taxApplicable       Boolean   @default(true)
+  isActive            Boolean   @default(true)
+  effectiveFrom       DateTime  @db.Date
   effectiveTo         DateTime? @db.Date
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   components SalaryComponent[]
   payslips   Payslip[]
@@ -1129,17 +1134,17 @@ model SalaryStructure {
 }
 
 model SalaryComponent {
-  id               Int     @id @default(autoincrement())
-  structureId      Int
-  name             String  @db.VarChar(80)
-  code             String  @db.VarChar(30)
-  type             String  @db.VarChar(20) // EARNING / DEDUCTION
-  calculationType  String  @db.VarChar(20) // FIXED / PERCENTAGE / FORMULA
-  value            Float
-  isTaxable        Boolean @default(false)
-  isStatutory      Boolean @default(false)
-  displayOrder     Int     @default(0)
-  isActive         Boolean @default(true)
+  id              Int     @id @default(autoincrement())
+  structureId     Int
+  name            String  @db.VarChar(80)
+  code            String  @db.VarChar(30)
+  type            String  @db.VarChar(20) // EARNING / DEDUCTION
+  calculationType String  @db.VarChar(20) // FIXED / PERCENTAGE / FORMULA
+  value           Float
+  isTaxable       Boolean @default(false)
+  isStatutory     Boolean @default(false)
+  displayOrder    Int     @default(0)
+  isActive        Boolean @default(true)
 
   structure SalaryStructure @relation(fields: [structureId], references: [id], onDelete: Cascade)
 
@@ -1148,20 +1153,20 @@ model SalaryComponent {
 }
 
 model PayrollRun {
-  id              Int      @id @default(autoincrement())
-  period          String   @db.VarChar(20) // e.g., "2026-01"
-  status          String   @default("DRAFT") @db.VarChar(30) // DRAFT / PROCESSED / APPROVED / PAID
-  processedById   Int?
-  processedAt     DateTime?
-  approvedById    Int?
-  approvedAt      DateTime?
-  paidAt          DateTime?
-  remarks         String?  @db.Text
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id            Int       @id @default(autoincrement())
+  period        String    @db.VarChar(20) // e.g., "2026-01"
+  status        String    @default("DRAFT") @db.VarChar(30) // DRAFT / PROCESSED / APPROVED / PAID
+  processedById Int?
+  processedAt   DateTime?
+  approvedById  Int?
+  approvedAt    DateTime?
+  paidAt        DateTime?
+  remarks       String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  processedBy User? @relation("PayrollProcessor", fields: [processedById], references: [id])
-  approvedBy  User? @relation("PayrollApprover", fields: [approvedById], references: [id])
+  processedBy User?     @relation("PayrollProcessor", fields: [processedById], references: [id])
+  approvedBy  User?     @relation("PayrollApprover", fields: [approvedById], references: [id])
   payslips    Payslip[]
 
   @@index([period, status])
@@ -1169,22 +1174,22 @@ model PayrollRun {
 }
 
 model Payslip {
-  id                  Int      @id @default(autoincrement())
-  payrollRunId        Int
-  employeeId          Int
-  structureId         Int
-  basicSalary         Float
-  grossEarnings       Float
-  totalDeductions     Float
-  netPay              Float
-  earningsJson        Json
-  deductionsJson      Json
-  generatedAt         DateTime @default(now())
-  status              String   @default("GENERATED") @db.VarChar(30) // GENERATED / ISSUED / PAID
+  id              Int      @id @default(autoincrement())
+  payrollRunId    Int
+  employeeId      Int
+  structureId     Int
+  basicSalary     Float
+  grossEarnings   Float
+  totalDeductions Float
+  netPay          Float
+  earningsJson    Json
+  deductionsJson  Json
+  generatedAt     DateTime @default(now())
+  status          String   @default("GENERATED") @db.VarChar(30) // GENERATED / ISSUED / PAID
 
-  payrollRun  PayrollRun   @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
-  employee    Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  structure   SalaryStructure @relation(fields: [structureId], references: [id])
+  payrollRun PayrollRun      @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employee   Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  structure  SalaryStructure @relation(fields: [structureId], references: [id])
 
   @@unique([payrollRunId, employeeId])
   @@index([employeeId])
@@ -1196,26 +1201,26 @@ model Payslip {
 // Asset / Equipment Tracking (Optional Extension)
 // ============================================================================
 model Asset {
-  id              Int      @id @default(autoincrement())
-  name            String   @db.VarChar(120)
-  code            String   @unique @db.VarChar(40)
-  category        String   @db.VarChar(60)
-  serialNumber    String?  @db.VarChar(80)
-  model           String?  @db.VarChar(80)
-  manufacturer    String?  @db.VarChar(120)
-  purchaseDate    DateTime? @db.Date
-  purchaseValue   Float?
-  currentValue    Float?
-  condition       String   @default("NEW") @db.VarChar(30)
-  locationId      Int?
-  assignedToId    Int?
-  status          String   @default("AVAILABLE") @db.VarChar(30)
-  warrantyExpiry  DateTime? @db.Date
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             Int       @id @default(autoincrement())
+  name           String    @db.VarChar(120)
+  code           String    @unique @db.VarChar(40)
+  category       String    @db.VarChar(60)
+  serialNumber   String?   @db.VarChar(80)
+  model          String?   @db.VarChar(80)
+  manufacturer   String?   @db.VarChar(120)
+  purchaseDate   DateTime? @db.Date
+  purchaseValue  Float?
+  currentValue   Float?
+  condition      String    @default("NEW") @db.VarChar(30)
+  locationId     Int?
+  assignedToId   Int?
+  status         String    @default("AVAILABLE") @db.VarChar(30)
+  warrantyExpiry DateTime? @db.Date
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  assignedTo Employee?  @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedTo Employee? @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
 
   @@index([category])
   @@index([status])
@@ -1227,13 +1232,32 @@ model Asset {
 // System Health / Monitoring (Optional)
 // ============================================================================
 model SystemHealthLog {
-  id          Int      @id @default(autoincrement())
-  service     String   @db.VarChar(80)
-  status      String   @db.VarChar(30) // UP / DOWN / DEGRADED
-  latencyMs   Int?
-  errorMessage String? @db.Text
-  checkedAt   DateTime @default(now())
+  id           Int      @id @default(autoincrement())
+  service      String   @db.VarChar(80)
+  status       String   @db.VarChar(30) // UP / DOWN / DEGRADED
+  latencyMs    Int?
+  errorMessage String?  @db.Text
+  checkedAt    DateTime @default(now())
 
   @@index([service, checkedAt])
   @@map("system_health_logs")
+}
+
+// Documents uploaded with a registration (identity, bank proof, certificates).
+// Copied into employee_documents when the registration is approved.
+model RegistrationDocument {
+  id             Int      @id @default(autoincrement())
+  registrationId Int
+  categoryCode   String   @db.VarChar(50)
+  title          String   @db.VarChar(160)
+  fileName       String   @db.VarChar(255)
+  filePath       String   @db.VarChar(255)
+  mimeType       String   @db.VarChar(80)
+  size           Int
+  uploadedAt     DateTime @default(now())
+
+  registration EmployeeRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId])
+  @@map("registration_documents")
 }

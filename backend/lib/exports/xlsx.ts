@@ -1,3 +1,4 @@
+import { exportPhoto } from "./photo";
 import ExcelJS from "exceljs";
 import { tryReadLocal } from "../storage";
 
@@ -60,8 +61,8 @@ export async function createWorkbook(
         if (photoBuffer) {
           try {
             const imageId = workbook.addImage({
-              buffer: photoBuffer as any,
-              extension: photoBuffer[0] === 0x89 ? "png" : "jpeg",
+              buffer: await exportPhoto(photoBuffer) as any,
+              extension: photoBuffer[0] === 0xff ? "jpeg" : "png",
             });
             const colLetter = String.fromCharCode(65 + photoColumnIdx);
             sheet.addImage(imageId, {

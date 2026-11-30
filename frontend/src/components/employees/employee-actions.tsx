@@ -226,10 +226,6 @@ export function EmployeeActions({
     () => options.departments.filter((item) => !item.storeId || !storeId || item.storeId === storeId),
     [options.departments, storeId],
   );
-  const floors = useMemo(
-    () => options.floors.filter((item) => !storeId || item.locationId === storeId),
-    [options.floors, storeId],
-  );
   const sections = useMemo(
     () => options.sections.filter((item) => !departmentId || item.departmentId === departmentId),
     [options.sections, departmentId],
@@ -339,25 +335,9 @@ export function EmployeeActions({
   return (
     <div className="flex flex-wrap gap-2">
       {canEdit ? (
-        <>
-          <input
-            ref={photoRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void uploadPhoto(file);
-              event.target.value = "";
-            }}
-          />
-          <Button size="sm" variant="outline" loading={photoLoading} onClick={() => photoRef.current?.click()}>
-            <Camera className="h-3.5 w-3.5" /> Photo
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
-            <Pencil className="h-3.5 w-3.5" /> {t("action.edit")}
-          </Button>
-        </>
+        <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+          <Pencil className="h-3.5 w-3.5" /> {t("action.edit")}
+        </Button>
       ) : null}
       {canStatus ? (
         <Button size="sm" variant="outline" onClick={() => setStatusOpen(true)}>
@@ -465,7 +445,7 @@ export function EmployeeActions({
             </div>
 
             <EditSection title="Employment and organisation">
-              <Field label={t("registration.store")}>
+              <Field label={"Location"}>
                 <ComboSelect
                   value={form.locationId ?? ""}
                   onChange={changeStore}
@@ -476,16 +456,6 @@ export function EmployeeActions({
                   }))}
                   emptyLabel="Select"
                   placeholder="Select"
-                />
-              </Field>
-              <Field label={t("registration.floor")}>
-                <ComboSelect
-                  value={form.floorId ?? ""}
-                  onChange={(value) => set("floorId", value)}
-                  options={floors.map((item) => ({ value: String(item.id), label: item.name }))}
-                  emptyLabel="Select"
-                  placeholder={storeId ? "Select" : "Select a store first"}
-                  disabled={!storeId}
                 />
               </Field>
               <Field label={t("registration.department")}>

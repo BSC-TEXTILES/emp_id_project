@@ -11,7 +11,15 @@ import { LOCALE_COOKIE, isLocale } from "../../lib/i18n/config";
 
 export const POST = handler(async (req: NextRequest) => {
   const ip = clientIp(req);
-  const body = await req.json().catch(() => ({}));
+  let body: Record<string, unknown> = {};
+  try {
+    const text = await req.text();
+    if (text) {
+      body = JSON.parse(text);
+    }
+  } catch (e) {
+    // Invalid JSON body - validation will catch this
+  }
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
     throw new HttpError(422, "Enter a valid email address and password");

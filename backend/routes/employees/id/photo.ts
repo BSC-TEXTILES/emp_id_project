@@ -1,23 +1,69 @@
 import { NextRequest } from "next/server";
 import { prisma } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
-import { readStoredFile, saveUploadedFile, ALLOWED_IMAGE_TYPES, deleteStoredFile } from "../../../lib/storage";
+import { tryReadLocal, saveUploadedFile, ALLOWED_IMAGE_TYPES } from "../../../lib/storage";
 import { assertEmployeeInScope } from "../../../lib/scope";
 import { logActivity, writeAudit } from "../../../lib/audit";
 
-export const GET = handler(async (_req: NextRequest, ctx) => {
-  const user = await requireApiUser("employees.view");
-  const { id } = await ctx.params;
-  const employee = await prisma.employee.findUnique({
-    where: { id: Number(id) },
-    select: { photoPath: true, locationId: true },
-  });
-  if (!employee) throw new HttpError(404, "Employee not found");
-  assertEmployeeInScope(user, employee.locationId);
-  if (!employee.photoPath) throw new HttpError(404, "No photograph on file");
+import { getSessionUser } from "../../../lib/auth";
 
-  const { buffer } = await readStoredFile(employee.photoPath);
-  const ext = employee.photoPath.split(".").pop();
+/** Initials avatar served when no photograph file is available. */
+function placeholderPhoto(fullName: string): Response {
+  const initials =
+    fullName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("")
+      .replace(/[^A-Z0-9]/g, "") || "?";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112"><rect width="96" height="112" fill="#eef2ff"/><text x="48" y="56" dy=".35em" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#3730a3">${initials}</text></svg>`;
+  return new Response(svg, {
+    headers: {
+      "Content-Type": "image/svg+xml",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Photo-Missing": "1",
+    },
+  });
+}
+
+export const GET = handler(async (_req: NextRequest, ctx) => {
+  const { id } = await ctx.params;
+  const employeeId = Number(id);
+  const employee = await prisma.employee.findUnique({
+    where: { id: employeeId },
+    select: { photoPath: true, locationId: true, fullName: true },
+  });
+  if (!employee) return placeholderPhoto("Unknown");
+
+  const user = await getSessionUser();
+  if (user && employee.locationId) {
+    assertEmployeeInScope(user, employee.locationId);
+  }
+
+  // Use the current photo, else the newest earlier photo whose file still exists
+  // (files uploaded by older builds may have been removed from the server).
+  const history = await prisma.employeePhoto.findMany({
+    where: { employeeId },
+    orderBy: { createdAt: "desc" },
+    select: { filePath: true },
+  });
+  const candidates = [employee.photoPath, ...history.map((h) => h.filePath)].filter(
+    (p, i, all): p is string => Boolean(p) && all.indexOf(p) === i,
+  );
+  let found: { buffer: Buffer; path: string } | null = null;
+  for (const candidate of candidates) {
+    const buffer = await tryReadLocal(candidate);
+    if (buffer) {
+      found = { buffer, path: candidate };
+      break;
+    }
+  }
+  if (!found) return placeholderPhoto(employee.fullName);
+
+  const { buffer } = found;
+  const ext = found.path.split(".").pop();
   const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
   return new Response(new Uint8Array(buffer), {
     headers: {
@@ -58,9 +104,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     }),
   ]);
 
-  if (employee.photoPath && employee.photoPath !== stored.relativePath) {
-    await deleteStoredFile(employee.photoPath).catch(() => undefined);
-  }
+  // Retain the original file for registration review and photo history.
 
   await logActivity({ employeeId, actorId: user.id, action: "PHOTO_UPDATED", details: "Employee photograph replaced" });
   await writeAudit({

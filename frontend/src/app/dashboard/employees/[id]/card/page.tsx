@@ -1,3 +1,4 @@
+import { IdentityCardPreview } from "@/components/employees/identity-card-preview";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -42,54 +43,8 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
           </Link>
         </div>
       ) : (
-        <div className="mx-auto max-w-[520px]">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-            <div className="flex items-center justify-between bg-gradient-to-r from-brand-900 to-brand-700 px-5 py-4 text-white">
-              <div>
-                <p className="text-sm font-bold uppercase tracking-wide">{settings.companyName}</p>
-                <p className="text-[10px] uppercase tracking-widest text-brand-200">Employee identity card</p>
-              </div>
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-[10px] font-bold ring-1 ring-white/30">
-                BSC
-              </div>
-            </div>
-            <div className="flex gap-4 p-5">
-              {employee.photoPath ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/employees/${employee.id}/photo`} alt={employee.fullName} className="h-28 w-24 rounded-lg border border-slate-200 object-cover" />
-              ) : (
-                <div className="flex h-28 w-24 items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-400">Photo</div>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-lg font-semibold text-slate-900">{employee.fullName}</p>
-                <p className="text-xs font-medium text-brand-700">{employee.designation?.name ?? "—"}</p>
-                <dl className="mt-2 space-y-1 text-[11px]">
-                  <div className="flex gap-2">
-                    <dt className="w-20 shrink-0 text-slate-500">Employee ID</dt>
-                    <dd className="font-mono font-semibold text-slate-800">{employee.employeeCode}</dd>
-                  </div>
-                  <div className="flex gap-2">
-                    <dt className="w-20 shrink-0 text-slate-500">Department</dt>
-                    <dd className="font-medium text-slate-800">{employee.department?.name ?? "—"}</dd>
-                  </div>
-                  <div className="flex gap-2">
-                    <dt className="w-20 shrink-0 text-slate-500">Location</dt>
-                    <dd className="font-medium text-slate-800">{employee.location?.name ?? "—"}</dd>
-                  </div>
-                  <div className="flex gap-2">
-                    <dt className="w-20 shrink-0 text-slate-500">Blood group</dt>
-                    <dd className="font-medium text-slate-800">{employee.bloodGroup ?? "—"}</dd>
-                  </div>
-                </dl>
-              </div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qrDataUrl} alt={`QR code for ${employee.employeeCode}`} className="h-24 w-24 self-start rounded border border-slate-200" />
-            </div>
-            <div className="flex items-center justify-between bg-brand-50 px-5 py-2 text-[10px] text-brand-800">
-              <span>Property of {settings.companyName}. If found, please return to the nearest showroom.</span>
-              <span className="hidden sm:inline">{employee.mobile}</span>
-            </div>
-          </div>
+        <div className="mx-auto max-w-[900px]">
+          <IdentityCardPreview company={settings.companyName} qr={qrDataUrl} employee={{ id: employee.id, employeeCode: employee.employeeCode, fullName: employee.fullName, designation: employee.designation?.name ?? "", department: employee.department?.name ?? "", location: employee.location?.name ?? "", photoPath: employee.photoPath }} />
           <p className="no-print mt-3 text-center text-xs text-slate-500">
             Use your browser&apos;s print dialog to print this identity card. The QR links to a secure, revocable employee token.
           </p>
