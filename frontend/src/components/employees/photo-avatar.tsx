@@ -1,0 +1,60 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import { cn } from "@/lib/utils";
+
+export function EmployeePhotoAvatar({
+  employeeId,
+  fullName,
+  hasPhoto,
+  className,
+}: {
+  employeeId: number;
+  fullName: string;
+  hasPhoto: boolean;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth === 0) {
+      setFailed(true);
+    }
+  }, [employeeId]);
+
+  const initials =
+    fullName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("") || "?";
+
+  if (!hasPhoto || failed) {
+    return (
+      <div
+        className={cn(
+          "flex h-28 w-24 items-center justify-center rounded-xl border-4 border-white bg-brand-50 text-xl font-bold text-brand-700 shadow-md",
+          className,
+        )}
+      >
+        {initials}
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      ref={imgRef}
+      src={`/api/employees/${employeeId}/photo`}
+      alt={fullName}
+      onError={() => setFailed(true)}
+      className={cn(
+        "h-28 w-24 rounded-xl border-4 border-white bg-slate-100 object-cover shadow-md",
+        className,
+      )}
+    />
+  );
+}

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { prisma, ensureDbSynced } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
 import { tryReadLocal, saveUploadedFile, ALLOWED_IMAGE_TYPES } from "../../../lib/storage";
 import { assertEmployeeInScope } from "../../../lib/scope";
@@ -31,24 +31,43 @@ function placeholderPhoto(fullName: string): Response {
 export const GET = handler(async (_req: NextRequest, ctx) => {
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({
-    where: { id: employeeId },
-    select: { photoPath: true, locationId: true, fullName: true },
-  });
+  if (!employeeId || isNaN(employeeId)) return placeholderPhoto("Unknown");
+
+  await ensureDbSynced().catch(() => undefined);
+
+  let employee: { photoPath: string | null; locationId: number | null; fullName: string } | null = null;
+  try {
+    employee = await prisma.employee.findUnique({
+      where: { id: employeeId },
+      select: { photoPath: true, locationId: true, fullName: true },
+    });
+  } catch (err) {
+    console.error("[photo GET] Failed to fetch employee photo:", err);
+    return placeholderPhoto("Employee");
+  }
   if (!employee) return placeholderPhoto("Unknown");
 
-  const user = await getSessionUser();
+  const user = await getSessionUser().catch(() => null);
   if (user && employee.locationId) {
-    assertEmployeeInScope(user, employee.locationId);
+    try {
+      assertEmployeeInScope(user, employee.locationId);
+    } catch {
+      return placeholderPhoto(employee.fullName);
+    }
   }
 
   // Use the current photo, else the newest earlier photo whose file still exists
-  // (files uploaded by older builds may have been removed from the server).
-  const history = await prisma.employeePhoto.findMany({
-    where: { employeeId },
-    orderBy: { createdAt: "desc" },
-    select: { filePath: true },
-  });
+  let history: Array<{ filePath: string }> = [];
+  try {
+    history = await prisma.employeePhoto.findMany({
+      where: { employeeId },
+      orderBy: { createdAt: "desc" },
+      select: { filePath: true },
+    });
+  } catch {
+    // If table not yet present or query fails, continue with employee.photoPath
+  }
+
   const candidates = [employee.photoPath, ...history.map((h) => h.filePath)].filter(
     (p, i, all): p is string => Boolean(p) && all.indexOf(p) === i,
   );

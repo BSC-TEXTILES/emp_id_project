@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertCircle, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, RotateCcw, Home } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function ErrorPage({
   error,
@@ -12,6 +14,9 @@ export default function ErrorPage({
 }) {
   useEffect(() => {
     console.error("Application error:", error);
+    if (error?.digest) {
+      console.error("Error digest:", error.digest);
+    }
   }, [error]);
 
   return (
@@ -22,16 +27,25 @@ export default function ErrorPage({
         </div>
         <h1 className="text-xl font-bold text-slate-900">Something went wrong</h1>
         <p className="text-sm text-slate-500 mt-2">
-          An unexpected error occurred while processing your request. Please try again.
+          An unexpected error occurred while loading this page. Please try again.
         </p>
+        {error?.digest ? (
+          <p className="mt-3 font-mono text-[11px] text-slate-400 bg-slate-100 py-1 px-2 rounded inline-block">
+            Digest: {error.digest}
+          </p>
+        ) : null}
         <div className="mt-6 flex justify-center gap-3">
-          <button
-            onClick={() => reset()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition shadow"
-          >
-            <RotateCcw className="w-4 h-4" />
+          <Button onClick={() => reset()} variant="outline">
+            <RotateCcw className="w-4 h-4 mr-1.5" />
             Try Again
-          </button>
+          </Button>
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800"
+          >
+            <Home className="w-4 h-4" />
+            Dashboard
+          </Link>
         </div>
       </div>
     </div>

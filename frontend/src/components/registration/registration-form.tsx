@@ -48,8 +48,6 @@ const STEP_KEYS = [
   "present",
   "employment",
   "assignment",
-  "documents",
-  "additional",
   "review",
 ] as const;
 
@@ -61,8 +59,6 @@ const STEP_FIELDS: string[][] = [
   ["presentHouse", "presentStreet", "presentArea", "presentVillage", "presentCity", "presentDistrict", "presentState", "presentPincode", "presentCountry", "currentAddress", "sameAsPermanent"],
   ["designationId", "employmentTypeId", "reportingManagerId", "joiningDate", "requestedEmployeeCode"],
   ["locationId", "departmentId", "sectionId", "subsectionId"],
-  ["aadhaarNumber", "panNumber", "bankName", "accountHolderName", "accountNumber", "ifscCode", "branch"],
-  ["highestQualification", "totalExperience", "previousCompany", "previousExperience", "educationDetails", "skills"],
   ["declaration"],
 ];
 
@@ -257,18 +253,6 @@ export function RegistrationForm({
       next.joiningDate = "Joining date cannot be in the future";
     }
 
-    if (index === 6) {
-      if (values.aadhaarNumber && !/^\d{12}$/.test(values.aadhaarNumber.replace(/\s+/g, ""))) {
-        next.aadhaarNumber = "Aadhaar number must be 12 digits";
-      }
-      if (values.panNumber && !/^[A-Z]{5}\d{4}[A-Z]$/.test(values.panNumber.trim().toUpperCase())) {
-        next.panNumber = "Enter a valid 10-character PAN (e.g. ABCDE1234F)";
-      }
-      if (values.ifscCode && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(values.ifscCode.trim().toUpperCase())) {
-        next.ifscCode = "Enter a valid IFSC code (e.g. SBIN0001234)";
-      }
-    }
-
     if (index === STEP_KEYS.length - 1 && values.declaration !== "yes") next.declaration = t("registration.declaration");
 
     setErrors(next);
@@ -401,32 +385,6 @@ export function RegistrationForm({
     { label: t("registration.subsection"), value: filteredSubsections.find((item) => String(item.id) === values.subsectionId)?.name ?? "—" },
     { label: t("registration.designation"), value: options.designations.find((item) => String(item.id) === values.designationId)?.name ?? "—" },
     { label: t("registration.manager"), value: options.reportingManagers.find((item) => String(item.id) === values.reportingManagerId)?.name ?? "—" },
-    ...(values.aadhaarNumber
-      ? [{ label: "Aadhaar", value: `XXXX-XXXX-${values.aadhaarNumber.slice(-4)}` }]
-      : []),
-    ...(values.panNumber
-      ? [{ label: "PAN", value: `${values.panNumber.slice(0, 2)}XXXXX${values.panNumber.slice(-2)}` }]
-      : []),
-    ...(values.bankName || values.accountNumber
-      ? [
-          {
-            label: "Bank Details",
-            value: [
-              values.bankName,
-              values.accountNumber ? `A/c: ****${values.accountNumber.slice(-4)}` : null,
-              values.ifscCode ? `IFSC: ${values.ifscCode}` : null,
-            ]
-              .filter(Boolean)
-              .join(" | "),
-          },
-        ]
-      : []),
-    ...(values.highestQualification
-      ? [{ label: "Qualification", value: values.highestQualification }]
-      : []),
-    ...(values.totalExperience
-      ? [{ label: "Experience", value: values.totalExperience }]
-      : []),
   ];
 
   if (result) {
@@ -821,151 +779,7 @@ export function RegistrationForm({
           </div>
         ) : null}
 
-        {step === 6 ? (
-          <div className="space-y-5">
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-              Confidential Aadhaar, PAN and bank account details are encrypted at rest and can only be viewed by authorised HR administrators.
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Aadhaar number" error={errors.aadhaarNumber} htmlFor="aadhaarNumber">
-                <Input
-                  id="aadhaarNumber"
-                  data-field="aadhaarNumber"
-                  value={values.aadhaarNumber ?? ""}
-                  onChange={(event) => set("aadhaarNumber", event.target.value.replace(/\D/g, "").slice(0, 12))}
-                  placeholder="12 digits"
-                  maxLength={12}
-                />
-              </Field>
-              <Field label="PAN number" error={errors.panNumber} htmlFor="panNumber">
-                <Input
-                  id="panNumber"
-                  data-field="panNumber"
-                  value={values.panNumber ?? ""}
-                  onChange={(event) => set("panNumber", event.target.value.toUpperCase())}
-                  placeholder="ABCDE1234F"
-                  maxLength={10}
-                />
-              </Field>
-              <Field label="Bank name" error={errors.bankName} htmlFor="bankName">
-                <Input
-                  id="bankName"
-                  data-field="bankName"
-                  value={values.bankName ?? ""}
-                  onChange={(event) => set("bankName", event.target.value)}
-                  placeholder="e.g. State Bank of India"
-                />
-              </Field>
-              <Field label="Account holder name" error={errors.accountHolderName} htmlFor="accountHolderName">
-                <Input
-                  id="accountHolderName"
-                  data-field="accountHolderName"
-                  value={values.accountHolderName ?? ""}
-                  onChange={(event) => set("accountHolderName", event.target.value)}
-                  placeholder="As per bank passbook"
-                />
-              </Field>
-              <Field label="Account number" error={errors.accountNumber} htmlFor="accountNumber">
-                <Input
-                  id="accountNumber"
-                  data-field="accountNumber"
-                  value={values.accountNumber ?? ""}
-                  onChange={(event) => set("accountNumber", event.target.value)}
-                  placeholder="Bank account number"
-                />
-              </Field>
-              <Field label="IFSC code" error={errors.ifscCode} htmlFor="ifscCode">
-                <Input
-                  id="ifscCode"
-                  data-field="ifscCode"
-                  value={values.ifscCode ?? ""}
-                  onChange={(event) => set("ifscCode", event.target.value.toUpperCase())}
-                  placeholder="SBIN0001234"
-                  maxLength={11}
-                />
-              </Field>
-              <Field label="Branch" error={errors.branch} htmlFor="branch" className="sm:col-span-2">
-                <Input
-                  id="branch"
-                  data-field="branch"
-                  value={values.branch ?? ""}
-                  onChange={(event) => set("branch", event.target.value)}
-                  placeholder="Bank branch location"
-                />
-              </Field>
-            </div>
-            <p className="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-600">
-              Document uploads (photo ID, certificates) are completed with HR after approval from your employee profile.
-            </p>
-          </div>
-        ) : null}
-
-        {step === 7 ? (
-          <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Highest qualification" error={errors.highestQualification} htmlFor="highestQualification">
-                <Input
-                  id="highestQualification"
-                  data-field="highestQualification"
-                  value={values.highestQualification ?? ""}
-                  onChange={(event) => set("highestQualification", event.target.value)}
-                  placeholder="B.Com, SSLC, Diploma"
-                />
-              </Field>
-              <Field label="Total experience" error={errors.totalExperience} htmlFor="totalExperience">
-                <Input
-                  id="totalExperience"
-                  data-field="totalExperience"
-                  value={values.totalExperience ?? ""}
-                  onChange={(event) => set("totalExperience", event.target.value)}
-                  placeholder="4 years"
-                />
-              </Field>
-              <Field label="Previous company" error={errors.previousCompany} htmlFor="previousCompany">
-                <Input
-                  id="previousCompany"
-                  data-field="previousCompany"
-                  value={values.previousCompany ?? ""}
-                  onChange={(event) => set("previousCompany", event.target.value)}
-                  placeholder="Previous company name"
-                />
-              </Field>
-              <Field label="Previous work experience" error={errors.previousExperience} htmlFor="previousExperience">
-                <Input
-                  id="previousExperience"
-                  data-field="previousExperience"
-                  value={values.previousExperience ?? ""}
-                  onChange={(event) => set("previousExperience", event.target.value)}
-                  placeholder="Previous experience details"
-                />
-              </Field>
-              <Field label="Education details" error={errors.educationDetails} htmlFor="educationDetails" className="sm:col-span-2">
-                <textarea
-                  id="educationDetails"
-                  data-field="educationDetails"
-                  rows={3}
-                  value={values.educationDetails ?? ""}
-                  onChange={(event) => set("educationDetails", event.target.value)}
-                  placeholder="School / college, year of passing, percentage"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                />
-              </Field>
-              <Field label="Skills" error={errors.skills} htmlFor="skills" className="sm:col-span-2">
-                <textarea
-                  id="skills"
-                  data-field="skills"
-                  rows={3}
-                  value={values.skills ?? ""}
-                  onChange={(event) => set("skills", event.target.value)}
-                  placeholder="Billing, customer service, tailoring, inventory..."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                />
-              </Field>
-            </div>
-          </div>
-        ) : null}
-
-        {step === 8 ? (
+        {step === STEP_KEYS.length - 1 ? (
           <div className="space-y-5">
             <p className="rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-xs text-brand-800">{t("registration.reviewNote")}</p>
             <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">

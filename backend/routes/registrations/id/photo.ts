@@ -24,10 +24,19 @@ function placeholderPhoto(fullName: string): Response {
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
   const { id } = await ctx.params;
-  const reg = await prisma.employeeRegistration.findUnique({
-    where: { id: Number(id) },
-    select: { photoPath: true, fullName: true },
-  });
+  const regId = Number(id);
+  if (!regId || isNaN(regId)) return placeholderPhoto("Unknown");
+
+  let reg: { photoPath: string | null; fullName: string } | null = null;
+  try {
+    reg = await prisma.employeeRegistration.findUnique({
+      where: { id: regId },
+      select: { photoPath: true, fullName: true },
+    });
+  } catch (err) {
+    console.error("[reg photo GET] DB query failed:", err);
+    return placeholderPhoto("Registration");
+  }
   if (!reg) return placeholderPhoto("Unknown");
   if (!reg.photoPath) return placeholderPhoto(reg.fullName);
 

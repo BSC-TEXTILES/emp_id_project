@@ -14,21 +14,27 @@ export const dynamic = "force-dynamic";
 export default async function EmployeeCardPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePageUser("qr.view");
   const { id } = await params;
-  const employee = await prisma.employee.findUnique({
-    where: { id: Number(id) },
-    include: { department: true, designation: true, location: true },
-  });
-  if (!employee) notFound();
-  assertEmployeeInScope(user, employee.locationId);
+  const employeeId = Number(id);
+  if (!Number.isFinite(employeeId)) notFound();
 
-  const token = await prisma.employeeQrToken.findFirst({ where: { employeeId: employee.id, isActive: true } });
+  const employee = await prisma.employee.findUnique({
+    where: { id: employeeId },
+    include: { department: true, designation: true, location: true },
+  }).catch(() => null);
+
+  if (!employee) notFound();
+  if (user.roleCode === "LOCATION_MANAGER" && employee.locationId !== user.locationId) {
+    notFound();
+  }
+
+  const token = await prisma.employeeQrToken.findFirst({ where: { employeeId: employee.id, isActive: true } }).catch(() => null);
   const settings = await getSettings();
   const qrDataUrl = token ? await generateQrDataUrl(qrVerifyUrl(token.token), 320) : null;
 
   return (
     <div>
       <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/dashboard/employees/${employee.id}?tab=qr`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-700">
+        <Link href={`/dashboard/employees/${employee.id}?tab=idCard`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-700">
           <ArrowLeft className="h-4 w-4" /> Back to employee
         </Link>
         {qrDataUrl ? <PrintButton /> : null}
@@ -38,7 +44,7 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
         <div className="card p-8 text-center">
           <p className="text-sm font-medium text-slate-800">This employee has no active QR code.</p>
           <p className="mt-1 text-sm text-slate-500">Generate a QR code from the employee&apos;s QR Identity Card tab first.</p>
-          <Link href={`/dashboard/employees/${employee.id}?tab=qr`} className="mt-4 inline-block text-sm font-medium text-brand-700 hover:underline">
+          <Link href={`/dashboard/employees/${employee.id}?tab=idCard`} className="mt-4 inline-block text-sm font-medium text-brand-700 hover:underline">
             Open QR tab
           </Link>
         </div>

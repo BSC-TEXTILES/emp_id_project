@@ -20,7 +20,8 @@ export function encryptSecret(plain: string): string {
 export function decryptSecret(payload: string | null | undefined): string | null {
   if (!payload) return null;
   const parts = payload.split(":");
-  if (parts.length !== 4 || parts[0] !== "v1") return null;
+  // If not in encrypted format (v1:iv:tag:data), return as-is (plain text fallback for legacy data)
+  if (parts.length !== 4 || parts[0] !== "v1") return payload;
   try {
     const iv = Buffer.from(parts[1], "base64url");
     const tag = Buffer.from(parts[2], "base64url");
@@ -29,6 +30,8 @@ export function decryptSecret(payload: string | null | undefined): string | null
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
   } catch {
+    // If decryption fails for data in encrypted format, fail closed (return null)
+    // This maintains security: tampered/corrupted ciphertext should not leak data
     return null;
   }
 }

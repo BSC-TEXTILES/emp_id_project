@@ -4,8 +4,6 @@ import crypto from "crypto";
 import { HttpError } from "./http";
 
 function resolveStorageRoot(): string {
-  const envVal = process.env.STORAGE_ROOT;
-  if (envVal && path.isAbsolute(envVal) && !envVal.includes(`${path.sep}hbuilds${path.sep}`)) return path.resolve(envVal);
   const cwd = process.cwd();
   // On Hostinger Linux, domains are structured as /home/<user>/domains/<domain_name>/
   // Place persistent uploads in /home/<user>/domains/<domain_name>/storage outside git/webroot
@@ -20,6 +18,8 @@ function resolveStorageRoot(): string {
   if (process.env.NODE_ENV === "production" && markerIndex >= 0) {
     return path.join(cwd.slice(0, markerIndex), "storage");
   }
+  const envVal = process.env.STORAGE_ROOT;
+  if (envVal && path.isAbsolute(envVal) && !envVal.includes(`${path.sep}hbuilds${path.sep}`)) return path.resolve(envVal);
   const root = cwd.endsWith("frontend") || cwd.endsWith("backend") ? path.resolve(cwd, "..") : cwd;
   return path.resolve(root, envVal ?? "backend/storage");
 }
@@ -133,8 +133,11 @@ export async function tryReadLocal(relativePath: string | null): Promise<Buffer 
   if (!relativePath) return null;
   const clean = sanitizeRelative(relativePath);
   const cwd = process.cwd();
+  const hostingerMatch = cwd.match(/^(\/home\/[^/]+\/domains\/[^/]+)/);
+  const hostingerRoot = hostingerMatch ? path.join(hostingerMatch[1], "storage") : null;
   const candidates = [
     path.resolve(STORAGE_ROOT, clean),
+    ...(hostingerRoot ? [path.resolve(hostingerRoot, clean)] : []),
     path.resolve(cwd, "backend/storage", clean),
     path.resolve(cwd, "storage", clean),
     path.resolve(cwd, "../backend/storage", clean),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -515,7 +515,15 @@ export function EmployeeDirectory({
 
 function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
   const [failed, setFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
   const size = large ? "h-14 w-12" : "h-9 w-9";
+
+  useEffect(() => {
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth === 0) {
+      setFailed(true);
+    }
+  }, [row.id]);
+
   if (!row.photoPath || failed) {
     return (
       <div className={cn("flex shrink-0 items-center justify-center rounded-md bg-brand-50 text-xs font-semibold text-brand-700", size)}>
@@ -526,6 +534,7 @@ function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      ref={imgRef}
       src={`/api/employees/${row.id}/photo`}
       alt={row.fullName}
       onError={() => setFailed(true)}

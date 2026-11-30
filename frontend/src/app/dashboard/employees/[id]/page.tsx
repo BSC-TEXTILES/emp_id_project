@@ -19,14 +19,14 @@ import {
   UserCheck,
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
-import { assertEmployeeInScope } from "@bsc/backend/lib/scope";
+import { prisma, ensureDbSynced } from "@bsc/backend/lib/db";
 import { decryptSecret, maskAccount, maskAadhaar, maskPan } from "@bsc/backend/lib/crypto";
 import { formatDate, formatDateTime, initials, titleCase } from "@bsc/backend/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmployeeActions } from "@/components/employees/employee-actions";
+import { EmployeePhotoAvatar } from "@/components/employees/photo-avatar";
 import { PhotoUploadDialog } from "@/components/employees/photo-upload-dialog";
 import { DocumentsPanel } from "@/components/employees/documents-panel";
 import { QrPanel } from "@/components/employees/qr-panel";
@@ -35,6 +35,37 @@ import { getRegistrationOptions } from "@bsc/backend/lib/masters";
 import { composeAddress, readAddress } from "@bsc/backend/lib/address";
 
 export const dynamic = "force-dynamic";
+
+const employeeInclude = {
+  department: true,
+  section: true,
+  subsection: true,
+  floor: true,
+  designation: true,
+  location: true,
+  employmentType: true,
+  reportingManager: true,
+  status: true,
+  pfDetail: { include: { verifiedBy: { select: { name: true } } } },
+  esiDetail: { include: { verifiedBy: { select: { name: true } } } },
+  bankDetail: { include: { verifiedBy: { select: { name: true } } } },
+  documents: {
+    orderBy: [{ uploadedAt: "desc" as const }],
+    include: {
+      category: { select: { id: true, name: true } },
+      uploadedBy: { select: { name: true } },
+      verifiedBy: { select: { name: true } },
+    },
+  },
+  qrTokens: { where: { isActive: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
+  registration: { select: { referenceNo: true } },
+  activityLogs: { orderBy: { createdAt: "desc" as const }, take: 50, include: { actor: { select: { name: true } } } },
+  assignmentHistory: {
+    orderBy: { effectiveAt: "desc" as const },
+    take: 20,
+    include: { changedBy: { select: { name: true } } },
+  },
+} satisfies Parameters<typeof prisma.employee.findUnique>[0]["include"];
 
 export default async function EmployeeProfilePage({
   params,
@@ -49,42 +80,25 @@ export default async function EmployeeProfilePage({
   const employeeId = Number(id);
   if (!Number.isFinite(employeeId)) notFound();
 
-  const employee = await prisma.employee.findUnique({
-    where: { id: employeeId },
-    include: {
-      department: true,
-      section: true,
-      subsection: true,
-      floor: true,
-      designation: true,
-      location: true,
-      employmentType: true,
-      reportingManager: true,
-      status: true,
-      pfDetail: { include: { verifiedBy: { select: { name: true } } } },
-      esiDetail: { include: { verifiedBy: { select: { name: true } } } },
-      bankDetail: { include: { verifiedBy: { select: { name: true } } } },
-      documents: {
-        orderBy: [{ uploadedAt: "desc" }],
-        include: {
-          category: { select: { id: true, name: true } },
-          uploadedBy: { select: { name: true } },
-          verifiedBy: { select: { name: true } },
-        },
-      },
-      qrTokens: { where: { isActive: true }, orderBy: { createdAt: "desc" }, take: 1 },
-      registration: { select: { referenceNo: true } },
-      activityLogs: { orderBy: { createdAt: "desc" }, take: 50, include: { actor: { select: { name: true } } } },
-      assignmentHistory: {
-        orderBy: { effectiveAt: "desc" },
-        take: 20,
-        include: { changedBy: { select: { name: true } } },
-      },
-    },
-  });
+  let employee = null;
+  try {
+    employee = await prisma.employee.findUnique({
+      where: { id: employeeId },
+      include: employeeInclude,
+    });
+  } catch (error) {
+    console.error("Database query fallback for employee profile:", error);
+    await ensureDbSynced().catch(() => undefined);
+    employee = await prisma.employee.findUnique({
+      where: { id: employeeId },
+      include: employeeInclude,
+    }).catch(() => null);
+  }
 
   if (!employee) notFound();
-  assertEmployeeInScope(user, employee.locationId);
+  if (user.roleCode === "LOCATION_MANAGER" && employee.locationId !== user.locationId) {
+    notFound();
+  }
 
   const [options, statuses, categories] = await Promise.all([
     getRegistrationOptions(),
@@ -144,18 +158,11 @@ export default async function EmployeeProfilePage({
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
             <div className="flex items-end gap-4">
               <div className="group relative">
-                {employee.photoPath ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/api/employees/${employee.id}/photo?t=${Date.now()}`}
-                    alt={employee.fullName}
-                    className="h-28 w-24 rounded-xl border-4 border-white bg-slate-100 object-cover shadow-md"
-                  />
-                ) : (
-                  <div className="flex h-28 w-24 items-center justify-center rounded-xl border-4 border-white bg-brand-50 text-xl font-bold text-brand-700 shadow-md">
-                    {initials(employee.fullName)}
-                  </div>
-                )}
+                <EmployeePhotoAvatar
+                  employeeId={employee.id}
+                  fullName={employee.fullName}
+                  hasPhoto={Boolean(employee.photoPath)}
+                />
                 {canEdit ? (
                   <div className="absolute -bottom-2 -right-2">
                     <PhotoUploadDialog
