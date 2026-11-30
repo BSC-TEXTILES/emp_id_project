@@ -125,7 +125,11 @@ export const registrationSchema = z.object({
   reportingManagerId: optionalInt,
   joiningDate: optionalDate,
   assignedFloor: optionalText(60),
-  requestedEmployeeCode: optionalText(30),
+  requestedEmployeeCode: z
+    .preprocess(
+      (v) => (typeof v === "string" && v.trim() ? v.trim().toUpperCase() : undefined),
+      z.string().regex(/^[A-Z0-9][A-Z0-9-]{1,29}$/, "Employee ID may only contain uppercase letters, numbers and hyphens").optional()
+    ),
 
   highestQualification: optionalText(120),
   educationDetails: optionalText(2000),
@@ -177,6 +181,11 @@ export const employeeUpdateSchema = registrationSchema.partial().extend({
   mobile: mobileField,
   currentAddress: requiredText("Current address", 500, 5),
   statusCode: optionalText(30),
+  employeeCode: z
+    .preprocess(
+      (v) => (typeof v === "string" && v.trim() ? v.trim().toUpperCase() : undefined),
+      z.string().regex(/^[A-Z0-9][A-Z0-9-]{1,29}$/, "Employee ID may only contain uppercase letters, numbers and hyphens").optional()
+    ),
 });
 
 export const changeStatusSchema = z.object({

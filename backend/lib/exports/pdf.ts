@@ -336,19 +336,21 @@ export async function createEmployeeCardPdf(options: {
     const photo = await embedPhoto(doc, options.photo);
     front.drawImage(photo, { x: (w - 66) / 2, y: 85, width: 66, height: 77 });
   }
-  centered(front, options.employee.fullName, 72, 10, bold);
-  centered(front, options.employee.designation ?? '', 61, 7);
-  front.drawRectangle({ x: 12, y: 43, width: w - 24, height: 12, color: navy });
-  centered(front, options.employee.department ?? '', 47, 6, bold, rgb(1,1,1));
-  centered(front, 'ID: ' + options.employee.employeeCode, 32, 7, bold);
-  centered(front, options.employee.location ?? '', 23, 6);
+  centered(front, options.employee.fullName, 73, 9.5, bold);
+  centered(front, options.employee.designation ?? '', 63, 6.5);
+  front.drawRectangle({ x: 12, y: 46, width: w - 24, height: 11, color: navy });
+  centered(front, options.employee.department ?? '', 49, 6, bold, rgb(1, 1, 1));
+  centered(front, 'ID: ' + options.employee.employeeCode, 36, 7, bold);
+  centered(front, 'Mobile: ' + (options.employee.mobile || '—'), 27, 6.5, bold, navy);
+  centered(front, options.employee.location ?? '', 19, 5.5, font, rgb(0.3, 0.35, 0.45));
   const qr = await doc.embedPng(options.qrPng);
   centered(back, 'INNOVATE  SUPPORT  GROW', h - 88, 5, bold);
-  back.drawImage(qr, { x: (w - 75) / 2, y: 67, width: 75, height: 75 });
-  centered(back, 'Employee ID: ' + options.employee.employeeCode, 57, 6);
-  centered(back, options.company, 40, 7, bold);
-  centered(back, options.employee.location ?? '', 29, 6);
-  centered(back, 'Return to the nearest BSC Textiles showroom', 7, 4.5, font, rgb(1,1,1));
+  back.drawImage(qr, { x: (w - 75) / 2, y: 70, width: 75, height: 75 });
+  centered(back, 'Employee ID: ' + options.employee.employeeCode, 60, 6.5, bold);
+  centered(back, 'Mobile: ' + (options.employee.mobile || '—'), 51, 6, font, navy);
+  centered(back, options.company, 38, 7, bold);
+  centered(back, options.employee.location ?? '', 28, 6);
+  centered(back, 'Return to the nearest BSC Textiles showroom', 7, 4.5, font, rgb(1, 1, 1));
   return doc.save();
 }
 

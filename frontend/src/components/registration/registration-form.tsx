@@ -53,7 +53,7 @@ const STEP_KEYS = [
 
 /** Maps server field errors back to the section that owns the field. */
 const STEP_FIELDS: string[][] = [
-  ["fullName", "fatherName", "motherName", "dateOfBirth", "gender", "maritalStatus", "bloodGroup", "photo"],
+  ["requestedEmployeeCode", "fullName", "fatherName", "motherName", "dateOfBirth", "gender", "maritalStatus", "bloodGroup", "photo"],
   ["mobile", "altMobile", "email", "emergencyContactName", "emergencyContactPhone", "emergencyContactRelation"],
   ["permanentHouse", "permanentStreet", "permanentArea", "permanentVillage", "permanentCity", "permanentDistrict", "permanentState", "permanentPincode", "permanentCountry"],
   ["presentHouse", "presentStreet", "presentArea", "presentVillage", "presentCity", "presentDistrict", "presentState", "presentPincode", "presentCountry", "currentAddress", "sameAsPermanent"],
@@ -84,6 +84,34 @@ export function RegistrationForm({
   const [showDraftNotice, setShowDraftNotice] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [idStatus, setIdStatus] = useState<{ available?: boolean; message?: string } | null>(null);
+  const checkTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function checkCodeAvailability(code: string) {
+    if (checkTimeoutRef.current) clearTimeout(checkTimeoutRef.current);
+    if (!code || code.length < 2) {
+      setIdStatus(null);
+      return;
+    }
+    checkTimeoutRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/employees/check-id?code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+        setIdStatus({ available: Boolean(data.available), message: data.message });
+        if (!data.available) {
+          setErrors((prev) => ({ ...prev, requestedEmployeeCode: data.message }));
+        } else {
+          setErrors((prev) => {
+            const copy = { ...prev };
+            delete copy.requestedEmployeeCode;
+            return copy;
+          });
+        }
+      } catch {
+        /* ignore network error */
+      }
+    }, 400);
+  }
 
   const steps = STEP_KEYS.map((key) => ({
     title: t(`registration.step.${key}`),
@@ -223,6 +251,11 @@ export function RegistrationForm({
     const next: Errors = {};
 
     if (index === 0) {
+      if (!values.requestedEmployeeCode?.trim() || values.requestedEmployeeCode.trim().length < 2) {
+        next.requestedEmployeeCode = "Employee ID is required (e.g. BSC0004)";
+      } else if (!/^[A-Z0-9][A-Z0-9-]{1,29}$/.test(values.requestedEmployeeCode.trim())) {
+        next.requestedEmployeeCode = "Employee ID may only contain uppercase letters, numbers and hyphens";
+      }
       if (!values.fullName?.trim() || values.fullName.trim().length < 2) next.fullName = t("registration.fullName") + " — " + t("common.required");
       if (!values.fatherName?.trim() || values.fatherName.trim().length < 2) next.fatherName = t("registration.fatherName") + " — " + t("common.required");
       if (!photo) next.photo = t("registration.photo") + " — " + t("common.required");
@@ -373,6 +406,7 @@ export function RegistrationForm({
   };
 
   const reviewRows: { label: string; value: string }[] = [
+    { label: "Employee ID", value: values.requestedEmployeeCode ?? "—" },
     { label: t("registration.fullName"), value: values.fullName ?? "—" },
     { label: t("registration.fatherName"), value: values.fatherName ?? "—" },
     { label: t("registration.mobile"), value: values.mobile ?? "—" },
@@ -524,6 +558,39 @@ export function RegistrationForm({
         {step === 0 ? (
           <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Employee ID"
+                required
+                error={errors.requestedEmployeeCode}
+                htmlFor="requestedEmployeeCode"
+                className="sm:col-span-2"
+                hint="Mandatory unique company employee ID (e.g. BSC0004)"
+              >
+                <div className="relative">
+                  <Input
+                    id="requestedEmployeeCode"
+                    data-field="requestedEmployeeCode"
+                    value={values.requestedEmployeeCode ?? ""}
+                    onChange={(event) => {
+                      const val = event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+                      set("requestedEmployeeCode", val);
+                      checkCodeAvailability(val);
+                    }}
+                    placeholder="e.g. BSC0004"
+                    maxLength={20}
+                    className="font-mono font-bold uppercase pr-28"
+                  />
+                  {idStatus && (
+                    <span
+                      className={`absolute right-3 top-2.5 text-xs font-semibold ${
+                        idStatus.available ? "text-emerald-600" : "text-rose-600"
+                      }`}
+                    >
+                      {idStatus.available ? "✓ Available" : "✗ In use"}
+                    </span>
+                  )}
+                </div>
+              </Field>
               <Field label={t("registration.fullName")} required error={errors.fullName} htmlFor="fullName" className="sm:col-span-2">
                 <Input id="fullName" data-field="fullName" value={values.fullName ?? ""} onChange={(event) => set("fullName", event.target.value)} placeholder={t("registration.fullNamePlaceholder")} />
               </Field>
@@ -713,11 +780,19 @@ export function RegistrationForm({
               <Field label={t("registration.joiningDate")} error={errors.joiningDate} htmlFor="joiningDate">
                 <Input id="joiningDate" type="date" value={values.joiningDate ?? ""} onChange={(event) => set("joiningDate", event.target.value)} />
               </Field>
-              {mode === "hr" ? (
-                <Field label={t("registration.employeeCode")} hint={t("registration.employeeCodeHint")} error={errors.requestedEmployeeCode} htmlFor="requestedEmployeeCode">
-                  <Input id="requestedEmployeeCode" value={values.requestedEmployeeCode ?? ""} onChange={(event) => set("requestedEmployeeCode", event.target.value.toUpperCase())} placeholder="BSC0001" />
-                </Field>
-              ) : null}
+              <Field label="Employee ID" hint="Unique company employee code (synchronized with Personal Information)" error={errors.requestedEmployeeCode} htmlFor="requestedEmployeeCodeEmp">
+                <Input
+                  id="requestedEmployeeCodeEmp"
+                  value={values.requestedEmployeeCode ?? ""}
+                  onChange={(event) => {
+                    const val = event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+                    set("requestedEmployeeCode", val);
+                    checkCodeAvailability(val);
+                  }}
+                  placeholder="BSC0004"
+                  className="font-mono font-bold uppercase"
+                />
+              </Field>
             </div>
             <p className="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-600">{t("registration.employeeIdNote")}</p>
           </div>

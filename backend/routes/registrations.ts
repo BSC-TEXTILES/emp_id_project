@@ -36,13 +36,25 @@ export const POST = handler(async (req: NextRequest) => {
   }
 
   const mobile = data.mobile.replace(/^\+91[-\s]?/, "");
-  const [existingEmployee, existingRegistration] = await Promise.all([
+  const requestedCode = data.requestedEmployeeCode?.trim().toUpperCase();
+
+  const [existingEmployee, existingRegistration, existingCodeEmployee, existingCodeReg] = await Promise.all([
     prisma.employee.findFirst({ where: { mobile }, select: { employeeCode: true } }),
     prisma.employeeRegistration.findFirst({
       where: { mobile, statusCode: { in: ["PENDING", "APPROVED", "CORRECTION_REQUESTED"] } },
       select: { referenceNo: true },
     }),
+    requestedCode
+      ? prisma.employee.findUnique({ where: { employeeCode: requestedCode }, select: { employeeCode: true, fullName: true } })
+      : null,
+    requestedCode
+      ? prisma.employeeRegistration.findFirst({
+          where: { requestedEmployeeCode: requestedCode, statusCode: { in: ["PENDING", "CORRECTION_REQUESTED"] } },
+          select: { referenceNo: true },
+        })
+      : null,
   ]);
+
   if (existingEmployee) {
     throw new HttpError(409, "An employee with this mobile number already exists. Contact HR for corrections.");
   }
@@ -50,6 +62,20 @@ export const POST = handler(async (req: NextRequest) => {
     throw new HttpError(
       409,
       `A registration with this mobile number is already in progress (${existingRegistration.referenceNo}).`,
+    );
+  }
+  if (existingCodeEmployee) {
+    throw new HttpError(
+      409,
+      `Employee ID ${requestedCode} already exists and is assigned to ${existingCodeEmployee.fullName}. Please choose a unique Employee ID.`,
+      { requestedEmployeeCode: `Employee ID ${requestedCode} is already in use` }
+    );
+  }
+  if (existingCodeReg) {
+    throw new HttpError(
+      409,
+      `Employee ID ${requestedCode} is already reserved in a pending registration (${existingCodeReg.referenceNo}). Please choose a unique Employee ID.`,
+      { requestedEmployeeCode: `Employee ID ${requestedCode} is already pending approval` }
     );
   }
 
@@ -85,7 +111,7 @@ export const POST = handler(async (req: NextRequest) => {
         reportingManagerId: data.reportingManagerId,
         joiningDate: data.joiningDate,
         assignedFloor: data.assignedFloor,
-        requestedEmployeeCode: data.requestedEmployeeCode,
+        requestedEmployeeCode: requestedCode || null,
         highestQualification: data.highestQualification,
         educationDetails: data.educationDetails,
         previousCompany: data.previousCompany,

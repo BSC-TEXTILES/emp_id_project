@@ -12,6 +12,7 @@ import {
   LifeBuoy,
   Lightbulb,
   MapPin,
+  Phone,
   Printer,
   QrCode,
   ShieldCheck,
@@ -32,6 +33,7 @@ export type CardEmployee = {
   department: string;
   location: string;
   photoPath: string | null;
+  mobile?: string;
 };
 
 const LANYARD_OPTIONS = [
@@ -183,6 +185,12 @@ export function IdentityCardPreview({
                   <span className="font-bold text-[#082c4c]">{employee.employeeCode}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
+                  <Phone className="h-2.5 w-2.5 text-[#082c4c]" />
+                  <span className="font-semibold text-slate-500">Mobile</span>
+                  <span>:</span>
+                  <span className="font-bold text-[#082c4c]">{employee.mobile || "—"}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
                   <Users className="h-2.5 w-2.5 text-[#082c4c]" />
                   <span className="font-semibold text-slate-500">Team</span>
                   <span>:</span>
@@ -274,6 +282,9 @@ export function IdentityCardPreview({
               </div>
               <div className="mt-1 text-[7px] font-bold tracking-wide text-slate-700">
                 Employee ID: {employee.employeeCode}
+              </div>
+              <div className="text-[6.5px] font-semibold text-slate-600">
+                Mobile: {employee.mobile || "—"}
               </div>
             </div>
 

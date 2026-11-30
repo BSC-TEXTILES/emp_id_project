@@ -72,6 +72,20 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     if (clash) throw new HttpError(409, `Mobile number belongs to ${clash.employeeCode}`);
   }
 
+  let codeChanged = false;
+  let newEmployeeCode = existing.employeeCode;
+  if (data.employeeCode && data.employeeCode !== existing.employeeCode) {
+    const codeClash = await prisma.employee.findUnique({
+      where: { employeeCode: data.employeeCode },
+      select: { id: true, fullName: true },
+    });
+    if (codeClash && codeClash.id !== employeeId) {
+      throw new HttpError(409, `Employee ID ${data.employeeCode} is already assigned to ${codeClash.fullName}`);
+    }
+    newEmployeeCode = data.employeeCode;
+    codeChanged = true;
+  }
+
   // Only fields that were actually submitted take part in the assignment check,
   // so editing an unrelated field never clears an organisation assignment.
   const storeChanged = data.locationId !== undefined && data.locationId !== existing.locationId;
@@ -125,6 +139,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     const employee = await tx.employee.update({
       where: { id: employeeId },
       data: {
+        ...(codeChanged ? { employeeCode: newEmployeeCode } : {}),
         fullName: data.fullName,
         fatherName: data.fatherName,
         motherName: data.motherName,
@@ -243,7 +258,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       action: "EMPLOYEE_UPDATED",
       entity: "employee",
       entityId: employeeId,
-      details: `${existing.employeeCode} details edited${orgChanged ? `; assignment ${fromPath} → ${toPath}` : ""}`,
+      details: `${existing.employeeCode} details edited${codeChanged ? `; Employee ID changed to ${newEmployeeCode}` : ""}${orgChanged ? `; assignment ${fromPath} → ${toPath}` : ""}`,
       ip: clientIp(req),
     }),
   ]);

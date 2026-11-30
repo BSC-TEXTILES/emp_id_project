@@ -50,7 +50,20 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
         </div>
       ) : (
         <div className="mx-auto max-w-[900px]">
-          <IdentityCardPreview company={settings.companyName} qr={qrDataUrl} employee={{ id: employee.id, employeeCode: employee.employeeCode, fullName: employee.fullName, designation: employee.designation?.name ?? "", department: employee.department?.name ?? "", location: employee.location?.name ?? "", photoPath: employee.photoPath }} />
+          <IdentityCardPreview
+            company={settings.companyName}
+            qr={qrDataUrl}
+            employee={{
+              id: employee.id,
+              employeeCode: employee.employeeCode,
+              fullName: employee.fullName,
+              designation: employee.designation?.name ?? "",
+              department: employee.department?.name ?? "",
+              location: employee.location?.name ?? "",
+              photoPath: employee.photoPath,
+              mobile: employee.mobile,
+            }}
+          />
           <p className="no-print mt-3 text-center text-xs text-slate-500">
             Use your browser&apos;s print dialog to print this identity card. The QR links to a secure, revocable employee token.
           </p>

@@ -202,6 +202,7 @@ export default async function EmployeeProfilePage({
               <EmployeeActions
                 employee={{
                   id: employee.id,
+                  employeeCode: employee.employeeCode,
                   fullName: employee.fullName,
                   fatherName: employee.fatherName,
                   motherName: employee.motherName,

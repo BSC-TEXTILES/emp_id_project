@@ -22,6 +22,7 @@ import type { RegistrationOptions } from "@/lib/registration-options";
 
 export type EmployeeEditable = {
   id: number;
+  employeeCode?: string;
   fullName: string;
   fatherName: string;
   motherName: string | null;
@@ -92,6 +93,7 @@ export type EditOptions = RegistrationOptions;
 function initialForm(employee: EmployeeEditable): Record<string, string> {
   const text = (value: string | number | null | undefined) => (value === null || value === undefined ? "" : String(value));
   const form: Record<string, string> = {
+    employeeCode: employee.employeeCode ?? "",
     fullName: employee.fullName,
     fatherName: employee.fatherName,
     motherName: text(employee.motherName),
@@ -359,6 +361,13 @@ export function EmployeeActions({
         <DialogContent title="Edit employee details" description={`${employee.fullName} — changes are logged in the audit trail.`} className="max-w-4xl">
           <div className="space-y-5">
             <EditSection title="Personal information">
+              <Field label="Employee ID" hint="Unique business identifier (changes recorded in audit history)">
+                <Input
+                  value={form.employeeCode}
+                  onChange={(event) => set("employeeCode", event.target.value.toUpperCase())}
+                  className="font-mono font-bold uppercase"
+                />
+              </Field>
               <Field label="Full name" required>
                 <Input value={form.fullName} onChange={(event) => set("fullName", event.target.value)} />
               </Field>
