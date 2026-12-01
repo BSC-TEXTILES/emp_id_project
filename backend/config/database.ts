@@ -35,8 +35,12 @@ export function getDatabaseConfig(): DatabaseConfig {
     }
   }
 
+  // "localhost" can resolve to IPv6 ::1, but shared hosts (e.g. Hostinger) grant
+  // MySQL users only on 127.0.0.1 / localhost-socket. Force IPv4 loopback.
+  if (!host || host === "localhost" || host === "::1") host = "127.0.0.1";
+
   return {
-    host: host || "127.0.0.1",
+    host,
     port: Number.isFinite(port) && port > 0 ? port : 3306,
     user: user || "root",
     password,

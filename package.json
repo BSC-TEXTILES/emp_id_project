@@ -29,11 +29,14 @@
     "@radix-ui/react-label": "^2.1.7",
     "@radix-ui/react-select": "^2.2.6",
     "@radix-ui/react-tabs": "^1.1.13",
+    "@types/archiver": "^8.0.0",
     "@types/node": "^22.15.0",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",
+    "archiver": "^4.0.2",
     "autoprefixer": "^10.4.21",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
@@ -53,8 +56,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/archiver": "^8.0.0",
-    "@types/qrcode": "^1.5.5",
     "eslint": "^9.36.0",
     "eslint-config-next": "^15.5.4",
     "vitest": "^5.1.2"
