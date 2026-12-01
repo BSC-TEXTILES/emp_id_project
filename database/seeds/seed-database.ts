@@ -177,11 +177,25 @@ export async function seedDatabase() {
   // Never create production admins with the well-known fallback passwords.
   // Validate before writing anything so a bad configuration cannot leave a
   // half-seeded database (master data but no login accounts).
+  // A password is only used when its account is created or SEED_RESET_PASSWORDS
+  // is on, so builds against a database that already has both accounts do not
+  // need the SEED_*_PASSWORD variables.
   if (process.env.NODE_ENV === "production") {
-    for (const [name, value] of [["SEED_ADMIN_PASSWORD", process.env.SEED_ADMIN_PASSWORD], ["SEED_HR_PASSWORD", process.env.SEED_HR_PASSWORD]] as const) {
-      if (!value || value.length < 12) {
-        throw new Error(`${name} must be set (12+ characters) when seeding in production`);
-      }
+    const resetting = process.env.SEED_RESET_PASSWORDS === "true";
+    const accounts = [
+      { name: "SEED_ADMIN_PASSWORD", email: adminEmail, emailVar: "SEED_ADMIN_EMAIL", value: process.env.SEED_ADMIN_PASSWORD },
+      { name: "SEED_HR_PASSWORD", email: hrEmail, emailVar: "SEED_HR_EMAIL", value: process.env.SEED_HR_PASSWORD },
+    ];
+    for (const account of accounts) {
+      if (account.value && account.value.length >= 12) continue;
+      const exists = await db.user.findFirst({ where: { email: account.email }, select: { id: true } });
+      if (exists && !resetting) continue;
+      throw new Error(
+        `${account.name} must be set (12+ characters) in production: ` +
+          (exists
+            ? `SEED_RESET_PASSWORDS=true would reset ${account.email}.`
+            : `login account ${account.email} does not exist yet (set ${account.emailVar} to choose its email).`),
+      );
     }
   }
 
