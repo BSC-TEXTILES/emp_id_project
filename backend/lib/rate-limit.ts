@@ -20,6 +20,15 @@ export function rateLimit(key: string, limit: number, windowMs: number): { ok: b
   return { ok: true, retryAfter: 0 };
 }
 
+/**
+ * Gives back one attempt, for requests that failed for a server-side reason
+ * (for example the database being unreachable) rather than through the user.
+ */
+export function rateLimitRefund(key: string): void {
+  const bucket = buckets.get(key);
+  if (bucket && bucket.count > 0) bucket.count -= 1;
+}
+
 export function rateLimitKey(...parts: string[]): string {
   return parts.join("|");
 }

@@ -6,9 +6,67 @@ export interface DatabaseConfig {
   port: number;
   user: string;
   password: string;
+  /**
+   * Every distinct password the environment could mean, most likely first.
+   * Hosting panels often keep pasted quotes or a URL-encoded copy (`%40` for `@`),
+   * so the pool falls back through these on `ER_ACCESS_DENIED_ERROR`.
+   */
+  passwordCandidates: string[];
   database: string;
   connectionLimit: number;
   connectTimeout: number;
+}
+
+/** Trims a raw env value and strips one layer of wrapping quotes. */
+export function cleanEnvValue(value: string | undefined | null): string {
+  if (value == null) return "";
+  let v = value.replace(/\r/g, "").trim();
+  if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) {
+    v = v.slice(1, -1);
+  }
+  return v;
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+interface UrlParts {
+  host?: string;
+  port?: number;
+  user?: string;
+  password?: string;
+  rawPassword?: string;
+  database?: string;
+}
+
+/** Parses mysql://user:pass@host:port/db, tolerating an unencoded '@' in the password. */
+export function parseDatabaseUrl(urlStr: string): UrlParts | null {
+  if (!urlStr.startsWith("mysql://")) return null;
+  const body = urlStr.slice("mysql://".length);
+  const atIdx = body.lastIndexOf("@");
+  if (atIdx === -1) return null;
+  const creds = body.slice(0, atIdx);
+  const hostDb = body.slice(atIdx + 1);
+  const colonIdx = creds.indexOf(":");
+  const rawUser = colonIdx === -1 ? creds : creds.slice(0, colonIdx);
+  const rawPassword = colonIdx === -1 ? undefined : creds.slice(colonIdx + 1);
+  const slashIdx = hostDb.indexOf("/");
+  const hostPort = slashIdx !== -1 ? hostDb.slice(0, slashIdx) : hostDb;
+  const dbPart = slashIdx !== -1 ? hostDb.slice(slashIdx + 1).split("?")[0] : "";
+  const [h, p] = hostPort.split(":");
+  return {
+    host: h || undefined,
+    port: p ? Number(p) : undefined,
+    user: rawUser ? safeDecode(rawUser) : undefined,
+    password: rawPassword !== undefined ? safeDecode(rawPassword) : undefined,
+    rawPassword,
+    database: dbPart ? safeDecode(dbPart) : undefined,
+  };
 }
 
 /**
@@ -16,43 +74,33 @@ export interface DatabaseConfig {
  * falling back to parsing DATABASE_URL if provided.
  */
 export function getDatabaseConfig(): DatabaseConfig {
-  let host = process.env.DB_HOST?.trim() || "";
-  let port = Number(process.env.DB_PORT || 3306);
-  let user = process.env.DB_USER?.trim() || "";
-  let password = process.env.DB_PASSWORD ?? "";
-  let database = process.env.DB_NAME?.trim() || "";
+  let host = cleanEnvValue(process.env.DB_HOST);
+  let port = Number(cleanEnvValue(process.env.DB_PORT) || 3306);
+  let user = cleanEnvValue(process.env.DB_USER);
+  const envPassword = process.env.DB_PASSWORD == null ? undefined : cleanEnvValue(process.env.DB_PASSWORD);
+  let database = cleanEnvValue(process.env.DB_NAME);
 
-  const urlStr = process.env.DATABASE_URL?.trim();
-  if ((!host || !user || !password || !database) && urlStr && urlStr.startsWith("mysql://")) {
-    try {
-      const parsed = new URL(urlStr);
-      if (!host) host = parsed.hostname || "localhost";
-      if (!process.env.DB_PORT && parsed.port) port = Number(parsed.port);
-      if (!user) user = decodeURIComponent(parsed.username || "");
-      if (!password && parsed.password) password = decodeURIComponent(parsed.password);
-      if (!database) database = parsed.pathname.replace(/^\//, "");
-    } catch {
-      // Fallback for passwords containing unencoded '@' (e.g. mysql://user:pass@word@host:3306/db)
-      const body = urlStr.slice("mysql://".length);
-      const atIdx = body.lastIndexOf("@");
-      if (atIdx !== -1) {
-        const creds = body.slice(0, atIdx);
-        const hostDb = body.slice(atIdx + 1);
-        const colonIdx = creds.indexOf(":");
-        if (colonIdx !== -1) {
-          if (!user) user = decodeURIComponent(creds.slice(0, colonIdx));
-          if (!password) password = creds.slice(colonIdx + 1);
-        }
-        const slashIdx = hostDb.indexOf("/");
-        const hostPort = slashIdx !== -1 ? hostDb.slice(0, slashIdx) : hostDb;
-        const dbPart = slashIdx !== -1 ? hostDb.slice(slashIdx + 1).split("?")[0] : "";
-        const [h, p] = hostPort.split(":");
-        if (!host && h) host = h;
-        if (!process.env.DB_PORT && p) port = Number(p);
-        if (!database && dbPart) database = dbPart;
-      }
-    }
+  const url = parseDatabaseUrl(cleanEnvValue(process.env.DATABASE_URL));
+  if (url) {
+    if (!host && url.host) host = url.host;
+    if (!cleanEnvValue(process.env.DB_PORT) && url.port) port = url.port;
+    if (!user && url.user) user = url.user;
+    if (!database && url.database) database = url.database;
   }
+
+  const candidates: string[] = [];
+  const add = (value: string | undefined) => {
+    if (value !== undefined && !candidates.includes(value)) candidates.push(value);
+  };
+  if (envPassword) {
+    add(envPassword);
+    if (/%[0-9a-f]{2}/i.test(envPassword)) add(safeDecode(envPassword));
+  }
+  if (url) {
+    add(url.password);
+    add(url.rawPassword);
+  }
+  if (candidates.length === 0) add(envPassword ?? "");
 
   // "localhost" can resolve to IPv6 ::1, but shared hosts (e.g. Hostinger) grant
   // MySQL users only on 127.0.0.1 / localhost-socket. Force IPv4 loopback.
@@ -62,20 +110,22 @@ export function getDatabaseConfig(): DatabaseConfig {
     host,
     port: Number.isFinite(port) && port > 0 ? port : 3306,
     user: user || "root",
-    password,
+    password: candidates[0],
+    passwordCandidates: candidates,
     database: database || "bsc_hrms",
     connectionLimit: Math.max(2, Number(process.env.DB_CONNECTION_LIMIT || 10)),
     connectTimeout: 10_000,
   };
 }
 
-export function buildPoolOptions(): PoolOptions {
+export function buildPoolOptions(passwordIndex = 0): PoolOptions {
   const cfg = getDatabaseConfig();
+  const password = cfg.passwordCandidates[passwordIndex] ?? cfg.password;
   return {
     host: cfg.host,
     port: cfg.port,
     user: cfg.user,
-    password: cfg.password,
+    password,
     database: cfg.database,
     connectionLimit: cfg.connectionLimit,
     connectTimeout: cfg.connectTimeout,

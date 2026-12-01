@@ -4,19 +4,66 @@ import mysql, {
   type ResultSetHeader,
   type RowDataPacket,
 } from "mysql2/promise";
-import { buildPoolOptions } from "../config/database";
+import { buildPoolOptions, getDatabaseConfig } from "../config/database";
 
 const globalForMysql = globalThis as unknown as {
   mysqlPool?: Pool;
   shutdownHookRegistered?: boolean;
+  passwordIndex?: number;
 };
+
+function isAccessDenied(error: unknown): boolean {
+  return Boolean(
+    error && typeof error === "object" && (error as { code?: unknown }).code === "ER_ACCESS_DENIED_ERROR",
+  );
+}
+
+/**
+ * After MySQL rejects password candidate `failedIndex`, switch the pool to the
+ * next candidate from the environment. Returns false when none is left (the
+ * index then wraps to the first candidate so a later request starts over).
+ */
+async function rotateCredentials(failedIndex: number): Promise<boolean> {
+  // Another request already rotated past the password that failed here.
+  if ((globalForMysql.passwordIndex ?? 0) !== failedIndex) return true;
+  const { passwordCandidates, user, host } = getDatabaseConfig();
+  const next = failedIndex + 1;
+  await closePool().catch(() => undefined);
+  if (next >= passwordCandidates.length) {
+    globalForMysql.passwordIndex = 0;
+    console.error(
+      `[db] MySQL rejected every configured password for '${user}'@'${host}'. ` +
+        "Set DB_PASSWORD (and DATABASE_URL) in the hosting environment to the database user's current password, without quotes, then restart the app.",
+    );
+    return false;
+  }
+  globalForMysql.passwordIndex = next;
+  console.warn(
+    `[db] access denied with password candidate ${next} of ${passwordCandidates.length}; trying candidate ${next + 1}.`,
+  );
+  return true;
+}
+
+/** Runs a pool operation, retrying through the password candidates on access denied. */
+async function withCredentialRetry<T>(fn: (pool: Pool) => Promise<T>): Promise<T> {
+  const maxAttempts = getDatabaseConfig().passwordCandidates.length + 1;
+  for (let attempt = 1; ; attempt++) {
+    const index = globalForMysql.passwordIndex ?? 0;
+    try {
+      return await fn(getPool());
+    } catch (error) {
+      if (attempt < maxAttempts && isAccessDenied(error) && (await rotateCredentials(index))) continue;
+      throw error;
+    }
+  }
+}
 
 /**
  * Returns the singleton mysql2/promise connection pool.
  */
 export function getPool(): Pool {
   if (!globalForMysql.mysqlPool) {
-    globalForMysql.mysqlPool = mysql.createPool(buildPoolOptions());
+    globalForMysql.mysqlPool = mysql.createPool(buildPoolOptions(globalForMysql.passwordIndex ?? 0));
     if (!globalForMysql.shutdownHookRegistered && typeof process !== "undefined") {
       globalForMysql.shutdownHookRegistered = true;
       const shutdown = async () => {
@@ -47,8 +94,9 @@ export async function query<T extends RowDataPacket[] | Record<string, unknown>[
   params: unknown[] = [],
   conn?: QueryExecutor,
 ): Promise<T> {
-  const executor = conn ?? getPool();
-  const [rows] = await executor.query<RowDataPacket[]>(sql, params);
+  const [rows] = conn
+    ? await conn.query<RowDataPacket[]>(sql, params)
+    : await withCredentialRetry((p) => p.query<RowDataPacket[]>(sql, params));
   return rows as unknown as T;
 }
 
@@ -72,8 +120,9 @@ export async function execute(
   params: unknown[] = [],
   conn?: QueryExecutor,
 ): Promise<ResultSetHeader> {
-  const executor = conn ?? getPool();
-  const [result] = await executor.query<ResultSetHeader>(sql, params);
+  const [result] = conn
+    ? await conn.query<ResultSetHeader>(sql, params)
+    : await withCredentialRetry((p) => p.query<ResultSetHeader>(sql, params));
   return result;
 }
 
@@ -82,7 +131,7 @@ export async function execute(
  * and guaranteed connection release.
  */
 export async function withTransaction<T>(fn: (conn: PoolConnection) => Promise<T>): Promise<T> {
-  const conn = await getPool().getConnection();
+  const conn = await withCredentialRetry((p) => p.getConnection());
   try {
     await conn.beginTransaction();
     const result = await fn(conn);

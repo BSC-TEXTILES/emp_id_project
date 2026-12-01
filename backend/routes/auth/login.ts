@@ -6,7 +6,7 @@ import { db } from "../../lib/db";
 import { loginSchema } from "../../lib/validation";
 import { HttpError, clientIp, handler, json } from "../../lib/http";
 import { createSession, destroySession } from "../../lib/auth";
-import { rateLimit, rateLimitKey } from "../../lib/rate-limit";
+import { rateLimit, rateLimitKey, rateLimitRefund } from "../../lib/rate-limit";
 import { writeAudit } from "../../lib/audit";
 import { LOCALE_COOKIE, isLocale } from "../../lib/i18n/config";
 
@@ -28,10 +28,27 @@ export const POST = handler(async (req: NextRequest) => {
   const { email, password } = parsed.data;
 
   const identifier = email.trim().toLowerCase();
-  const limit = rateLimit(rateLimitKey("login", ip, identifier), 12, 15 * 60_000);
+  const limitKey = rateLimitKey("login", ip, identifier);
+  const limit = rateLimit(limitKey, 12, 15 * 60_000);
   if (!limit.ok) {
     throw new HttpError(429, `Too many attempts. Try again in ${limit.retryAfter} seconds.`);
   }
+
+  try {
+    return await authenticate(req, { email, password, identifier, ip });
+  } catch (error) {
+    // Only wrong credentials (401) and inactive accounts (403) count against the
+    // limit; a database outage (503/500) must not lock users out once it is fixed.
+    const status = error instanceof HttpError ? error.status : 500;
+    if (status !== 401 && status !== 403) rateLimitRefund(limitKey);
+    throw error;
+  }
+});
+
+async function authenticate(
+  req: NextRequest,
+  { email, password, identifier, ip }: { email: string; password: string; identifier: string; ip: string },
+) {
 
   const user = await db.user.findFirst({
     where: {
@@ -148,4 +165,4 @@ export const POST = handler(async (req: NextRequest) => {
       permissions: (await getEffectiveAccess(user.id))?.permissions ?? [],
     },
   });
-});
+}
