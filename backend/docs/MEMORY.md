@@ -80,6 +80,12 @@ Migrations are plain `.sql` files in `backend/database/migrations/`, applied in 
 - A stored hash that the verifier cannot read returns `503` with the reason in the server log, instead of a misleading `401 Invalid email or password`.
 - The login page's demo-credentials panel is opt-in via `SHOW_DEMO_LOGIN=true` and only lists passwords that still verify against the stored hash, so it cannot cause a `401`.
 
+## Database credentials
+
+- `getDatabaseConfig()` (`backend/config/database.ts`) trims values and strips one layer of wrapping quotes, then builds `passwordCandidates` from `DB_PASSWORD` (raw and percent-decoded) and from `DATABASE_URL` (decoded and raw, which tolerates an unencoded `@`). The pool starts at candidate 1 and rotates through the rest on `ER_ACCESS_DENIED_ERROR`, so a stale copy in one of the two variables cannot lock the app out.
+- `allowPublicKeyRetrieval` is enabled for loopback hosts: MySQL 8's `caching_sha2_password` needs the server RSA key on a non-TLS connection, and without it mysql2 fails before the password is even checked. Remote databases need `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true` (or TLS).
+- When every candidate is rejected, the log names the user, host, database, which credential keys are set (lengths only, never values) and what to change. Startup schema-sync failures are logged once and then every 25th attempt, because each request retries the sync.
+
 ## Build
 
 - `npm run build` runs `scripts/build.mjs`, which sets `SKIP_DB_SETUP=true`, builds the frontend and publishes the standalone output. It has no devDependency requirements (hosting installs production packages only) and never needs database access; the runtime applies migrations and the seed.

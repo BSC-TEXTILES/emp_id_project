@@ -118,6 +118,31 @@ export function getDatabaseConfig(): DatabaseConfig {
   };
 }
 
+/**
+ * Describes which environment values supplied the database credentials, without
+ * revealing them, so an `Access denied` deployment can be diagnosed from the log.
+ */
+export function describeCredentialSources(): string {
+  const parts: string[] = [];
+  const envPassword = cleanEnvValue(process.env.DB_PASSWORD);
+  const url = cleanEnvValue(process.env.DATABASE_URL);
+  parts.push(envPassword ? `DB_PASSWORD set (${envPassword.length} chars)` : "DB_PASSWORD empty");
+  parts.push(url ? `DATABASE_URL set (${url.length} chars)` : "DATABASE_URL empty");
+  parts.push(`DB_USER=${cleanEnvValue(process.env.DB_USER) || "(unset)"}`);
+  parts.push(`DB_HOST=${cleanEnvValue(process.env.DB_HOST) || "(unset)"}`);
+  parts.push(`DB_NAME=${cleanEnvValue(process.env.DB_NAME) || "(unset)"}`);
+  return parts.join(", ");
+}
+
+function isLoopbackHost(host: string): boolean {
+  return host === "127.0.0.1" || host === "localhost" || host === "::1" || host.startsWith("/");
+}
+
+function isTruthy(value: string | undefined): boolean {
+  const v = cleanEnvValue(value).toLowerCase();
+  return v === "true" || v === "1" || v === "yes";
+}
+
 export function buildPoolOptions(passwordIndex = 0): PoolOptions {
   const cfg = getDatabaseConfig();
   const password = cfg.passwordCandidates[passwordIndex] ?? cfg.password;
@@ -137,5 +162,10 @@ export function buildPoolOptions(passwordIndex = 0): PoolOptions {
     timezone: "+00:00",
     supportBigNumbers: true,
     bigNumberStrings: false,
+    // MySQL 8 users default to caching_sha2_password, which needs the server's
+    // RSA key on a non-TLS connection. Over loopback there is no network path to
+    // attack, and shared hosts (Hostinger) serve MySQL on 127.0.0.1 without TLS.
+    // For a remote database the key is only fetched when explicitly allowed.
+    allowPublicKeyRetrieval: isLoopbackHost(cfg.host) || isTruthy(process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL),
   };
 }

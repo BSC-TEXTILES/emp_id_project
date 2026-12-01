@@ -2,7 +2,7 @@ import "../config/env";
 import { MysqlClient } from "../database/mysql-client";
 export { query, queryOne, execute, withTransaction, checkDatabaseHealth, closePool } from "../database/connection";
 
-const globalForDb = globalThis as unknown as { mysqlDb?: MysqlClient };
+const globalForDb = globalThis as unknown as { mysqlDb?: MysqlClient; syncFailureCount?: number };
 
 export const db = globalForDb.mysqlDb ?? new MysqlClient();
 
@@ -244,8 +244,13 @@ async function syncDatabase(): Promise<void> {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`[db] startup schema sync failed: ${message}`);
-    if (process.env.NODE_ENV !== "production" && error instanceof Error && error.stack) {
+    // The sync is retried by every request while the database is unreachable, so
+    // the first failure is logged in full and the rest are counted, not spammed.
+    const failures = (globalForDb.syncFailureCount = (globalForDb.syncFailureCount ?? 0) + 1);
+    if (failures === 1 || failures % 25 === 0) {
+      console.error(`[db] startup schema sync failed (attempt ${failures}): ${message}`);
+    }
+    if (failures === 1 && process.env.NODE_ENV !== "production" && error instanceof Error && error.stack) {
       console.error(error.stack);
     }
     throw error;

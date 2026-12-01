@@ -4,12 +4,13 @@ import mysql, {
   type ResultSetHeader,
   type RowDataPacket,
 } from "mysql2/promise";
-import { buildPoolOptions, getDatabaseConfig } from "../config/database";
+import { buildPoolOptions, describeCredentialSources, getDatabaseConfig } from "../config/database";
 
 const globalForMysql = globalThis as unknown as {
   mysqlPool?: Pool;
   shutdownHookRegistered?: boolean;
   passwordIndex?: number;
+  deniedLogged?: boolean;
 };
 
 function isAccessDenied(error: unknown): boolean {
@@ -26,15 +27,22 @@ function isAccessDenied(error: unknown): boolean {
 async function rotateCredentials(failedIndex: number): Promise<boolean> {
   // Another request already rotated past the password that failed here.
   if ((globalForMysql.passwordIndex ?? 0) !== failedIndex) return true;
-  const { passwordCandidates, user, host } = getDatabaseConfig();
+  const { passwordCandidates, user, host, database } = getDatabaseConfig();
   const next = failedIndex + 1;
   await closePool().catch(() => undefined);
   if (next >= passwordCandidates.length) {
     globalForMysql.passwordIndex = 0;
-    console.error(
-      `[db] MySQL rejected every configured password for '${user}'@'${host}'. ` +
-        "Set DB_PASSWORD (and DATABASE_URL) in the hosting environment to the database user's current password, without quotes, then restart the app.",
-    );
+    if (!globalForMysql.deniedLogged) {
+      globalForMysql.deniedLogged = true;
+      console.error(
+        `[db] MySQL rejected all ${passwordCandidates.length} configured password(s) for '${user}'@'${host}' on database '${database}'.`,
+      );
+      console.error(`[db] Credential sources: ${describeCredentialSources()}.`);
+      console.error(
+        "[db] Fix: open hPanel -> Databases -> MySQL Databases, set a new password for that user (letters and digits only), " +
+          "then put the same value in DB_PASSWORD without quotes (or update DATABASE_URL) and restart the app.",
+      );
+    }
     return false;
   }
   globalForMysql.passwordIndex = next;
