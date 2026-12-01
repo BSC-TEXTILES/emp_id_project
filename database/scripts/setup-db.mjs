@@ -49,5 +49,6 @@ try {
   console.log("[setup-db] Database ready");
 } catch (err) {
   console.warn(`[setup-db] Notice: Database setup failed during build (${err.message}).`);
-  console.warn(`[setup-db] Build will continue. Run 'npm run db:setup' after deployment when database is reachable.`);
+  console.error("[setup-db] Deployment stopped: database setup must succeed before publishing. For an explicitly offline build, set SKIP_DB_SETUP=true.");
+  process.exitCode = 1;
 }

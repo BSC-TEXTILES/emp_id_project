@@ -1,3 +1,4 @@
+import { databaseUnavailable } from "./database-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { getSessionUser, SessionUser, can } from "./auth";
@@ -82,6 +83,10 @@ export function handler(fn: Handler): Handler {
           { error: "Please correct the highlighted fields", fieldErrors },
           { status: 422 },
         );
+      }
+      if (databaseUnavailable(error)) {
+        console.error("[api] database unavailable");
+        return NextResponse.json({ error: "The database is temporarily unavailable. Your request could not be completed. Please contact the administrator before retrying." }, { status: 503, headers: { "Cache-Control": "no-store" } });
       }
       console.error("[api] unhandled error", error);
       return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });

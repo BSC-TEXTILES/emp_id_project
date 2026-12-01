@@ -1,4 +1,4 @@
-import { handler, json } from "../lib/http";
+import { handler, json, requireApiUser } from "../lib/http";
 import { performHealthCheck, validateProductionConfig, auditProductionReadiness } from "../lib/security/production-config";
 
 /**
@@ -7,7 +7,7 @@ import { performHealthCheck, validateProductionConfig, auditProductionReadiness 
  */
 export const GET = handler(async () => {
   const health = await performHealthCheck();
-  return new Response(JSON.stringify(health), {
+  return new Response(JSON.stringify({ status: health.status, timestamp: health.timestamp, checks: { database: { status: health.checks.database.status }, storage: { status: health.checks.storage.status } } }), {
     status: health.status === "healthy" ? 200 : health.status === "degraded" ? 200 : 503,
     headers: {
       "Content-Type": "application/json",
@@ -21,8 +21,7 @@ export const GET = handler(async () => {
  * Checks production readiness configuration.
  */
 export const POST = handler(async () => {
-  // In a real implementation, you'd add admin authentication here
-  // const user = await requireApiUser("settings.manage");
+  await requireApiUser("settings.manage");
 
   const config = validateProductionConfig();
   const { warnings, errors } = auditProductionReadiness(config);
