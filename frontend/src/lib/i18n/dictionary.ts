@@ -8,6 +8,8 @@
  */
 
 export const en = {
+  "nav.loans": "Loan Management",
+  "nav.loanDocuments": "Loan Documents",
   "app.tagline": "Employee Management & Digital Records",
 
   "nav.dashboard": "Dashboard",
@@ -258,6 +260,8 @@ export const en = {
 export type MessageKey = keyof typeof en;
 
 export const kn: Record<MessageKey, string> = {
+  "nav.loans": "ಸಾಲ ನಿರ್ವಹಣೆ",
+  "nav.loanDocuments": "ಸಾಲದ ದಾಖಲೆಗಳು",
   "app.tagline": "ನೌಕರ ನಿರ್ವಹಣೆ ಮತ್ತು ಡಿಜಿಟಲ್ ದಾಖಲೆಗಳು",
 
   "nav.dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",

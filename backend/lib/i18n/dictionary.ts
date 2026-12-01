@@ -10,6 +10,11 @@
 export const en = {
   "nav.loans": "Loan Management",
   "nav.loanDocuments": "Loan Documents",
+  "nav.rejectedRecords": "Rejected Records",
+  "nav.pfEsi": "PF & ESI Management",
+  "nav.bankDetails": "Bank Details & Passbook",
+  "nav.jobApplications": "Job Applications",
+  "nav.employeePortal": "Self-Service Portal",
   "app.tagline": "Employee Management & Digital Records",
 
   "nav.dashboard": "Dashboard",
@@ -257,6 +262,11 @@ export type MessageKey = keyof typeof en;
 export const kn: Record<MessageKey, string> = {
   "nav.loans": "ಸಾಲ ನಿರ್ವಹಣೆ",
   "nav.loanDocuments": "ಸಾಲದ ದಾಖಲೆಗಳು",
+  "nav.rejectedRecords": "ತಿರಸ್ಕರಿಸಿದ ದಾಖಲೆಗಳು",
+  "nav.pfEsi": "ಪಿಎಫ್ ಮತ್ತು ಇಎಸ್ಐ ನಿರ್ವಹಣೆ",
+  "nav.bankDetails": "ಬ್ಯಾಂಕ್ ವಿವರಗಳು ಮತ್ತು ಪಾಸ್‌ಬುಕ್",
+  "nav.jobApplications": "ಉದ್ಯೋಗ ಅರ್ಜಿಗಳು",
+  "nav.employeePortal": "ಸ್ವಯಂ-ಸೇವಾ ಪೋರ್ಟಲ್",
   "app.tagline": "ನೌಕರ ನಿರ್ವಹಣೆ ಮತ್ತು ಡಿಜಿಟಲ್ ದಾಖಲೆಗಳು",
 
   "nav.dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
