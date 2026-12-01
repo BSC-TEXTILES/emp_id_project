@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "dev": "npm run dev -w frontend",
-    "build": "cross-env SKIP_DB_SETUP=true npm run build -w frontend && node frontend/scripts/publish-next-output.mjs",
+    "build": "node scripts/build.mjs",
     "db:setup": "node database/scripts/setup-db.mjs",
     "start": "node .next/standalone/server.js",
     "lint": "npm run lint -w frontend",

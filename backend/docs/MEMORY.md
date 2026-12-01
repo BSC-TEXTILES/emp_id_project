@@ -72,9 +72,15 @@ Migrations are plain `.sql` files in `backend/database/migrations/`, applied in 
 
 - `ensureDbSynced()` in `backend/lib/db.ts` runs on module load and adds any missing auth columns/tables without dropping data.
 - If the `users` table is missing, it applies the numbered SQL migrations.
-- If the `users` table is empty, it imports `database/seeds/seed-database.ts` and seeds roles, permissions, master data, catalogue and the two `SEED_*` accounts. This is why an empty production database produces 401 responses on every login until the first successful request after deploy.
-- Production seeding requires `SEED_ADMIN_PASSWORD` and `SEED_HR_PASSWORD` with 12+ characters; otherwise it throws, logs an actionable error, and no accounts are created.
+- If the `users` table is empty, it imports `database/seeds/seed-database.ts` and seeds roles, permissions, master data, catalogue and the two `SEED_*` accounts. `handler()` awaits the sync, so the first request waits for the schema and the seed instead of failing on missing tables.
+- Production seeding never uses the built-in demo passwords. A `SEED_*_PASSWORD` with 12+ characters is used when set; when it is missing and the account does not exist yet, a strong password is generated and printed once in the server log (`[seed] ... generated password: ...`). Sign in with it and change it in Settings.
+- Missing seed passwords only fail when `SEED_RESET_PASSWORDS=true` asks for an explicit reset of an existing account.
 - `SEED_RESET_PASSWORDS=true` resets the two seeded accounts to the `SEED_*` passwords (and clears lockouts) on the next seed run. Leave it unset/false otherwise. `SKIP_DB_SETUP=true` disables migrations and the startup seed entirely.
+
+## Build
+
+- `npm run build` runs `scripts/build.mjs`, which sets `SKIP_DB_SETUP=true`, builds the frontend and publishes the standalone output. It has no devDependency requirements (hosting installs production packages only) and never needs database access; the runtime applies migrations and the seed.
+- The root `.env` is the single source of truth. Next.js also auto-loads `frontend/.env*` at build/start time, which overrides the root file, so deployment settings must not be duplicated there (an old copy is kept as `frontend/.env.hostinger-backup`, which Next does not load).
 
 ## Known gaps / cautions
 

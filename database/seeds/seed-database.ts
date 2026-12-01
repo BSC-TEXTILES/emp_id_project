@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { randomBytes } from "node:crypto";
 import { MysqlClient } from "../../backend/database/mysql-client";
 import { hash } from "@node-rs/argon2";
 import { seedTextileCatalog } from "./catalog-data";
@@ -168,33 +169,64 @@ const ROLES: {
   },
 ];
 
+/**
+ * Strong one-time password used when a production database is seeded without
+ * SEED_*_PASSWORD configured, so a fresh deployment always has a usable login.
+ * It is printed once in the server log and is never a well-known default.
+ */
+function generateSeedPassword(): string {
+  return `Bsc-${randomBytes(12).toString("base64url")}9`;
+}
+
 export async function seedDatabase() {
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@bsctextiles.com";
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345";
+  let adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345";
   const hrEmail = process.env.SEED_HR_EMAIL ?? "hr@bsctextiles.com";
-  const hrPassword = process.env.SEED_HR_PASSWORD ?? "HrAdmin@12345";
+  let hrPassword = process.env.SEED_HR_PASSWORD ?? "HrAdmin@12345";
 
   // Never create production admins with the well-known fallback passwords.
-  // Validate before writing anything so a bad configuration cannot leave a
-  // half-seeded database (master data but no login accounts).
   // A password is only used when its account is created or SEED_RESET_PASSWORDS
   // is on, so builds against a database that already has both accounts do not
   // need the SEED_*_PASSWORD variables.
+  //
+  // Missing passwords must not block a first-run seed either: an empty database
+  // with master data but no accounts cannot be used at all. In that case a
+  // strong random password is generated and logged once so the administrator
+  // can sign in and change it.
   if (process.env.NODE_ENV === "production") {
     const resetting = process.env.SEED_RESET_PASSWORDS === "true";
     const accounts = [
-      { name: "SEED_ADMIN_PASSWORD", email: adminEmail, emailVar: "SEED_ADMIN_EMAIL", value: process.env.SEED_ADMIN_PASSWORD },
-      { name: "SEED_HR_PASSWORD", email: hrEmail, emailVar: "SEED_HR_EMAIL", value: process.env.SEED_HR_PASSWORD },
+      {
+        name: "SEED_ADMIN_PASSWORD",
+        email: adminEmail,
+        value: process.env.SEED_ADMIN_PASSWORD,
+        set: (value: string) => {
+          adminPassword = value;
+        },
+      },
+      {
+        name: "SEED_HR_PASSWORD",
+        email: hrEmail,
+        value: process.env.SEED_HR_PASSWORD,
+        set: (value: string) => {
+          hrPassword = value;
+        },
+      },
     ];
     for (const account of accounts) {
       if (account.value && account.value.length >= 12) continue;
       const exists = await db.user.findFirst({ where: { email: account.email }, select: { id: true } });
       if (exists && !resetting) continue;
-      throw new Error(
-        `${account.name} must be set (12+ characters) in production: ` +
-          (exists
-            ? `SEED_RESET_PASSWORDS=true would reset ${account.email}.`
-            : `login account ${account.email} does not exist yet (set ${account.emailVar} to choose its email).`),
+      if (exists && resetting) {
+        throw new Error(
+          `${account.name} must be set (12+ characters) to reset ${account.email} with SEED_RESET_PASSWORDS=true.`,
+        );
+      }
+      const generated = generateSeedPassword();
+      account.set(generated);
+      console.log(`[seed] ${account.name} is not set; created ${account.email} with a generated password: ${generated}`);
+      console.log(
+        `[seed] Sign in with it and change the password, or set ${account.name} (12+ characters) with SEED_RESET_PASSWORDS=true to choose your own.`,
       );
     }
   }
