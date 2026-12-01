@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { generateQrDataUrl, qrVerifyUrl } from "@bsc/backend/lib/qr";
 import { getSettings } from "@bsc/backend/lib/settings";
 import { PrintButton } from "@/components/employees/print-button";
@@ -17,7 +17,7 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
   const employeeId = Number(id);
   if (!Number.isFinite(employeeId)) notFound();
 
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: employeeId },
     include: { department: true, designation: true, location: true },
   }).catch(() => null);
@@ -26,7 +26,7 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
   // Record-level access: other employees' records look like they do not exist.
   if (!employeeInScope(user, employee)) notFound();
 
-  const token = await prisma.employeeQrToken.findFirst({ where: { employeeId: employee.id, isActive: true } }).catch(() => null);
+  const token = await db.employeeQrToken.findFirst({ where: { employeeId: employee.id, isActive: true } }).catch(() => null);
   const settings = await getSettings();
   const qrDataUrl = token ? await generateQrDataUrl(qrVerifyUrl(token.token), 320) : null;
 

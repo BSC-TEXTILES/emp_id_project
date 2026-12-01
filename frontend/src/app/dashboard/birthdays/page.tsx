@@ -1,12 +1,12 @@
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { sectionAccess } from "@bsc/backend/lib/sections";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor, narrow } from "@bsc/backend/lib/scope";
 import { formatDate, initials } from "@bsc/backend/lib/format";
 import { BirthdayList } from "@/components/dashboard/birthday-list";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { DbTypes as Prisma } from "@bsc/backend/database/types";
+import type { DbTypes } from "@bsc/backend/database/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ export default async function BirthdaysPage({
   const params = await searchParams;
   const tab = (params.tab as string) ?? "today";
 
-  const where: Prisma.EmployeeWhereInput = {
+  const where: DbTypes.EmployeeWhereInput = {
     ...employeeWhereFor(user),
     statusCode: "ACTIVE",
     dateOfBirth: { not: null },
@@ -28,7 +28,7 @@ export default async function BirthdaysPage({
   // Birthdays reveal date of birth (Personal Information section).
   if (!sectionAccess(user).view.has("personal")) narrow(where, { id: -1 });
 
-  const employees = await prisma.employee.findMany({
+  const employees = await db.employee.findMany({
     where,
     select: {
       id: true,

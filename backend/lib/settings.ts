@@ -1,4 +1,4 @@
-import { prisma } from "./db";
+import { db } from "./db";
 
 export type AppSettings = {
   companyName: string;
@@ -66,7 +66,7 @@ const DEFAULTS: AppSettings = {
 
 export async function getSettings(): Promise<AppSettings> {
   try {
-    const rows = await prisma.systemSetting.findMany();
+    const rows = await db.systemSetting.findMany();
     const map = new Map(rows.map((r) => [r.key, r.value ?? ""]));
 
     let locationMap = DEFAULT_LOCATION_MAP;

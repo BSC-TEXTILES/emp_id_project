@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, requireApiUser } from "../../lib/http";
 import { employeeWhereFor } from "../../lib/scope";
 
@@ -51,9 +51,9 @@ export const GET = handler(async (req: NextRequest) => {
     };
   }
 
-  const totalEmployees = await prisma.employee.count({ where: employeeWhere });
+  const totalEmployees = await db.employee.count({ where: employeeWhere });
 
-  const mandatoryCategories = await prisma.documentCategory.findMany({
+  const mandatoryCategories = await db.documentCategory.findMany({
     where: { isMandatory: true, isActive: true },
     select: { id: true },
   });
@@ -85,46 +85,46 @@ export const GET = handler(async (req: NextRequest) => {
     newEmployeesRegistered,
     qrCodesGenerated,
   ] = await Promise.all([
-    prisma.employeeDocument.count({
+    db.employeeDocument.count({
       where: { ...documentWhere, verificationStatus: "PENDING" },
     }),
-    prisma.employeeDocument.count({
+    db.employeeDocument.count({
       where: { ...documentWhere, verificationStatus: "REJECTED" },
     }),
-    prisma.employeeDocument.count({
+    db.employeeDocument.count({
       where: { ...documentWhere, verificationStatus: "VERIFIED" },
     }),
-    prisma.employeePfDetail.count({
+    db.employeePfDetail.count({
       where: {
         verificationStatus: "VERIFIED",
         ...(employeeWhere.locationId || employeeWhere.departmentId ? { employee: employeeWhere } : {}),
       },
     }),
-    prisma.employeeEsiDetail.count({
+    db.employeeEsiDetail.count({
       where: {
         verificationStatus: "VERIFIED",
         ...(employeeWhere.locationId || employeeWhere.departmentId ? { employee: employeeWhere } : {}),
       },
     }),
-    prisma.employeeBankDetail.count({
+    db.employeeBankDetail.count({
       where: {
         verificationStatus: "VERIFIED",
         ...(employeeWhere.locationId || employeeWhere.departmentId ? { employee: employeeWhere } : {}),
       },
     }),
-    prisma.jobApplication.count({
+    db.jobApplication.count({
       where: {
         ...(startDate || endDate ? dateFilter : {}),
         ...(locationId ? { preferredLocationId: Number(locationId) } : {}),
       },
     }),
-    prisma.employee.count({
+    db.employee.count({
       where: {
         ...employeeWhere,
         ...(startDate || endDate ? dateFilter : {}),
       },
     }),
-    prisma.employeeQrToken.count({
+    db.employeeQrToken.count({
       where: {
         isActive: true,
         ...(startDate || endDate ? dateFilter : {}),
@@ -133,7 +133,7 @@ export const GET = handler(async (req: NextRequest) => {
     }),
   ]);
 
-  const employeesWithDocs = await prisma.employee.findMany({
+  const employeesWithDocs = await db.employee.findMany({
     where: employeeWhere,
     select: {
       id: true,

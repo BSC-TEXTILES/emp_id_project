@@ -1,6 +1,6 @@
 import { assertEmployeeIdInScope } from "../../../lib/scope";
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { handler, json, requireApiUser } from "../../../lib/http";
 
 export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
@@ -9,12 +9,12 @@ export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Reco
   const employeeId = Number(params.employeeId);
   await assertEmployeeIdInScope(user, employeeId);
 
-  const mandatoryCategories = await prisma.documentCategory.findMany({
+  const mandatoryCategories = await db.documentCategory.findMany({
     where: { isMandatory: true, isActive: true },
     orderBy: { sortOrder: "asc" },
   });
 
-  const uploaded = await prisma.employeeDocument.findMany({
+  const uploaded = await db.employeeDocument.findMany({
     where: {
       employeeId,
       isCurrent: true,

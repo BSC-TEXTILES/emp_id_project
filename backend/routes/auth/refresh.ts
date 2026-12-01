@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, HttpError, clientIp } from "../../lib/http";
 import { sha256 } from "../../lib/crypto";
 import {
@@ -37,7 +37,7 @@ export const POST = handler(async (req: NextRequest) => {
   }
 
   // Identity comes from the session the refresh token belongs to, never from client input.
-  const tokenRow = await prisma.refreshToken.findUnique({
+  const tokenRow = await db.refreshToken.findUnique({
     where: { tokenHash: sha256(rawRefreshToken) },
     select: {
       session: {
@@ -69,7 +69,7 @@ export const POST = handler(async (req: NextRequest) => {
   if (!result.success) {
     if (result.reason === "REUSE_DETECTED" && result.sessionId) {
       // Replay: kill the whole session, not just this browser's cookies.
-      await prisma.session.deleteMany({ where: { id: result.sessionId } });
+      await db.session.deleteMany({ where: { id: result.sessionId } });
       await writeAudit({
         action: "TOKEN_REUSE_DETECTED",
         entity: "auth",
@@ -89,7 +89,7 @@ export const POST = handler(async (req: NextRequest) => {
     throw new HttpError(401, "Session expired. Please log in again.");
   }
 
-  await prisma.session
+  await db.session
     .update({ where: { id: result.sessionId }, data: { lastSeenAt: new Date() } })
     .catch(() => undefined);
 

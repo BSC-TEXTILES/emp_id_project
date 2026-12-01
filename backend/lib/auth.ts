@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { prisma } from "./db";
+import { db } from "./db";
 import { randomToken, sha256 } from "./crypto";
 import { grantsToPermissionKeys, resolveGrants, type Grant } from "./modules";
 import { resolveDataScope, type DataScope } from "./data-scope";
@@ -62,7 +62,7 @@ export async function createSession(userId: number): Promise<string> {
   const token = randomToken(32);
   const meta = await clientMeta();
   const now = new Date();
-  const createdSession = await prisma.session.create({
+  const createdSession = await db.session.create({
     data: {
       tokenHash: sha256(token),
       userId,
@@ -131,13 +131,13 @@ export async function destroySession(): Promise<void> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (token) {
-    const existing = await prisma.session.findUnique({
+    const existing = await db.session.findUnique({
       where: { tokenHash: sha256(token) },
       select: { id: true },
     });
     if (existing) {
       await revokeSessionTokens(existing.id);
-      await prisma.session.deleteMany({ where: { id: existing.id } });
+      await db.session.deleteMany({ where: { id: existing.id } });
     }
   }
   store.delete(SESSION_COOKIE);
@@ -154,7 +154,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const session = await prisma.session.findUnique({
+  const session = await db.session.findUnique({
     where: { tokenHash: sha256(token) },
     include: {
       user: {
@@ -173,13 +173,13 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const expired =
     session.expiresAt.getTime() <= now || now - session.lastSeenAt.getTime() > IDLE_MS;
   if (expired || session.user.status !== "ACTIVE") {
-    await prisma.session.deleteMany({ where: { id: session.id } });
+    await db.session.deleteMany({ where: { id: session.id } });
     return null;
   }
 
   // Sliding refresh, throttled to one write per minute.
   if (now - session.lastSeenAt.getTime() > 60_000) {
-    await prisma.session.update({
+    await db.session.update({
       where: { id: session.id },
       data: { lastSeenAt: new Date(now) },
     });

@@ -1,7 +1,7 @@
 import { assertCanManageUser } from "../../../lib/access";
 import { NextRequest } from "next/server";
 import { hash } from "@node-rs/argon2";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../../lib/http";
 import { passwordResetSchema } from "../../../lib/validation";
 import { writeAudit } from "../../../lib/audit";
@@ -12,14 +12,14 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const userId = Number(id);
   const data = passwordResetSchema.parse(await parseJson(req));
 
-  const target = await prisma.user.findUnique({ where: { id: userId }, include: { role: { select: { code: true } } } });
+  const target = await db.user.findUnique({ where: { id: userId }, include: { role: { select: { code: true } } } });
   if (!target) throw new HttpError(404, "User not found");
   assertCanManageUser(actor, target.role.code);
 
   const passwordHash = await hash(data.password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { passwordHash, passwordChangedAt: new Date() } }),
-    prisma.session.deleteMany({ where: { userId } }),
+  await db.$transaction([
+    db.user.update({ where: { id: userId }, data: { passwordHash, passwordChangedAt: new Date() } }),
+    db.session.deleteMany({ where: { userId } }),
   ]);
 
   await writeAudit({

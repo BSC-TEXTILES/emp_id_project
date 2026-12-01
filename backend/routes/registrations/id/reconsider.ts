@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../../lib/http";
 import { assertRegistrationInScope } from "../../../lib/scope";
 import { writeAudit, notifyRoles, HR_ROLES } from "../../../lib/audit";
@@ -25,7 +25,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const body = await parseJson(req);
   const { reason } = reconsiderSchema.parse(body);
 
-  const registration = await prisma.employeeRegistration.findUnique({
+  const registration = await db.employeeRegistration.findUnique({
     where: { id: registrationId },
     select: {
       id: true,
@@ -44,7 +44,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
 
   const updatedRemarks = `[Restored on ${new Date().toLocaleDateString("en-IN")} by ${user.name}]: ${reason}\n\nPrevious Reason: ${registration.hrRemarks || "None"}`;
 
-  await prisma.employeeRegistration.update({
+  await db.employeeRegistration.update({
     where: { id: registrationId },
     data: {
       statusCode: "PENDING",

@@ -2,7 +2,7 @@ import { getEffectiveAccess } from "../../lib/access";
 import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { verify } from "@node-rs/argon2";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { loginSchema } from "../../lib/validation";
 import { HttpError, clientIp, handler, json } from "../../lib/http";
 import { createSession, destroySession } from "../../lib/auth";
@@ -33,7 +33,7 @@ export const POST = handler(async (req: NextRequest) => {
     throw new HttpError(429, `Too many attempts. Try again in ${limit.retryAfter} seconds.`);
   }
 
-  const user = await prisma.user.findFirst({
+  const user = await db.user.findFirst({
     where: {
       OR: [
         { email: identifier },
@@ -47,7 +47,7 @@ export const POST = handler(async (req: NextRequest) => {
   const userAgent = req.headers.get("user-agent")?.slice(0, 250) ?? null;
 
   if (!user) {
-    await prisma.loginActivity.create({
+    await db.loginActivity.create({
       data: { email: email.toLowerCase(), success: false, ip, userAgent },
     });
     await writeAudit({
@@ -63,7 +63,7 @@ export const POST = handler(async (req: NextRequest) => {
 
   const valid = await verify(user.passwordHash, password).catch(() => false);
   if (!valid) {
-    await prisma.loginActivity.create({
+    await db.loginActivity.create({
       data: { userId: user.id, email: user.email, success: false, ip, userAgent },
     });
     await writeAudit({
@@ -81,7 +81,7 @@ export const POST = handler(async (req: NextRequest) => {
   }
 
   if (user.status !== "ACTIVE") {
-    await prisma.loginActivity.create({
+    await db.loginActivity.create({
       data: { userId: user.id, email: user.email, success: false, ip, userAgent },
     });
     throw new HttpError(403, "This account is inactive. Contact the system administrator.");
@@ -103,9 +103,9 @@ export const POST = handler(async (req: NextRequest) => {
     });
   }
 
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
-    prisma.loginActivity.create({
+  await db.$transaction([
+    db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
+    db.loginActivity.create({
       data: { userId: user.id, email: user.email, success: true, ip, userAgent },
     }),
   ]);

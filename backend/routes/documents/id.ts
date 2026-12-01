@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
 import { documentReviewSchema } from "../../lib/validation";
 import {assertEmployeeIdInScope} from "../../lib/scope";
@@ -12,14 +12,14 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const body = await parseJson(req);
   const data = documentReviewSchema.parse(body);
 
-  const document = await prisma.employeeDocument.findUnique({
+  const document = await db.employeeDocument.findUnique({
     where: { id: Number(id) },
     include: { employee: { select: { id: true, employeeCode: true, locationId: true } } },
   });
   if (!document) throw new HttpError(404, "Document not found");
   await assertEmployeeIdInScope(user, document.employee.id);
 
-  await prisma.employeeDocument.update({
+  await db.employeeDocument.update({
     where: { id: document.id },
     data: {
       verificationStatus: data.verificationStatus,
@@ -57,14 +57,14 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   const referenceId = newReferenceId();
 
   const document = await withDeleteLock(`document:${documentId}`, async () => {
-    const doc = await prisma.employeeDocument.findUnique({
+    const doc = await db.employeeDocument.findUnique({
       where: { id: documentId },
       include: { employee: { select: { id: true, employeeCode: true, locationId: true } } },
     });
     if (!doc) throw new HttpError(404, "Document not found or already deleted");
     await assertEmployeeIdInScope(user, doc.employee.id);
 
-    await prisma.$transaction(async (tx) => {
+    await db.$transaction(async (tx) => {
       // Bank records that point at this file lose the link instead of keeping a dangling id.
       await tx.employeeBankDetail.updateMany({ where: { passbookDocumentId: doc.id }, data: { passbookDocumentId: null } });
       await tx.employeeBankDetail.updateMany({ where: { chequeDocumentId: doc.id }, data: { chequeDocumentId: null } });

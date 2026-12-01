@@ -1,4 +1,4 @@
-import { prisma } from "./db";
+import { db } from "./db";
 import { HttpError } from "./http";
 
 export type OrgSubsection = {
@@ -64,17 +64,17 @@ export async function getOrgHierarchy(options: { includeInactive?: boolean } = {
   const activeFilter = options.includeInactive ? {} : { isActive: true };
 
   const [stores, floors, departments, subsectionCounts] = await Promise.all([
-    prisma.location.findMany({
+    db.location.findMany({
       where: options.includeInactive ? {} : { isActive: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true, nameKn: true, code: true, isActive: true, isStore: true },
     }),
-    prisma.floor.findMany({
+    db.floor.findMany({
       where: activeFilter,
       orderBy: [{ locationId: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true, locationId: true, isActive: true, _count: { select: { employees: true } } },
     }),
-    prisma.department.findMany({
+    db.department.findMany({
       where: activeFilter,
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: {
@@ -106,7 +106,7 @@ export async function getOrgHierarchy(options: { includeInactive?: boolean } = {
         },
       },
     }),
-    prisma.subsection.findMany({
+    db.subsection.findMany({
       where: activeFilter,
       select: { id: true, _count: { select: { employees: true } } },
     }),
@@ -200,7 +200,7 @@ export async function resolveOrgAssignment(
   const { subsectionId } = input;
 
   if (subsectionId != null) {
-    const subsection = await prisma.subsection.findUnique({
+    const subsection = await db.subsection.findUnique({
       where: { id: subsectionId },
       include: { section: { include: { department: true } } },
     });
@@ -221,7 +221,7 @@ export async function resolveOrgAssignment(
   }
 
   if (sectionId != null) {
-    const section = await prisma.employeeSection.findUnique({ where: { id: sectionId } });
+    const section = await db.employeeSection.findUnique({ where: { id: sectionId } });
     if (!section) fail("sectionId", "Selected section does not exist");
     if (!section.isActive && !allowInactive(sectionId, existing.sectionId)) {
       fail("sectionId", "Selected section is inactive and cannot be assigned");
@@ -235,7 +235,7 @@ export async function resolveOrgAssignment(
   let departmentStoreId: number | null | undefined;
   let departmentFloorId: number | null | undefined;
   if (departmentId != null) {
-    const department = await prisma.department.findUnique({ where: { id: departmentId } });
+    const department = await db.department.findUnique({ where: { id: departmentId } });
     if (!department) fail("departmentId", "Selected department does not exist");
     if (!department.isActive && !allowInactive(departmentId, existing.departmentId)) {
       fail("departmentId", "Selected department is inactive and cannot be assigned");
@@ -257,7 +257,7 @@ export async function resolveOrgAssignment(
   }
 
   if (floorId != null) {
-    const floor = await prisma.floor.findUnique({ where: { id: floorId } });
+    const floor = await db.floor.findUnique({ where: { id: floorId } });
     if (!floor) fail("floorId", "Selected floor does not exist");
     if (!floor.isActive && !allowInactive(floorId, existing.floorId)) {
       fail("floorId", "Selected floor is inactive and cannot be assigned");
@@ -269,7 +269,7 @@ export async function resolveOrgAssignment(
   }
 
   if (storeId != null) {
-    const store = await prisma.location.findUnique({ where: { id: storeId } });
+    const store = await db.location.findUnique({ where: { id: storeId } });
     if (!store) fail("storeId", "Selected store does not exist");
     if (!store.isActive && !allowInactive(storeId, existing.storeId)) {
       fail("storeId", "Selected store is inactive and cannot be assigned");
@@ -303,9 +303,9 @@ export function assignmentPathLabel(parts: {
 
 export async function resolveAssignmentPath(assignment: OrgAssignmentInput): Promise<string> {
   const [department, section, subsection] = await Promise.all([
-    assignment.departmentId ? prisma.department.findUnique({ where: { id: assignment.departmentId }, select: { name: true } }) : null,
-    assignment.sectionId ? prisma.employeeSection.findUnique({ where: { id: assignment.sectionId }, select: { name: true } }) : null,
-    assignment.subsectionId ? prisma.subsection.findUnique({ where: { id: assignment.subsectionId }, select: { name: true } }) : null,
+    assignment.departmentId ? db.department.findUnique({ where: { id: assignment.departmentId }, select: { name: true } }) : null,
+    assignment.sectionId ? db.employeeSection.findUnique({ where: { id: assignment.sectionId }, select: { name: true } }) : null,
+    assignment.subsectionId ? db.subsection.findUnique({ where: { id: assignment.subsectionId }, select: { name: true } }) : null,
   ]);
   return assignmentPathLabel({ department, section, subsection }) || "Unassigned";
 }

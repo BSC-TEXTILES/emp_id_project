@@ -136,14 +136,14 @@ export interface RefreshTokenStore {
   revokeSession(sessionId: string): Promise<void>;
 }
 
-export const prismaRefreshTokenStore: RefreshTokenStore = {
+export const mysqlRefreshTokenStore: RefreshTokenStore = {
   async insert(t) {
-    const { prisma } = await import("./db");
-    await prisma.refreshToken.create({ data: t });
+    const { db } = await import("./db");
+    await db.refreshToken.create({ data: t });
   },
   async find(tokenHash) {
-    const { prisma } = await import("./db");
-    return prisma.refreshToken.findUnique({
+    const { db } = await import("./db");
+    return db.refreshToken.findUnique({
       where: { tokenHash },
       select: {
         tokenHash: true,
@@ -158,17 +158,17 @@ export const prismaRefreshTokenStore: RefreshTokenStore = {
     });
   },
   async markUsed(tokenHash) {
-    const { prisma } = await import("./db");
-    const res = await prisma.refreshToken.updateMany({ where: { tokenHash, used: false }, data: { used: true } });
+    const { db } = await import("./db");
+    const res = await db.refreshToken.updateMany({ where: { tokenHash, used: false }, data: { used: true } });
     return res.count === 1;
   },
   async revokeFamily(familyId) {
-    const { prisma } = await import("./db");
-    await prisma.refreshToken.updateMany({ where: { familyId }, data: { revoked: true } });
+    const { db } = await import("./db");
+    await db.refreshToken.updateMany({ where: { familyId }, data: { revoked: true } });
   },
   async revokeSession(sessionId) {
-    const { prisma } = await import("./db");
-    await prisma.refreshToken.updateMany({ where: { sessionId }, data: { revoked: true } });
+    const { db } = await import("./db");
+    await db.refreshToken.updateMany({ where: { sessionId }, data: { revoked: true } });
   },
 };
 
@@ -201,7 +201,7 @@ export function memoryRefreshTokenStore(): RefreshTokenStore {
 /** Registers the first refresh token of a new session. */
 export async function registerRefreshToken(
   data: { rawToken: string; familyId: string; userId: number; sessionId: string },
-  store: RefreshTokenStore = prismaRefreshTokenStore,
+  store: RefreshTokenStore = mysqlRefreshTokenStore,
 ): Promise<void> {
   const now = new Date();
   await store.insert({
@@ -241,7 +241,7 @@ export async function rotateRefreshToken(
   rawRefreshToken: string,
   userRole: string,
   userEmail: string,
-  store: RefreshTokenStore = prismaRefreshTokenStore,
+  store: RefreshTokenStore = mysqlRefreshTokenStore,
 ): Promise<RotateResult> {
   if (!rawRefreshToken) return { success: false, reason: "NOT_FOUND" };
 
@@ -300,7 +300,7 @@ export async function rotateRefreshToken(
 /** Revokes an entire token family (logout, password change, replay). */
 export async function revokeTokenFamily(
   familyId: string,
-  store: RefreshTokenStore = prismaRefreshTokenStore,
+  store: RefreshTokenStore = mysqlRefreshTokenStore,
 ): Promise<void> {
   await store.revokeFamily(familyId);
 }
@@ -308,7 +308,7 @@ export async function revokeTokenFamily(
 /** Revokes all refresh tokens of a session. */
 export async function revokeSessionTokens(
   sessionId: string,
-  store: RefreshTokenStore = prismaRefreshTokenStore,
+  store: RefreshTokenStore = mysqlRefreshTokenStore,
 ): Promise<void> {
   await store.revokeSession(sessionId);
 }

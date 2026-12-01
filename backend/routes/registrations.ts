@@ -1,7 +1,7 @@
 import { narrow, registrationWhereFor } from "../lib/scope";
 import { NextRequest } from "next/server";
-import type { DbTypes as Prisma } from "../database/types";
-import { prisma } from "../lib/db";
+import type { DbTypes } from "../database/types";
+import { db } from "../lib/db";
 import { handler, json, HttpError, requireApiUser, clientIp } from "../lib/http";
 import { registrationSchema } from "../lib/validation";
 import { saveUploadedFile, ALLOWED_IMAGE_TYPES, deleteStoredFile } from "../lib/storage";
@@ -41,16 +41,16 @@ export const POST = handler(async (req: NextRequest) => {
   const requestedCode = data.requestedEmployeeCode?.trim().toUpperCase();
 
   const [existingEmployee, existingRegistration, existingCodeEmployee, existingCodeReg] = await Promise.all([
-    prisma.employee.findFirst({ where: { mobile }, select: { employeeCode: true } }),
-    prisma.employeeRegistration.findFirst({
+    db.employee.findFirst({ where: { mobile }, select: { employeeCode: true } }),
+    db.employeeRegistration.findFirst({
       where: { mobile, statusCode: { in: ["PENDING", "APPROVED", "CORRECTION_REQUESTED"] } },
       select: { referenceNo: true },
     }),
     requestedCode
-      ? prisma.employee.findUnique({ where: { employeeCode: requestedCode }, select: { employeeCode: true, fullName: true } })
+      ? db.employee.findUnique({ where: { employeeCode: requestedCode }, select: { employeeCode: true, fullName: true } })
       : null,
     requestedCode
-      ? prisma.employeeRegistration.findFirst({
+      ? db.employeeRegistration.findFirst({
           where: { requestedEmployeeCode: requestedCode, statusCode: { in: ["PENDING", "CORRECTION_REQUESTED"] } },
           select: { referenceNo: true },
         })
@@ -84,7 +84,7 @@ export const POST = handler(async (req: NextRequest) => {
   const stored = await saveUploadedFile(photo, { folder: "photos/registrations", allowed: ALLOWED_IMAGE_TYPES });
 
   try {
-    const registration = await prisma.employeeRegistration.create({
+    const registration = await db.employeeRegistration.create({
       data: {
         referenceNo: randomReference("REG"),
         fullName: data.fullName,
@@ -187,7 +187,7 @@ export const GET = handler(async (req: NextRequest) => {
   const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
   const pageSize = Math.min(100, Math.max(10, Number(url.searchParams.get("pageSize") ?? 20)));
 
-  const where: Prisma.EmployeeRegistrationWhereInput = {};
+  const where: DbTypes.EmployeeRegistrationWhereInput = {};
   if (status) where.statusCode = status;
   if (locationId) where.locationId = Number(locationId);
   // A location-scoped user can never widen the filter to another location.
@@ -209,7 +209,7 @@ export const GET = handler(async (req: NextRequest) => {
   }
 
   const [rows, total] = await Promise.all([
-    prisma.employeeRegistration.findMany({
+    db.employeeRegistration.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
@@ -228,7 +228,7 @@ export const GET = handler(async (req: NextRequest) => {
         designation: { select: { name: true } },
       },
     }),
-    prisma.employeeRegistration.count({ where }),
+    db.employeeRegistration.count({ where }),
   ]);
 
   return json({ rows, total, page, pageSize });

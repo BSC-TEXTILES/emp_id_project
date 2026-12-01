@@ -46,7 +46,7 @@ function txProxy() {
 vi.mock("../lib/db", () => {
   const refs = (field: string) => async () => state.stillReferenced.map((p) => ({ [field]: p }));
   return {
-    prisma: {
+    db: {
       employee: {
         findUnique: async () => state.employee,
         findMany: refs("photoPath"),

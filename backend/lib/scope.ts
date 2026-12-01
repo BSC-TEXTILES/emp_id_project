@@ -5,7 +5,7 @@
  * Out-of-scope records answer 404, exactly like records that do not exist,
  * so an ID typed into a URL or API call reveals nothing.
  */
-import type { DbTypes as Prisma } from "../database/types";
+import type { DbTypes } from "../database/types";
 import type { SessionUser } from "./auth";
 import { HttpError } from "./http";
 import {
@@ -15,16 +15,16 @@ import {
   registrationScopeWhere,
 } from "./data-scope";
 
-export function employeeWhereFor(user: SessionUser): Prisma.EmployeeWhereInput {
+export function employeeWhereFor(user: SessionUser): DbTypes.EmployeeWhereInput {
   return employeeScopeWhere(user);
 }
 
-export function registrationWhereFor(user: SessionUser): Prisma.EmployeeRegistrationWhereInput {
+export function registrationWhereFor(user: SessionUser): DbTypes.EmployeeRegistrationWhereInput {
   return registrationScopeWhere(user);
 }
 
 /** Locations a user may pick in filters and dropdowns. */
-export function locationWhereFor(user: SessionUser): Prisma.LocationWhereInput {
+export function locationWhereFor(user: SessionUser): DbTypes.LocationWhereInput {
   return locationScopeWhere(user);
 }
 
@@ -39,8 +39,8 @@ export function assertEmployeeInScope(
 /** Loads the employee and rejects out-of-scope access with 404. No query for unrestricted users. */
 export async function assertEmployeeIdInScope(user: SessionUser, employeeId: number) {
   if (!user.restricted) return;
-  const { prisma } = await import("./db");
-  const employee = await prisma.employee.findUnique({
+  const { db } = await import("./db");
+  const employee = await db.employee.findUnique({
     where: { id: employeeId },
     select: { id: true, locationId: true, departmentId: true },
   });
@@ -50,22 +50,22 @@ export async function assertEmployeeIdInScope(user: SessionUser, employeeId: num
 
 export async function assertDocumentInScope(user: SessionUser, documentId: number) {
   if (!user.restricted) return;
-  const { prisma } = await import("./db");
-  const doc = await prisma.employeeDocument.findUnique({ where: { id: documentId }, select: { employeeId: true } });
+  const { db } = await import("./db");
+  const doc = await db.employeeDocument.findUnique({ where: { id: documentId }, select: { employeeId: true } });
   if (!doc) throw new HttpError(404, "Document not found");
   await assertEmployeeIdInScope(user, doc.employeeId);
 }
 
 export async function assertRegistrationInScope(user: SessionUser, registrationId: number) {
   if (!user.restricted) return;
-  const { prisma } = await import("./db");
-  const visible = await prisma.employeeRegistration.count({
+  const { db } = await import("./db");
+  const visible = await db.employeeRegistration.count({
     where: { AND: [{ id: registrationId }, registrationScopeWhere(user)] },
   });
   if (!visible) throw new HttpError(404, "Registration not found");
 }
 
-/** Adds a restriction to a Prisma where object without overwriting existing AND clauses. */
+/** Adds a restriction to a database where object without overwriting existing AND clauses. */
 export function narrow<T extends { AND?: unknown }>(where: T, extra: object): T {
   const prev = where.AND;
   (where as { AND?: unknown }).AND = [...(Array.isArray(prev) ? prev : prev ? [prev] : []), extra];

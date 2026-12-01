@@ -1,4 +1,4 @@
-import { prisma, ensureDbSynced } from "../db";
+import { db, ensureDbSynced } from "../db";
 import { HR_ROLES } from "../audit";
 
 export async function dispatchDailyBirthdayNotifications(): Promise<{
@@ -14,7 +14,7 @@ export async function dispatchDailyBirthdayNotifications(): Promise<{
   const todayDate = new Date(`${todayDateStr}T00:00:00.000Z`);
 
   // Find all active employees with date of birth set
-  const employees = await prisma.employee.findMany({
+  const employees = await db.employee.findMany({
     where: {
       statusCode: "ACTIVE",
       dateOfBirth: { not: null },
@@ -42,7 +42,7 @@ export async function dispatchDailyBirthdayNotifications(): Promise<{
   for (const emp of todayBirthdays) {
     try {
       // Check if already notified for today
-      const existing = await prisma.birthdayNotification.findFirst({
+      const existing = await db.birthdayNotification.findFirst({
         where: {
           employeeId: emp.id,
           notificationDate: todayDate,
@@ -53,7 +53,7 @@ export async function dispatchDailyBirthdayNotifications(): Promise<{
       if (existing) continue;
 
       // Find recipient users: Super Admins, HR Admins, HR Executives, and Floor/Location Managers
-      const recipients = await prisma.user.findMany({
+      const recipients = await db.user.findMany({
         where: {
           status: "ACTIVE",
           OR: [
@@ -73,7 +73,7 @@ export async function dispatchDailyBirthdayNotifications(): Promise<{
         const message = `${emp.fullName} (${emp.employeeCode} · ${emp.designation?.name ?? "Staff"} at ${emp.location?.name ?? "BSC Textiles"}) is celebrating their birthday today!`;
         const link = `/dashboard/employees/${emp.id}`;
 
-        await prisma.notification.createMany({
+        await db.notification.createMany({
           data: recipients.map((r) => ({
             userId: r.id,
             type: "BIRTHDAY_ALERT",
@@ -84,7 +84,7 @@ export async function dispatchDailyBirthdayNotifications(): Promise<{
         });
 
         // Record in birthday_notifications table for deduplication
-        await prisma.birthdayNotification.create({
+        await db.birthdayNotification.create({
           data: {
             employeeId: emp.id,
             employeeCode: emp.employeeCode,

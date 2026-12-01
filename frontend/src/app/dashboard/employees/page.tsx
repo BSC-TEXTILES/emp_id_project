@@ -1,6 +1,6 @@
-import type { DbTypes as Prisma } from "@bsc/backend/database/types";
+import type { DbTypes } from "@bsc/backend/database/types";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { redactRows, sectionAccess, allowedFilters, employeeSearchOr } from "@bsc/backend/lib/sections";
 import { employeeWhereFor, locationWhereFor, narrow } from "@bsc/backend/lib/scope";
 import { EmployeeDirectory } from "@/components/employees/employee-directory";
@@ -30,7 +30,7 @@ export default async function EmployeesPage({
 
   const access = sectionAccess(user);
   const filters = allowedFilters(access);
-  const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
+  const where: DbTypes.EmployeeWhereInput = { ...employeeWhereFor(user) };
   if (filters.organisation) {
     if (departmentId) where.departmentId = Number(departmentId);
     if (sectionId) where.sectionId = Number(sectionId);
@@ -51,7 +51,7 @@ export default async function EmployeesPage({
   if (q) where.OR = employeeSearchOr(q, access);
 
   const [rows, total, departments, sections, designations, locations, statuses] = await Promise.all([
-    prisma.employee.findMany({
+    db.employee.findMany({
       where,
       orderBy: { employeeCode: "asc" },
       skip: (page - 1) * pageSize,
@@ -71,16 +71,16 @@ export default async function EmployeesPage({
         location: { select: { name: true } },
       },
     }),
-    prisma.employee.count({ where }),
-    prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.employeeSection.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, departmentId: true } }),
-    prisma.designation.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.location.findMany({
+    db.employee.count({ where }),
+    db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.employeeSection.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, departmentId: true } }),
+    db.designation.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.location.findMany({
       where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    prisma.employeeStatus.findMany({ orderBy: { sortOrder: "asc" } }),
+    db.employeeStatus.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
 
   return (

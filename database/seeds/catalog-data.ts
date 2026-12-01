@@ -1,4 +1,4 @@
-import type { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
+import type { MysqlClient } from "../../backend/database/mysql-client";
 
 type SubsectionSeed = { name: string; nameKn: string };
 type SectionSeed = { name: string; nameKn: string; subsections: SubsectionSeed[] };
@@ -433,7 +433,7 @@ export type CatalogResult = {
  * Inserts the catalogue without touching existing departments or creating
  * duplicates. Existing records keep their IDs (and therefore employee links).
  */
-export async function seedTextileCatalog(prisma: PrismaClient): Promise<CatalogResult> {
+export async function seedTextileCatalog(db: MysqlClient): Promise<CatalogResult> {
   const result: CatalogResult = {
     departmentsCreated: 0,
     departmentsUpdated: 0,
@@ -443,13 +443,13 @@ export async function seedTextileCatalog(prisma: PrismaClient): Promise<CatalogR
 
   for (let departmentIndex = 0; departmentIndex < TEXTILE_CATALOG.length; departmentIndex++) {
     const seed = TEXTILE_CATALOG[departmentIndex];
-    const existing = await prisma.department.findUnique({ where: { name: seed.name } });
+    const existing = await db.department.findUnique({ where: { name: seed.name } });
     const department = existing
-      ? await prisma.department.update({
+      ? await db.department.update({
           where: { id: existing.id },
           data: { nameKn: existing.nameKn ?? seed.nameKn, sortOrder: existing.sortOrder || departmentIndex + 1 },
         })
-      : await prisma.department.create({
+      : await db.department.create({
           data: { name: seed.name, nameKn: seed.nameKn, sortOrder: departmentIndex + 1 },
         });
     if (existing) result.departmentsUpdated += 1;
@@ -457,15 +457,15 @@ export async function seedTextileCatalog(prisma: PrismaClient): Promise<CatalogR
 
     for (let sectionIndex = 0; sectionIndex < seed.sections.length; sectionIndex++) {
       const sectionSeed = seed.sections[sectionIndex];
-      const existingSection = await prisma.employeeSection.findFirst({
+      const existingSection = await db.employeeSection.findFirst({
         where: { name: sectionSeed.name, departmentId: department.id },
       });
       const section = existingSection
-        ? await prisma.employeeSection.update({
+        ? await db.employeeSection.update({
             where: { id: existingSection.id },
             data: { nameKn: existingSection.nameKn ?? sectionSeed.nameKn, sortOrder: existingSection.sortOrder || sectionIndex + 1 },
           })
-        : await prisma.employeeSection.create({
+        : await db.employeeSection.create({
             data: {
               name: sectionSeed.name,
               nameKn: sectionSeed.nameKn,
@@ -477,19 +477,19 @@ export async function seedTextileCatalog(prisma: PrismaClient): Promise<CatalogR
 
       for (let subsectionIndex = 0; subsectionIndex < sectionSeed.subsections.length; subsectionIndex++) {
         const subsectionSeed = sectionSeed.subsections[subsectionIndex];
-        const existingSubsection = await prisma.subsection.findFirst({
+        const existingSubsection = await db.subsection.findFirst({
           where: { name: subsectionSeed.name, sectionId: section.id },
         });
         if (existingSubsection) {
           if (!existingSubsection.nameKn) {
-            await prisma.subsection.update({
+            await db.subsection.update({
               where: { id: existingSubsection.id },
               data: { nameKn: subsectionSeed.nameKn },
             });
           }
           continue;
         }
-        await prisma.subsection.create({
+        await db.subsection.create({
           data: {
             name: subsectionSeed.name,
             nameKn: subsectionSeed.nameKn,

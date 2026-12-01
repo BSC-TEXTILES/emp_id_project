@@ -1,7 +1,7 @@
-import { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
+import { MysqlClient } from "../../backend/database/mysql-client";
 import crypto from "node:crypto";
 
-const prisma = new PrismaClient();
+const db = new MysqlClient();
 
 const CATEGORIES = [
   // A. Personal Documents
@@ -80,7 +80,7 @@ export async function seedAdvancedDocumentsAndQr() {
   console.log("Seeding Document Categories & Subcategories...");
 
   for (const cat of CATEGORIES) {
-    await prisma.documentCategory.upsert({
+    await db.documentCategory.upsert({
       where: { name: cat.name },
       update: {
         group: cat.group,
@@ -105,19 +105,19 @@ export async function seedAdvancedDocumentsAndQr() {
   console.log(`Seeded ${CATEGORIES.length} document categories.`);
 
   console.log("Seeding New Permissions...");
-  const adminRole = await prisma.role.findUnique({ where: { code: "SUPER_ADMIN" } });
-  const hrAdminRole = await prisma.role.findUnique({ where: { code: "HR_ADMIN" } });
-  const hrExecRole = await prisma.role.findUnique({ where: { code: "HR_EXECUTIVE" } });
+  const adminRole = await db.role.findUnique({ where: { code: "SUPER_ADMIN" } });
+  const hrAdminRole = await db.role.findUnique({ where: { code: "HR_ADMIN" } });
+  const hrExecRole = await db.role.findUnique({ where: { code: "HR_EXECUTIVE" } });
 
   for (const p of NEW_PERMISSIONS) {
-    const perm = await prisma.permission.upsert({
+    const perm = await db.permission.upsert({
       where: { key: p.key },
       update: { label: p.label },
       create: { key: p.key, label: p.label },
     });
 
     if (adminRole) {
-      await prisma.rolePermission.upsert({
+      await db.rolePermission.upsert({
         where: { roleId_permissionId: { roleId: adminRole.id, permissionId: perm.id } },
         update: {},
         create: { roleId: adminRole.id, permissionId: perm.id },
@@ -125,7 +125,7 @@ export async function seedAdvancedDocumentsAndQr() {
     }
 
     if (hrAdminRole) {
-      await prisma.rolePermission.upsert({
+      await db.rolePermission.upsert({
         where: { roleId_permissionId: { roleId: hrAdminRole.id, permissionId: perm.id } },
         update: {},
         create: { roleId: hrAdminRole.id, permissionId: perm.id },
@@ -134,7 +134,7 @@ export async function seedAdvancedDocumentsAndQr() {
 
     // HR Exec can view and upload
     if (hrExecRole && !["documents.manage_categories", "bank.view_unmasked"].includes(p.key)) {
-      await prisma.rolePermission.upsert({
+      await db.rolePermission.upsert({
         where: { roleId_permissionId: { roleId: hrExecRole.id, permissionId: perm.id } },
         update: {},
         create: { roleId: hrExecRole.id, permissionId: perm.id },
@@ -145,7 +145,7 @@ export async function seedAdvancedDocumentsAndQr() {
   console.log("Seeded permissions.");
 
   console.log("Checking and backfilling unique QR codes for existing employees...");
-  const employees = await prisma.employee.findMany({
+  const employees = await db.employee.findMany({
     include: {
       qrTokens: { where: { isActive: true } },
     },
@@ -155,7 +155,7 @@ export async function seedAdvancedDocumentsAndQr() {
   for (const emp of employees) {
     if (emp.qrTokens.length === 0) {
       const token = `QR_${emp.employeeCode}_${crypto.randomBytes(16).toString("hex")}`;
-      await prisma.employeeQrToken.create({
+      await db.employeeQrToken.create({
         data: {
           employeeId: emp.id,
           token,
@@ -173,7 +173,7 @@ async function main() {
   try {
     await seedAdvancedDocumentsAndQr();
   } finally {
-    await prisma.$disconnect();
+    await db.$disconnect();
   }
 }
 

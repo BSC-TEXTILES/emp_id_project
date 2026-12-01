@@ -1,15 +1,22 @@
 # Database Schema
 
-MySQL 8, `utf8mb4` / `utf8mb4_unicode_ci`, managed by Prisma Migrate. The authoritative definition is `prisma/schema.prisma`; migrations in `prisma/migrations/` are the deployment source of truth.
+MySQL 8, `utf8mb4` / `utf8mb4_unicode_ci`. The schema is defined by the numbered SQL files in `backend/database/migrations/`, which are the deployment source of truth and are applied with `npm run db:migrate`.
 
 ## Migrations
 
 | Migration | Summary |
 | --- | --- |
-| `20261130014014_init` | Initial schema (roles, users, sessions, employees, registrations, documents, QR, audits, masters, settings) |
-| `20261130120000_org_addresses_i18n` | Additive: floors, subsections, department store/floor/Kannada/code, structured permanent & present addresses, assignment snapshot & history, user language, translations |
+| `001_baseline.sql` | Initial schema (roles, users, sessions, employees, registrations, documents, QR, audits, masters, settings) |
+| `002_loans.sql` | Loans, installments, loan audit events and loan documents |
+| `003_birthday_management.sql` | Birthday notifications and wishes |
+| `004_registration_documents_additional_info.sql` | Registration documents and additional registration/profile fields |
+| `005_rbac_teams_module_access.sql` | Teams and role/team/user module access |
+| `006_deletion_management.sql` | Deletion audit fields and delete grants |
+| `007_user_data_scope.sql` | Per-user record-level data scopes |
+| `008_profile_sections_download_print.sql` | Section-level profile access and download/print grants |
+| `009_refresh_tokens.sql` | Persistent refresh-token rotation |
 
-The enhancement migration contains **only** `ADD COLUMN`, `CREATE TABLE`, `CREATE INDEX` and foreign keys. No existing column is dropped or rewritten, and no existing row is modified.
+The enhancement migrations are additive: `ADD COLUMN`, `CREATE TABLE`, `CREATE INDEX` and foreign keys. No existing column is dropped or rewritten, and no existing row is modified.
 
 ## Tables (30 application tables)
 

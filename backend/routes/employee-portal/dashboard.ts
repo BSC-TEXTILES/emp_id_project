@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 
 export const GET = handler(async (_req: NextRequest) => {
@@ -9,7 +9,7 @@ export const GET = handler(async (_req: NextRequest) => {
   let employee = null;
   if (user.locationId) {
     // Check if user has linked employeeId
-    const userRecord = await prisma.user.findUnique({
+    const userRecord = await db.user.findUnique({
       where: { id: user.id },
       include: { employee: true },
     });
@@ -17,7 +17,7 @@ export const GET = handler(async (_req: NextRequest) => {
   }
 
   if (!employee) {
-    employee = await prisma.employee.findFirst({
+    employee = await db.employee.findFirst({
       where: {
         OR: [
           ...(user.email ? [{ email: user.email }] : []),
@@ -28,7 +28,7 @@ export const GET = handler(async (_req: NextRequest) => {
 
   // If still not found, find by first employee for demo or fallback
   if (!employee) {
-    employee = await prisma.employee.findFirst({
+    employee = await db.employee.findFirst({
       orderBy: { id: "asc" },
     });
   }
@@ -38,7 +38,7 @@ export const GET = handler(async (_req: NextRequest) => {
   }
 
   const [documents, pf, esi, bank, qr, mandatoryCategories] = await Promise.all([
-    prisma.employeeDocument.findMany({
+    db.employeeDocument.findMany({
       where: { employeeId: employee.id, isCurrent: true },
       include: {
         category: true,
@@ -46,14 +46,14 @@ export const GET = handler(async (_req: NextRequest) => {
       },
       orderBy: { updatedAt: "desc" },
     }),
-    prisma.employeePfDetail.findUnique({ where: { employeeId: employee.id } }),
-    prisma.employeeEsiDetail.findUnique({ where: { employeeId: employee.id } }),
-    prisma.employeeBankDetail.findUnique({ where: { employeeId: employee.id } }),
-    prisma.employeeQrToken.findFirst({
+    db.employeePfDetail.findUnique({ where: { employeeId: employee.id } }),
+    db.employeeEsiDetail.findUnique({ where: { employeeId: employee.id } }),
+    db.employeeBankDetail.findUnique({ where: { employeeId: employee.id } }),
+    db.employeeQrToken.findFirst({
       where: { employeeId: employee.id, isActive: true },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.documentCategory.findMany({
+    db.documentCategory.findMany({
       where: { isMandatory: true, isActive: true },
       orderBy: { sortOrder: "asc" },
     }),

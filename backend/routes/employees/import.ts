@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma, ensureDbSynced } from "../../lib/db";
+import { db, ensureDbSynced } from "../../lib/db";
 import { requireApiUser, handler, json, HttpError } from "../../lib/http";
 import { parseCsv } from "../../lib/csv-parser";
 import { saveUploadedFile, ALLOWED_IMAGE_TYPES } from "../../lib/storage";
@@ -89,13 +89,13 @@ export const POST = handler(async (req: NextRequest) => {
   // Pre-load lookup master data for matching names to IDs
   const [departments, sections, subsections, designations, locations, statuses, employmentTypes] =
     await Promise.all([
-      prisma.department.findMany({ select: { id: true, name: true } }),
-      prisma.employeeSection.findMany({ select: { id: true, name: true, departmentId: true } }),
-      prisma.subsection.findMany({ select: { id: true, name: true, sectionId: true } }),
-      prisma.designation.findMany({ select: { id: true, name: true } }),
-      prisma.location.findMany({ select: { id: true, name: true, code: true } }),
-      prisma.employeeStatus.findMany({ select: { code: true, name: true } }),
-      prisma.employmentType.findMany({ select: { id: true, name: true } }),
+      db.department.findMany({ select: { id: true, name: true } }),
+      db.employeeSection.findMany({ select: { id: true, name: true, departmentId: true } }),
+      db.subsection.findMany({ select: { id: true, name: true, sectionId: true } }),
+      db.designation.findMany({ select: { id: true, name: true } }),
+      db.location.findMany({ select: { id: true, name: true, code: true } }),
+      db.employeeStatus.findMany({ select: { code: true, name: true } }),
+      db.employmentType.findMany({ select: { id: true, name: true } }),
     ]);
 
   // Helper map finders
@@ -133,7 +133,7 @@ export const POST = handler(async (req: NextRequest) => {
 
   // Pre-load all existing employees from MySQL
   const requestedCodes = rows.map((r) => r[codeHeader]?.trim()).filter(Boolean);
-  const existingEmployees = await prisma.employee.findMany({
+  const existingEmployees = await db.employee.findMany({
     where: { employeeCode: { in: requestedCodes } },
     include: {
       department: true,
@@ -404,7 +404,7 @@ export const POST = handler(async (req: NextRequest) => {
     }
 
     if (Object.keys(finalUpdateData).length > 0) {
-      await prisma.$transaction(async (tx) => {
+      await db.$transaction(async (tx) => {
         await tx.employee.update({
           where: { id: update.employeeId },
           data: finalUpdateData,

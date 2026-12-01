@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../../lib/http";
 import { writeAudit } from "../../../lib/audit";
 import { SUPER_ADMIN, assertCanDelegate, assertCanManageUser, cleanGrants, getEffectiveAccess } from "../../../lib/access";
@@ -7,7 +7,7 @@ import { resolveGrants, type Grant } from "../../../lib/modules";
 
 /** Effective access with where each grant came from, plus change history. */
 export async function loadUserAccess(userId: number) {
-  const user = await prisma.user.findUnique({
+  const user = await db.user.findUnique({
     where: { id: userId },
     select: {
       id: true,
@@ -28,13 +28,13 @@ export async function loadUserAccess(userId: number) {
   if (!user) throw new HttpError(404, "User not found");
   const access = (await getEffectiveAccess(userId))!;
   const baseline = resolveGrants({ ...access.input, userGrants: [], userDenies: [] });
-  const history = await prisma.auditLog.findMany({
+  const history = await db.auditLog.findMany({
     where: { entity: "user", entityId: String(userId) },
     orderBy: { createdAt: "desc" },
     take: 50,
     select: { id: true, action: true, actorName: true, details: true, createdAt: true },
   });
-  const lastActivity = await prisma.auditLog.findFirst({
+  const lastActivity = await db.auditLog.findFirst({
     where: { actorId: userId },
     orderBy: { createdAt: "desc" },
     select: { action: true, createdAt: true },
@@ -66,7 +66,7 @@ export const PUT = handler(async (req: NextRequest, ctx) => {
   const actor = await requireApiUser("users.manage");
   const { id } = await ctx.params;
   const userId = Number(id);
-  const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: { select: { code: true } } } });
+  const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: { select: { code: true } } } });
   if (!target) throw new HttpError(404, "User not found");
   if (target.id === actor.id && actor.roleCode !== SUPER_ADMIN) {
     throw new HttpError(403, "You cannot change your own permissions");
@@ -89,9 +89,9 @@ export const PUT = handler(async (req: NextRequest, ctx) => {
   // You may only hand out access you hold yourself.
   if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, grants);
 
-  await prisma.$transaction([
-    prisma.userModuleAccess.deleteMany({ where: { userId } }),
-    prisma.userModuleAccess.createMany({
+  await db.$transaction([
+    db.userModuleAccess.deleteMany({ where: { userId } }),
+    db.userModuleAccess.createMany({
       data: [
         ...grants.map((grant) => ({ userId, grant, effect: "GRANT" as const })),
         ...denies.map((grant) => ({ userId, grant, effect: "DENY" as const })),

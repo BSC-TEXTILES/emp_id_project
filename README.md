@@ -1,6 +1,6 @@
 # BSC Textiles — Advanced HRMS & Digital Employee Records System
 
-A complete, production-ready enterprise HRMS application for a textile/retail business, structured with strictly **three main directories** (`backend/`, `frontend/`, `database/`), built with **Next.js 15 (App Router, TypeScript)**, **MySQL 8**, **Prisma ORM (v6.19.3)**, **Tailwind CSS**, AES-256-GCM encryption, Argon2id authentication, and automated QR identity tokens.
+A complete, production-ready enterprise HRMS application for a textile/retail business, structured with strictly **three main directories** (`backend/`, `frontend/`, `database/`), built with **Next.js 15 (App Router, TypeScript)**, **MySQL 8**, **mysql2 (native SQL, no ORM)**, **Tailwind CSS**, AES-256-GCM encryption, Argon2id authentication, and automated QR identity tokens.
 
 ---
 
@@ -14,6 +14,7 @@ PROJECT/
 ├── backend/
 │   ├── lib/                  # Business logic, services, encryption (AES-256-GCM), auth, scope, db
 │   ├── routes/               # API route implementations & controllers
+│   ├── database/             # mysql2 pool, typed query client, numbered SQL migrations
 │   ├── tests/                # Automated unit and integration test suites
 │   ├── scripts/              # Server management and utility scripts
 │   ├── storage/              # Uploaded documents, passbooks, and employee photos
@@ -33,12 +34,12 @@ PROJECT/
 │   └── tsconfig.json         # Frontend TypeScript configuration
 │
 └── database/
-    ├── schema.prisma         # Single source of truth Prisma schema for MySQL 8
-    ├── sql/schema.sql        # Full MySQL DDL schema dump (80KB+)
-    ├── migrations/           # Prisma migration history
+    ├── sql/schema.sql        # Full MySQL DDL schema dump
     ├── seeds/                # Database seeders (roles, permissions, 54 document categories, test records)
     ├── scripts/              # Cross-platform backup & restore scripts (backup.ps1, restore.ps1, .sh)
     └── docs/                 # Database schema and backup documentation
+
+SQL migrations live in `backend/database/migrations/` and are applied by `backend/database/migrate.ts`.
 ```
 
 ---
@@ -96,7 +97,11 @@ The following roles are pre-configured in the MySQL database:
 ### Environment Variables (`.env`)
 ```ini
 DATABASE_URL="mysql://bsc_app:BscApp2026SqlPass@127.0.0.1:3306/bsc_hrms"
-SHADOW_DATABASE_URL="mysql://bsc_app:BscApp2026SqlPass@127.0.0.1:3306/bsc_hrms_shadow"
+DB_HOST="127.0.0.1"
+DB_PORT="3306"
+DB_USER="bsc_app"
+DB_PASSWORD="BscApp2026SqlPass"
+DB_NAME="bsc_hrms"
 APP_SECRET="your-32-character-secret-key-for-aes-256-gcm"
 APP_URL="http://localhost:3000"
 SHOW_DEMO_LOGIN="true"
@@ -105,8 +110,8 @@ SHOW_DEMO_LOGIN="true"
 ### Build & Verification Commands
 
 ```bash
-# 1. Synchronize MySQL database schema
-npx prisma db push --schema database/schema.prisma
+# 1. Apply SQL migrations and seed base data
+npm run db:setup
 
 # 2. Seed document categories & permissions
 npx tsx database/seeds/seed_advanced_documents_qr.ts
@@ -127,9 +132,9 @@ npm run dev
 ### Migrations, schema and seed
 
 ```bash
-npm run db:deploy     # apply all migrations (production)
-# or: npm run db:migrate   # create/apply during development
-npm run db:seed       # roles, permissions, master data, admin accounts, textile catalogue, Kannada translations
+npm run db:migrate   # apply pending SQL migrations
+npm run db:seed      # roles, permissions, master data, admin accounts, textile catalogue, Kannada translations
+npm run db:setup     # both of the above (also runs automatically during `npm run build`)
 ```
 
 `npm run db:catalog` can be run separately at any time to add the textile catalogue. It is idempotent: it never duplicates an existing department, section or subsection, and never changes existing IDs.
@@ -149,7 +154,7 @@ The login page shows a collapsible **Demo logins by role** panel with these two 
 
 ```bash
 npm run dev      # development on http://localhost:3000
-npm run build    # production build (runs prisma generate + next build)
+npm run build    # production build (runs db:setup + next build)
 npm start        # production server
 ```
 
@@ -222,19 +227,12 @@ Key behaviour:
 ## 4. Architecture
 
 ```
-prisma/
-  schema.prisma              normalized MySQL schema (30 tables)
-  seed.ts                    roles, permissions, master data, catalogue, admin accounts
-  catalog-data.ts            textile catalogue (idempotent seed logic)
-  catalog.ts                 standalone catalogue CLI (npm run db:catalog)
-  migrations/                SQL migrations (source of truth)
-src/
-  app/
-    login/ register/         public pages
-    dashboard/               authenticated modules (14 sidebar entries)
-    employee/verify/[token]  secure QR entry point
-    api/                     REST endpoints including places, org, translations
-  components/                UI kit, layout shell, i18n provider, module components
+backend/
+  database/
+    migrations/              numbered SQL migrations (source of truth)
+    migrate.ts               migration runner (schema_migrations ledger)
+    connection.ts            mysql2/promise pool and query helpers
+    mysql-client.ts          typed model client used by routes and pages
   lib/
     address.ts               structured twin-address helpers
     org.ts                   hierarchy loading + assignment validation
@@ -244,10 +242,20 @@ src/
     auth.ts http.ts crypto.ts storage.ts
     services/                registration approval, address payloads
     exports/                 CSV / XLSX / PDF builders
-tests/                       Vitest unit + API integration suites
-docs/                        API, schema, Google setup, guides, reports
-scripts/                     MySQL backup and restore scripts
-storage/                     uploaded photos/documents (git-ignored)
+  routes/                    REST endpoint implementations
+  tests/                     Vitest unit + API integration suites
+  docs/                      API, schema, Google setup, guides, reports
+  storage/                   uploaded photos/documents (git-ignored)
+database/
+  sql/schema.sql             full MySQL DDL dump
+  seeds/seed.ts              roles, permissions, master data, admin accounts
+  seeds/catalog-data.ts      textile catalogue (idempotent seed logic)
+  seeds/catalog.ts           standalone catalogue CLI (npm run db:catalog)
+  scripts/                   MySQL backup and restore scripts
+frontend/
+  src/app/                   public pages, dashboard, QR entry point, API adapters
+  src/components/            UI kit, layout shell, i18n provider, module components
+  src/lib/                   client helpers, i18n dictionary, services
 ```
 
 More detail: [DESIGN.md](DESIGN.md) · [docs/API.md](docs/API.md) · [docs/SCHEMA.md](docs/SCHEMA.md).
@@ -260,7 +268,7 @@ More detail: [DESIGN.md](DESIGN.md) · [docs/API.md](docs/API.md) · [docs/SCHEM
 - **Sessions:** random 256-bit tokens; only SHA-256 hashes stored; HttpOnly + SameSite cookies; Secure in production; 30-minute idle / 12-hour absolute expiry
 - **CSRF:** state-changing requests require a same-origin `Origin` or the explicit `x-requested-with` header
 - **Authorization:** every API checks its permission key; location managers are additionally scoped by `locationId`
-- **SQL injection:** Prisma parameterised queries; raw SQL only for the sequence/employee row locks
+- **SQL injection:** parameterised MySQL queries via `mysql2`; raw SQL only for the sequence/employee row locks
 - **Uploads:** magic-byte MIME validation, extension allow-list, size limit, random filenames, storage outside the web root, authenticated serving
 - **Sensitive data:** AES-256-GCM at rest; masked in UI and exports; reveals audited
 - **Rate limiting:** login, public registration and Google proxy endpoints (in-memory)
@@ -295,7 +303,7 @@ Results and limitations: [docs/TESTING.md](docs/TESTING.md). Performance measure
 
 1. Provision MySQL 8, create the databases and app user (section 2).
 2. On the server: `npm ci`, set `.env` with the production `APP_URL` (HTTPS) and a fresh `APP_SECRET`.
-3. `npm run db:deploy` then `npm run db:seed` (first deploy only; adds catalogue and translations).
+3. `npm run db:migrate` then `npm run db:seed` (first deploy only; adds catalogue and translations).
 4. `npm run build`.
 5. Run `npm start` behind a reverse proxy (Nginx/Caddy) that terminates TLS.
    - Example systemd unit: `ExecStart=/usr/bin/npm start`, `WorkingDirectory=/srv/bsc-hrms`, `EnvironmentFile=/srv/bsc-hrms/.env`, `Restart=always`.
@@ -326,7 +334,7 @@ Restore:
 
 ```bash
 bash scripts/restore.sh backups/bsc_hrms-YYYYmmdd-HHMMSS.sql backups/bsc_storage-YYYYmmdd-HHMMSS.tar.gz
-npm run db:deploy   # only if the dump predates recent migrations
+npm run db:migrate   # only if the dump predates recent migrations
 ```
 
 ---

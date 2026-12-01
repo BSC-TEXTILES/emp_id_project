@@ -38,7 +38,6 @@ export namespace DbTypes {
   export type JsonValue = unknown;
   export type Decimal = number | string;
   export const Decimal = globalThis.Number;
-  export const PrismaClientKnownRequestError = DbRequestError;
   export const TransactionIsolationLevel = {
     ReadUncommitted: "READ UNCOMMITTED",
     ReadCommitted: "READ COMMITTED",

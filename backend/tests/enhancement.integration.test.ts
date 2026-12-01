@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { prisma } from "../lib/db";
+import { db } from "../lib/db";
 
 const BASE = process.env.BSC_TEST_BASE_URL || "http://127.0.0.1:3000";
 const PNG = Buffer.from(
@@ -118,17 +118,17 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (employeeId) await prisma.employee.deleteMany({ where: { id: employeeId } });
-  await prisma.employeeRegistration.deleteMany({
+  if (employeeId) await db.employee.deleteMany({ where: { id: employeeId } });
+  await db.employeeRegistration.deleteMany({
     where: { id: { in: [registrationId, secondRegistrationId].filter(Boolean) } },
   });
-  if (subsectionId) await prisma.subsection.deleteMany({ where: { id: subsectionId } });
-  if (sectionId) await prisma.employeeSection.deleteMany({ where: { id: sectionId } });
-  if (secondSectionId) await prisma.employeeSection.deleteMany({ where: { id: secondSectionId } });
-  if (departmentId) await prisma.department.deleteMany({ where: { id: departmentId } });
-  if (secondDepartmentId) await prisma.department.deleteMany({ where: { id: secondDepartmentId } });
-  await prisma.translation.deleteMany({ where: { key: "dashboard.subtitle", locale: "kn" } });
-  await prisma.user.updateMany({ where: { email: "admin@bsctextiles.com" }, data: { language: originalLanguage } });
+  if (subsectionId) await db.subsection.deleteMany({ where: { id: subsectionId } });
+  if (sectionId) await db.employeeSection.deleteMany({ where: { id: sectionId } });
+  if (secondSectionId) await db.employeeSection.deleteMany({ where: { id: secondSectionId } });
+  if (departmentId) await db.department.deleteMany({ where: { id: departmentId } });
+  if (secondDepartmentId) await db.department.deleteMany({ where: { id: secondDepartmentId } });
+  await db.translation.deleteMany({ where: { key: "dashboard.subtitle", locale: "kn" } });
+  await db.user.updateMany({ where: { email: "admin@bsctextiles.com" }, data: { language: originalLanguage } });
 });
 
 describe("organisation catalogue and management API", () => {
@@ -358,7 +358,7 @@ describe("language preferences and translations", () => {
     const res = await admin.patch("/api/preferences/language", { locale: "kn" });
     expect(res.status).toBe(200);
     expect((await res.json()).locale).toBe("kn");
-    const user = await prisma.user.findUnique({ where: { email: "admin@bsctextiles.com" }, select: { language: true } });
+    const user = await db.user.findUnique({ where: { email: "admin@bsctextiles.com" }, select: { language: true } });
     expect(user?.language).toBe("kn");
 
     const { response } = await loginClient("admin@bsctextiles.com", "Admin@12345");
@@ -400,7 +400,7 @@ describe("language preferences and translations", () => {
     const html = await (await fetch(`${BASE}/dashboard`, { headers: { cookie: `${admin.cookie}; bsc_locale=kn` } })).text();
     expect(html).toContain("QA ಪರಿವೀರ್ತ ಶೀರ್ಷಿಕೆ");
 
-    await prisma.translation.deleteMany({ where: { locale: "kn", key: "dashboard.subtitle" } });
+    await db.translation.deleteMany({ where: { locale: "kn", key: "dashboard.subtitle" } });
   });
 
   it("requires settings permission to manage translations", async () => {

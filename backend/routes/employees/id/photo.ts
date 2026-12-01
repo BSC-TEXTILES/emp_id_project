@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma, ensureDbSynced } from "../../../lib/db";
+import { db, ensureDbSynced } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
 import { tryReadLocal, saveProfilePhoto } from "../../../lib/storage";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
@@ -39,7 +39,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
 
   let employee = null;
   try {
-    employee = await prisma.employee.findUnique({
+    employee = await db.employee.findUnique({
       where: { id: employeeId },
       select: { id: true, employeeCode: true, photoPath: true, locationId: true, fullName: true },
     });
@@ -61,7 +61,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   // Use the current photo, else the newest earlier photo whose file still exists
   let history: Array<{ filePath: string }> = [];
   try {
-    history = await prisma.employeePhoto.findMany({
+    history = await db.employeePhoto.findMany({
       where: { employeeId },
       orderBy: { createdAt: "desc" },
       select: { filePath: true },
@@ -103,7 +103,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.edit");
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: employeeId },
     select: { id: true, employeeCode: true },
   });
@@ -116,10 +116,10 @@ export const POST = handler(async (req: NextRequest, ctx) => {
 
   const { optimized, relativePath } = await saveProfilePhoto(file, { folder: `photos/employees/${employeeId}` });
 
-  await prisma.$transaction([
-    prisma.employee.update({ where: { id: employeeId }, data: { photoPath: relativePath } }),
-    prisma.employeePhoto.updateMany({ where: { employeeId, isPrimary: true }, data: { isPrimary: false } }),
-    prisma.employeePhoto.create({
+  await db.$transaction([
+    db.employee.update({ where: { id: employeeId }, data: { photoPath: relativePath } }),
+    db.employeePhoto.updateMany({ where: { employeeId, isPrimary: true }, data: { isPrimary: false } }),
+    db.employeePhoto.create({
       data: {
         employeeId,
         filePath: relativePath,

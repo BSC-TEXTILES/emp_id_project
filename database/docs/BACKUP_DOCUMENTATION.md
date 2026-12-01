@@ -14,7 +14,7 @@ The backup executes:
 4. Automated pruning of backup files older than the retention period (default: 30 days).
 
 ### 2.2 Pre-Migration Backups
-Before running any database migration (`prisma migrate deploy` or applying SQL scripts), run a manual backup:
+Before running any database migration (`npm run db:migrate` or applying SQL scripts), run a manual backup:
 ```bash
 # On Linux / macOS / Bash:
 bash database/scripts/backup.sh
@@ -43,7 +43,7 @@ tar -xzf ./backups/bsc_storage-20261130-120000.tar.gz -C ./storage
 
 ## 4. Database Integrity Verification
 After restoration:
-1. Run `npm run db:check` or verify connection with Prisma.
+1. Run `npm run db:migrate` or verify the connection with the `mysql` client.
 2. Verify foreign key constraints and row counts:
    ```sql
    SELECT table_name, table_rows FROM information_schema.tables WHERE table_schema = 'bsc_hrms';

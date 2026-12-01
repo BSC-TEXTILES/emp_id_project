@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { handler, json, parseJson, requireApiUser, HttpError, clientIp } from "../../../lib/http";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { assignmentPathLabel, resolveAssignmentPath, resolveOrgAssignment } from "../../../lib/org";
@@ -46,7 +46,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     throw new HttpError(422, "Select the new organisational assignment");
   }
 
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: employeeId },
     include: {
       department: { select: { id: true, name: true, storeId: true, floorId: true } },
@@ -88,13 +88,13 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const reportingManagerId = data.reportingManagerId ?? employee.reportingManagerId;
 
   if (designationId) {
-    const designation = await prisma.designation.findUnique({ where: { id: designationId } });
+    const designation = await db.designation.findUnique({ where: { id: designationId } });
     if (!designation || !designation.isActive) {
       throw new HttpError(422, "Selected designation is not available", { designationId: "Selected designation is not available" });
     }
   }
   if (reportingManagerId) {
-    const manager = await prisma.reportingManager.findUnique({ where: { id: reportingManagerId } });
+    const manager = await db.reportingManager.findUnique({ where: { id: reportingManagerId } });
     if (!manager || !manager.isActive) {
       throw new HttpError(422, "Selected reporting manager is not available", {
         reportingManagerId: "Selected reporting manager is not available",
@@ -120,9 +120,9 @@ export const POST = handler(async (req: NextRequest, ctx) => {
 
   if (unchanged) throw new HttpError(422, "The employee already has this assignment");
 
-  const floor = resolved.floorId ? await prisma.floor.findUnique({ where: { id: resolved.floorId }, select: { name: true } }) : null;
+  const floor = resolved.floorId ? await db.floor.findUnique({ where: { id: resolved.floorId }, select: { name: true } }) : null;
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} FOR UPDATE`;
 
     const updated = await tx.employee.update({
@@ -219,11 +219,11 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.view");
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, locationId: true } });
+  const employee = await db.employee.findUnique({ where: { id: employeeId }, select: { id: true, locationId: true } });
   if (!employee) throw new HttpError(404, "Employee not found");
   await assertEmployeeIdInScope(user, employee.id);
 
-  const history = await prisma.departmentAssignmentHistory.findMany({
+  const history = await db.departmentAssignmentHistory.findMany({
     where: { employeeId },
     orderBy: { effectiveAt: "desc" },
     include: {

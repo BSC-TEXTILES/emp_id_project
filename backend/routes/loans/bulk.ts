@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 import { assertEmployeeIdInScope } from "../../lib/scope";
 import { calendarDate, parseMoney } from "../../lib/loans/accounting";
@@ -13,7 +13,7 @@ export const POST=handler(async req=>{
   try{
    const data=row.parse(input.rows[index]);calendarDate(data.date);
    const amount=parseMoney(data.amount);if(amount<=0||amount>100000000000)throw new HttpError(422,'Invalid recovery amount');
-   const loan=await prisma.loan.findUnique({where:{id:data.loanId},select:{employeeId:true}});
+   const loan=await db.loan.findUnique({where:{id:data.loanId},select:{employeeId:true}});
    if(!loan)throw new HttpError(404,'Loan not found');
    await assertEmployeeIdInScope(user,loan.employeeId);
    const saved=await recordRepayment({...data,amount,actorId:user.id});

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
 import { requireDeleteUser, withDeleteLock } from "../../lib/deletion";
 import { masterItemSchema } from "../../lib/validation";
@@ -31,23 +31,23 @@ export const GET = handler(async (req: NextRequest, ctx) => {
 
   switch (masterType) {
     case "departments":
-      return json(await prisma.department.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { employees: true, sections: true } } } }));
+      return json(await db.department.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { employees: true, sections: true } } } }));
     case "sections":
-      return json(await prisma.employeeSection.findMany({ orderBy: { name: "asc" }, include: { department: true, _count: { select: { employees: true } } } }));
+      return json(await db.employeeSection.findMany({ orderBy: { name: "asc" }, include: { department: true, _count: { select: { employees: true } } } }));
     case "designations":
-      return json(await prisma.designation.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { employees: true } } } }));
+      return json(await db.designation.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { employees: true } } } }));
     case "locations":
-      return json(await prisma.location.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { employees: true } } } }));
+      return json(await db.location.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { employees: true } } } }));
     case "employment-types":
-      return json(await prisma.employmentType.findMany({ orderBy: { name: "asc" } }));
+      return json(await db.employmentType.findMany({ orderBy: { name: "asc" } }));
     case "reporting-managers":
-      return json(await prisma.reportingManager.findMany({ orderBy: { name: "asc" } }));
+      return json(await db.reportingManager.findMany({ orderBy: { name: "asc" } }));
     case "document-categories":
-      return json(await prisma.documentCategory.findMany({ orderBy: { sortOrder: "asc" } }));
+      return json(await db.documentCategory.findMany({ orderBy: { sortOrder: "asc" } }));
     case "employee-statuses":
-      return json(await prisma.employeeStatus.findMany({ orderBy: { sortOrder: "asc" } }));
+      return json(await db.employeeStatus.findMany({ orderBy: { sortOrder: "asc" } }));
     case "registration-statuses":
-      return json(await prisma.registrationStatus.findMany({ orderBy: { sortOrder: "asc" } }));
+      return json(await db.registrationStatus.findMany({ orderBy: { sortOrder: "asc" } }));
   }
 });
 
@@ -61,43 +61,43 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   let created: unknown;
   switch (masterType) {
     case "departments":
-      created = await prisma.department.create({ data: { name: data.name, isActive: data.isActive } });
+      created = await db.department.create({ data: { name: data.name, isActive: data.isActive } });
       break;
     case "sections":
       if (!data.departmentId) throw new HttpError(422, "Select the parent department", { departmentId: "Select the parent department" });
-      created = await prisma.employeeSection.create({
+      created = await db.employeeSection.create({
         data: { name: data.name, departmentId: data.departmentId, isActive: data.isActive },
       });
       break;
     case "designations":
-      created = await prisma.designation.create({ data: { name: data.name, isActive: data.isActive } });
+      created = await db.designation.create({ data: { name: data.name, isActive: data.isActive } });
       break;
     case "locations":
       if (!data.code || !/^[A-Z0-9/]{2,10}$/.test(data.code.toUpperCase())) {
         throw new HttpError(422, "Location code must be 2-10 letters/numbers", { code: "Enter a valid location code" });
       }
-      created = await prisma.location.create({
+      created = await db.location.create({
         data: { name: data.name, code: data.code.toUpperCase(), address: data.address, isActive: data.isActive },
       });
       break;
     case "employment-types":
-      created = await prisma.employmentType.create({ data: { name: data.name, isActive: data.isActive } });
+      created = await db.employmentType.create({ data: { name: data.name, isActive: data.isActive } });
       break;
     case "reporting-managers":
-      created = await prisma.reportingManager.create({ data: { name: data.name, mobile: data.mobile, isActive: data.isActive } });
+      created = await db.reportingManager.create({ data: { name: data.name, mobile: data.mobile, isActive: data.isActive } });
       break;
     case "document-categories":
-      created = await prisma.documentCategory.create({ data: { name: data.name, sortOrder: data.sortOrder, isActive: data.isActive } });
+      created = await db.documentCategory.create({ data: { name: data.name, sortOrder: data.sortOrder, isActive: data.isActive } });
       break;
     case "employee-statuses":
       if (!data.code) throw new HttpError(422, "Status code is required", { code: "Status code is required" });
-      created = await prisma.employeeStatus.create({
+      created = await db.employeeStatus.create({
         data: { code: data.code.toUpperCase().replace(/\s+/g, "_"), name: data.name, sortOrder: data.sortOrder, isActive: data.isActive },
       });
       break;
     case "registration-statuses":
       if (!data.code) throw new HttpError(422, "Status code is required", { code: "Status code is required" });
-      created = await prisma.registrationStatus.create({
+      created = await db.registrationStatus.create({
         data: { code: data.code.toUpperCase().replace(/\s+/g, "_"), name: data.name, sortOrder: data.sortOrder, isActive: data.isActive },
       });
       break;
@@ -125,19 +125,19 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 
   switch (masterType) {
     case "departments":
-      await prisma.department.update({ where: { id: Number(id) }, data: { name: data.name, isActive: data.isActive } });
+      await db.department.update({ where: { id: Number(id) }, data: { name: data.name, isActive: data.isActive } });
       break;
     case "sections":
-      await prisma.employeeSection.update({
+      await db.employeeSection.update({
         where: { id: Number(id) },
         data: { name: data.name, departmentId: data.departmentId ?? null, isActive: data.isActive },
       });
       break;
     case "designations":
-      await prisma.designation.update({ where: { id: Number(id) }, data: { name: data.name, isActive: data.isActive } });
+      await db.designation.update({ where: { id: Number(id) }, data: { name: data.name, isActive: data.isActive } });
       break;
     case "locations":
-      await prisma.location.update({
+      await db.location.update({
         where: { id: Number(id) },
         data: {
           name: data.name,
@@ -148,19 +148,19 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       });
       break;
     case "employment-types":
-      await prisma.employmentType.update({ where: { id: Number(id) }, data: { name: data.name, isActive: data.isActive } });
+      await db.employmentType.update({ where: { id: Number(id) }, data: { name: data.name, isActive: data.isActive } });
       break;
     case "reporting-managers":
-      await prisma.reportingManager.update({ where: { id: Number(id) }, data: { name: data.name, mobile: data.mobile, isActive: data.isActive } });
+      await db.reportingManager.update({ where: { id: Number(id) }, data: { name: data.name, mobile: data.mobile, isActive: data.isActive } });
       break;
     case "document-categories":
-      await prisma.documentCategory.update({ where: { id: Number(id) }, data: { name: data.name, sortOrder: data.sortOrder, isActive: data.isActive } });
+      await db.documentCategory.update({ where: { id: Number(id) }, data: { name: data.name, sortOrder: data.sortOrder, isActive: data.isActive } });
       break;
     case "employee-statuses":
-      await prisma.employeeStatus.update({ where: { code: String(id) }, data: { name: data.name, sortOrder: data.sortOrder, isActive: data.isActive } });
+      await db.employeeStatus.update({ where: { code: String(id) }, data: { name: data.name, sortOrder: data.sortOrder, isActive: data.isActive } });
       break;
     case "registration-statuses":
-      await prisma.registrationStatus.update({ where: { code: String(id) }, data: { name: data.name, sortOrder: data.sortOrder, isActive: data.isActive } });
+      await db.registrationStatus.update({ where: { code: String(id) }, data: { name: data.name, sortOrder: data.sortOrder, isActive: data.isActive } });
       break;
   }
 
@@ -181,17 +181,17 @@ async function masterUsage(type: string, id: string): Promise<number> {
   const byId = Number.isInteger(n) && n > 0;
   switch (type) {
     case "departments":
-      return byId ? (await prisma.employee.count({ where: { departmentId: n } })) + (await prisma.employeeRegistration.count({ where: { departmentId: n } })) : 0;
+      return byId ? (await db.employee.count({ where: { departmentId: n } })) + (await db.employeeRegistration.count({ where: { departmentId: n } })) : 0;
     case "sections":
-      return byId ? (await prisma.employee.count({ where: { sectionId: n } })) + (await prisma.employeeRegistration.count({ where: { sectionId: n } })) : 0;
+      return byId ? (await db.employee.count({ where: { sectionId: n } })) + (await db.employeeRegistration.count({ where: { sectionId: n } })) : 0;
     case "designations":
-      return byId ? (await prisma.employee.count({ where: { designationId: n } })) + (await prisma.employeeRegistration.count({ where: { designationId: n } })) : 0;
+      return byId ? (await db.employee.count({ where: { designationId: n } })) + (await db.employeeRegistration.count({ where: { designationId: n } })) : 0;
     case "locations":
-      return byId ? (await prisma.employee.count({ where: { locationId: n } })) + (await prisma.employeeRegistration.count({ where: { locationId: n } })) + (await prisma.user.count({ where: { locationId: n } })) : 0;
+      return byId ? (await db.employee.count({ where: { locationId: n } })) + (await db.employeeRegistration.count({ where: { locationId: n } })) + (await db.user.count({ where: { locationId: n } })) : 0;
     case "employment-types":
-      return byId ? (await prisma.employee.count({ where: { employmentTypeId: n } })) + (await prisma.employeeRegistration.count({ where: { employmentTypeId: n } })) : 0;
+      return byId ? (await db.employee.count({ where: { employmentTypeId: n } })) + (await db.employeeRegistration.count({ where: { employmentTypeId: n } })) : 0;
     case "reporting-managers":
-      return byId ? (await prisma.employee.count({ where: { reportingManagerId: n } })) + (await prisma.employeeRegistration.count({ where: { reportingManagerId: n } })) : 0;
+      return byId ? (await db.employee.count({ where: { reportingManagerId: n } })) + (await db.employeeRegistration.count({ where: { reportingManagerId: n } })) : 0;
     default:
       return 0;
   }
@@ -211,31 +211,31 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   try {
     switch (masterType) {
       case "departments":
-        await prisma.department.delete({ where: { id: Number(id) } });
+        await db.department.delete({ where: { id: Number(id) } });
         break;
       case "sections":
-        await prisma.employeeSection.delete({ where: { id: Number(id) } });
+        await db.employeeSection.delete({ where: { id: Number(id) } });
         break;
       case "designations":
-        await prisma.designation.delete({ where: { id: Number(id) } });
+        await db.designation.delete({ where: { id: Number(id) } });
         break;
       case "locations":
-        await prisma.location.delete({ where: { id: Number(id) } });
+        await db.location.delete({ where: { id: Number(id) } });
         break;
       case "employment-types":
-        await prisma.employmentType.delete({ where: { id: Number(id) } });
+        await db.employmentType.delete({ where: { id: Number(id) } });
         break;
       case "reporting-managers":
-        await prisma.reportingManager.delete({ where: { id: Number(id) } });
+        await db.reportingManager.delete({ where: { id: Number(id) } });
         break;
       case "document-categories":
-        await prisma.documentCategory.delete({ where: { id: Number(id) } });
+        await db.documentCategory.delete({ where: { id: Number(id) } });
         break;
       case "employee-statuses":
-        await prisma.employeeStatus.delete({ where: { code: id } });
+        await db.employeeStatus.delete({ where: { code: id } });
         break;
       case "registration-statuses":
-        await prisma.registrationStatus.delete({ where: { code: id } });
+        await db.registrationStatus.delete({ where: { code: id } });
         break;
     }
   } catch {

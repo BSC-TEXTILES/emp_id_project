@@ -1,5 +1,5 @@
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { NotificationList } from "@/components/notifications/notification-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 export default async function NotificationsPage() {
   const user = await requirePageUser("notifications.view");
   const [notifications, unreadCount] = await Promise.all([
-    prisma.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 100 }),
-    prisma.notification.count({ where: { userId: user.id, isRead: false } }),
+    db.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 100 }),
+    db.notification.count({ where: { userId: user.id, isRead: false } }),
   ]);
 
   const canManageSettings = can(user, "notifications.manage_settings");

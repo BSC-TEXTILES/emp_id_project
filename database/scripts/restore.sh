@@ -48,4 +48,4 @@ if [ -n "$FILES_ARCHIVE" ] && [ -f "$FILES_ARCHIVE" ]; then
   tar -xzf "$FILES_ARCHIVE" -C "${STORAGE_ROOT:-./storage}"
 fi
 
-echo "Restore complete. Run 'npm run db:deploy' if migrations need to be applied."
+echo "Restore complete. Run 'npm run db:migrate' if migrations need to be applied."

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { handler, requireApiUser } from "../../../lib/http";
 import { assertRegistrationInScope } from "../../../lib/scope";
 import { tryReadLocal } from "../../../lib/storage";
@@ -35,7 +35,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
 
   let reg: { photoPath: string | null; fullName: string } | null = null;
   try {
-    reg = await prisma.employeeRegistration.findUnique({
+    reg = await db.employeeRegistration.findUnique({
       where: { id: regId },
       select: { photoPath: true, fullName: true },
     });

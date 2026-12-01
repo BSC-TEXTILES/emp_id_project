@@ -20,7 +20,7 @@
  */
 import crypto from "crypto";
 import type { NextRequest } from "next/server";
-import { prisma } from "./db";
+import { db } from "./db";
 import { getSessionUser, can, type SessionUser } from "./auth";
 import { HttpError, clientIp } from "./http";
 import { writeAudit } from "./audit";
@@ -90,12 +90,12 @@ export async function unreferencedPaths(paths: (string | null | undefined)[]): P
   const unique = [...new Set(paths.filter((p): p is string => !!p && p.trim() !== ""))];
   if (!unique.length) return [];
   const [emp, photos, docs, regs, regDocs, apps] = await Promise.all([
-    prisma.employee.findMany({ where: { photoPath: { in: unique } }, select: { photoPath: true } }),
-    prisma.employeePhoto.findMany({ where: { filePath: { in: unique } }, select: { filePath: true } }),
-    prisma.employeeDocument.findMany({ where: { filePath: { in: unique } }, select: { filePath: true } }),
-    prisma.employeeRegistration.findMany({ where: { photoPath: { in: unique } }, select: { photoPath: true } }),
-    prisma.registrationDocument.findMany({ where: { filePath: { in: unique } }, select: { filePath: true } }),
-    prisma.jobApplication.findMany({
+    db.employee.findMany({ where: { photoPath: { in: unique } }, select: { photoPath: true } }),
+    db.employeePhoto.findMany({ where: { filePath: { in: unique } }, select: { filePath: true } }),
+    db.employeeDocument.findMany({ where: { filePath: { in: unique } }, select: { filePath: true } }),
+    db.employeeRegistration.findMany({ where: { photoPath: { in: unique } }, select: { photoPath: true } }),
+    db.registrationDocument.findMany({ where: { filePath: { in: unique } }, select: { filePath: true } }),
+    db.jobApplication.findMany({
       where: { OR: [{ photoPath: { in: unique } }, { resumePath: { in: unique } }] },
       select: { photoPath: true, resumePath: true },
     }),
@@ -137,10 +137,10 @@ export type RetentionSummary = { loans: number; payslips: number; pf: number; es
 
 export async function employeeRetention(employeeId: number): Promise<RetentionSummary> {
   const [loans, payslips, pf, esi] = await Promise.all([
-    prisma.loan.count({ where: { employeeId } }),
-    prisma.payslip.count({ where: { employeeId } }),
-    prisma.employeePfDetail.count({ where: { employeeId } }),
-    prisma.employeeEsiDetail.count({ where: { employeeId } }),
+    db.loan.count({ where: { employeeId } }),
+    db.payslip.count({ where: { employeeId } }),
+    db.employeePfDetail.count({ where: { employeeId } }),
+    db.employeeEsiDetail.count({ where: { employeeId } }),
   ]);
   return { loans, payslips, pf, esi };
 }
@@ -161,12 +161,12 @@ export type EmployeeDeletionResult = {
 /** Collects every stored file that belongs to an employee (photos, documents, registration uploads). */
 async function employeeFiles(employeeId: number, registrationIds: number[]) {
   const [employee, photos, docs, regs, regDocs, apps] = await Promise.all([
-    prisma.employee.findUnique({ where: { id: employeeId }, select: { photoPath: true } }),
-    prisma.employeePhoto.findMany({ where: { employeeId }, select: { filePath: true } }),
-    prisma.employeeDocument.findMany({ where: { employeeId }, select: { filePath: true } }),
-    prisma.employeeRegistration.findMany({ where: { id: { in: registrationIds } }, select: { photoPath: true } }),
-    prisma.registrationDocument.findMany({ where: { registrationId: { in: registrationIds } }, select: { filePath: true } }),
-    prisma.jobApplication.findMany({ where: { convertedEmployeeId: employeeId }, select: { photoPath: true } }),
+    db.employee.findUnique({ where: { id: employeeId }, select: { photoPath: true } }),
+    db.employeePhoto.findMany({ where: { employeeId }, select: { filePath: true } }),
+    db.employeeDocument.findMany({ where: { employeeId }, select: { filePath: true } }),
+    db.employeeRegistration.findMany({ where: { id: { in: registrationIds } }, select: { photoPath: true } }),
+    db.registrationDocument.findMany({ where: { registrationId: { in: registrationIds } }, select: { filePath: true } }),
+    db.jobApplication.findMany({ where: { convertedEmployeeId: employeeId }, select: { photoPath: true } }),
   ]);
   return [
     employee?.photoPath,
@@ -192,7 +192,7 @@ export async function deleteEmployeeCompletely(params: {
   const referenceId = newReferenceId();
 
   return withDeleteLock(`employee:${employeeId}`, async () => {
-    const employee = await prisma.employee.findUnique({
+    const employee = await db.employee.findUnique({
       where: { id: employeeId },
       select: { id: true, employeeCode: true, fullName: true, locationId: true, registrationId: true },
     });
@@ -202,7 +202,7 @@ export async function deleteEmployeeCompletely(params: {
       throw new HttpError(422, "The Employee ID you typed does not match. Deletion cancelled.");
     }
 
-    const registrations = await prisma.employeeRegistration.findMany({
+    const registrations = await db.employeeRegistration.findMany({
       where: { OR: [{ approvedEmployeeId: employeeId }, ...(employee.registrationId ? [{ id: employee.registrationId }] : [])] },
       select: { id: true },
     });
@@ -212,7 +212,7 @@ export async function deleteEmployeeCompletely(params: {
     const anonymize = mustRetain(retained);
 
     try {
-      await prisma.$transaction(async (tx) => {
+      await db.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} FOR UPDATE`;
 
         // References from other modules are cleared, never cascaded into unrelated records.
@@ -351,7 +351,7 @@ export async function deleteRegistration(params: { registrationId: number; actor
   const { registrationId, actor, ip } = params;
   const referenceId = newReferenceId();
   return withDeleteLock(`registration:${registrationId}`, async () => {
-    const reg = await prisma.employeeRegistration.findUnique({
+    const reg = await db.employeeRegistration.findUnique({
       where: { id: registrationId },
       select: {
         id: true,
@@ -365,7 +365,7 @@ export async function deleteRegistration(params: { registrationId: number; actor
     const files = [reg.photoPath, ...reg.documents.map((d: any) => d.filePath)];
 
     try {
-      await prisma.$transaction(async (tx) => {
+      await db.$transaction(async (tx) => {
         await tx.employee.updateMany({ where: { registrationId }, data: { registrationId: null } });
         await tx.employeeRegistration.delete({ where: { id: registrationId } });
       });

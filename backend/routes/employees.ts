@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { allowedFilters, employeeSearchOr, redactRows, sectionAccess } from "../lib/sections";
-import type { DbTypes as Prisma } from "../database/types";
-import { prisma } from "../lib/db";
+import type { DbTypes } from "../database/types";
+import { db } from "../lib/db";
 import { handler, json, requireApiUser } from "../lib/http";
 import { employeeWhereFor, locationWhereFor, narrow } from "../lib/scope";
 import { calculateWorkExperience } from "../lib/work-experience";
@@ -20,7 +20,7 @@ export const GET = handler(async (req: NextRequest) => {
 
   const access = sectionAccess(user);
   const filters = allowedFilters(access);
-  const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
+  const where: DbTypes.EmployeeWhereInput = { ...employeeWhereFor(user) };
   if (departmentId && filters.organisation) where.departmentId = Number(departmentId);
   if (locationId && filters.organisation) {
     where.locationId = Number(locationId);
@@ -36,7 +36,7 @@ export const GET = handler(async (req: NextRequest) => {
   if (q) where.OR = employeeSearchOr(q, access);
 
   const [rows, total] = await Promise.all([
-    prisma.employee.findMany({
+    db.employee.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
@@ -57,7 +57,7 @@ export const GET = handler(async (req: NextRequest) => {
         location: { select: { name: true } },
       },
     }),
-    prisma.employee.count({ where }),
+    db.employee.count({ where }),
   ]);
 
   // Add work experience to each employee

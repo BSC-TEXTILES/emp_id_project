@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 
 export const GET = handler(async (req: NextRequest) => {
@@ -8,7 +8,7 @@ export const GET = handler(async (req: NextRequest) => {
   const where: any = { isActive: true };
   if (group) where.group = group;
 
-  const categories = await prisma.documentCategory.findMany({
+  const categories = await db.documentCategory.findMany({
     where,
     orderBy: [{ group: "asc" }, { sortOrder: "asc" }],
     include: {
@@ -26,12 +26,12 @@ export const POST = handler(async (req: NextRequest) => {
 
   if (!name || !name.trim()) throw new HttpError(400, "Category name is required");
 
-  const existing = await prisma.documentCategory.findUnique({
+  const existing = await db.documentCategory.findUnique({
     where: { name: name.trim() },
   });
   if (existing) throw new HttpError(409, "A category with this name already exists");
 
-  const category = await prisma.documentCategory.create({
+  const category = await db.documentCategory.create({
     data: {
       group: group || "PERSONAL",
       name: name.trim(),

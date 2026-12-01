@@ -11,7 +11,7 @@
  *        OWN          only the employee record linked to the login
  * Super Admin is never restricted. An unknown scope value fails closed (OWN).
  */
-import type { DbTypes as Prisma } from "../database/types";
+import type { DbTypes } from "../database/types";
 
 export const DATA_SCOPES = ["ALL", "DEPARTMENTS", "SELECTED", "OWN"] as const;
 export type DataScope = (typeof DATA_SCOPES)[number];
@@ -69,11 +69,11 @@ const NONE = [-1];
 const orNone = (ids: number[]) => (ids.length ? ids : NONE);
 
 /**
- * Prisma filter for the employees a user may see. Wrapped in AND so that a
+ * Database filter for the employees a user may see. Wrapped in AND so that a
  * filter added later by the request (e.g. ?locationId=) can only narrow it.
  */
-export function employeeScopeWhere(user: ScopeHolder): Prisma.EmployeeWhereInput {
-  const and: Prisma.EmployeeWhereInput[] = [];
+export function employeeScopeWhere(user: ScopeHolder): DbTypes.EmployeeWhereInput {
+  const and: DbTypes.EmployeeWhereInput[] = [];
   if (user.scopeLocationIds.length) and.push({ locationId: { in: user.scopeLocationIds } });
   if (user.dataScope === "DEPARTMENTS") and.push({ departmentId: { in: orNone(user.scopeDepartmentIds) } });
   if (user.dataScope === "SELECTED") and.push({ id: { in: orNone(user.scopeEmployeeIds) } });
@@ -82,8 +82,8 @@ export function employeeScopeWhere(user: ScopeHolder): Prisma.EmployeeWhereInput
 }
 
 /** Registrations follow the same rules; SELECTED/OWN only see registrations of their employees. */
-export function registrationScopeWhere(user: ScopeHolder): Prisma.EmployeeRegistrationWhereInput {
-  const and: Prisma.EmployeeRegistrationWhereInput[] = [];
+export function registrationScopeWhere(user: ScopeHolder): DbTypes.EmployeeRegistrationWhereInput {
+  const and: DbTypes.EmployeeRegistrationWhereInput[] = [];
   if (user.scopeLocationIds.length) and.push({ locationId: { in: user.scopeLocationIds } });
   if (user.dataScope === "DEPARTMENTS") and.push({ departmentId: { in: orNone(user.scopeDepartmentIds) } });
   if (user.dataScope === "SELECTED") and.push({ approvedEmployeeId: { in: orNone(user.scopeEmployeeIds) } });
@@ -92,7 +92,7 @@ export function registrationScopeWhere(user: ScopeHolder): Prisma.EmployeeRegist
 }
 
 /** Locations offered in filters and dropdowns. */
-export function locationScopeWhere(user: ScopeHolder): Prisma.LocationWhereInput {
+export function locationScopeWhere(user: ScopeHolder): DbTypes.LocationWhereInput {
   return user.scopeLocationIds.length ? { id: { in: user.scopeLocationIds } } : { isActive: true };
 }
 

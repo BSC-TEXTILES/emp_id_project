@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { can } from "../../../lib/auth";
 import { canSection, requireSection } from "../../../lib/section-guard";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, HttpError } from "../../../lib/http";
 import { employeeWhereFor, assertEmployeeInScope } from "../../../lib/scope";
 import { createEmployeeCardPdf } from "../../../lib/exports/pdf";
@@ -33,7 +33,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
     ];
   }
 
-  const employees = await prisma.employee.findMany({
+  const employees = await db.employee.findMany({
     where,
     include: {
       department: true,

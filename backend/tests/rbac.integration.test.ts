@@ -4,7 +4,7 @@
  * Cleans up every user, role, team and employee it creates.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { prisma } from "../lib/db";
+import { db } from "../lib/db";
 
 const BASE = process.env.BSC_TEST_BASE_URL || "http://127.0.0.1:3000";
 const PASSWORD = "RbacTest#2026a";
@@ -53,29 +53,29 @@ const email = (n: string) => `${TAG}.${n}@example.test`;
 beforeAll(async () => {
   const res = await admin.post("/api/auth/login", { email: "admin@bsctextiles.com", password: "Admin@12345" });
   if (res.status !== 200) throw new Error("Seeded super admin login failed; run npm run db:seed and start the app");
-  const roles = await prisma.role.findMany();
+  const roles = await db.role.findMany();
   ids.roleExec = roles.find((r) => r.code === "HR_EXECUTIVE")!.id;
   ids.roleSuper = roles.find((r) => r.code === "SUPER_ADMIN")!.id;
   ids.roleAdmin = roles.find((r) => r.code === "ADMIN")!.id;
-  const locs = await prisma.location.findMany();
+  const locs = await db.location.findMany();
   ids.bel = locs.find((l) => l.code === "BEL")!.id;
   ids.dav = locs.find((l) => l.code === "DAV")!.id;
   const mk = (code: string, locationId: number) =>
-    prisma.employee.create({ data: { employeeCode: `${TAG}${code}`.toUpperCase().slice(0, 30), fullName: `RBAC ${code}`, fatherName: "Test", mobile: "9000000000", currentAddress: "Test", locationId } });
+    db.employee.create({ data: { employeeCode: `${TAG}${code}`.toUpperCase().slice(0, 30), fullName: `RBAC ${code}`, fatherName: "Test", mobile: "9000000000", currentAddress: "Test", locationId } });
   ids.empBel = (await mk("B", ids.bel)).id;
   ids.empDav = (await mk("D", ids.dav)).id;
 });
 
 afterAll(async () => {
-  const users = await prisma.user.findMany({ where: { email: { startsWith: TAG } }, select: { id: true } });
-  await prisma.auditLog.updateMany({ where: { actorId: { in: users.map((u) => u.id) } }, data: { actorId: null } });
-  await prisma.session.deleteMany({ where: { userId: { in: users.map((u) => u.id) } } });
-  await prisma.loginActivity.deleteMany({ where: { userId: { in: users.map((u) => u.id) } } });
-  await prisma.user.deleteMany({ where: { email: { startsWith: TAG } } });
-  await prisma.team.deleteMany({ where: { name: { startsWith: TAG } } });
-  await prisma.role.deleteMany({ where: { name: { startsWith: TAG } } });
-  await prisma.employee.deleteMany({ where: { id: { in: [ids.empBel, ids.empDav] } } });
-  await prisma.$disconnect();
+  const users = await db.user.findMany({ where: { email: { startsWith: TAG } }, select: { id: true } });
+  await db.auditLog.updateMany({ where: { actorId: { in: users.map((u) => u.id) } }, data: { actorId: null } });
+  await db.session.deleteMany({ where: { userId: { in: users.map((u) => u.id) } } });
+  await db.loginActivity.deleteMany({ where: { userId: { in: users.map((u) => u.id) } } });
+  await db.user.deleteMany({ where: { email: { startsWith: TAG } } });
+  await db.team.deleteMany({ where: { name: { startsWith: TAG } } });
+  await db.role.deleteMany({ where: { name: { startsWith: TAG } } });
+  await db.employee.deleteMany({ where: { id: { in: [ids.empBel, ids.empDav] } } });
+  await db.$disconnect();
 });
 
 describe("user, role and team access control", () => {
@@ -95,7 +95,7 @@ describe("user, role and team access control", () => {
     });
     expect(res.status).toBe(201);
     ids.user = (await res.json()).id;
-    const u = await prisma.user.findUnique({ where: { id: ids.user } });
+    const u = await db.user.findUnique({ where: { id: ids.user } });
     expect(u?.teamId).toBe(ids.team);
   });
 
@@ -163,10 +163,10 @@ describe("user, role and team access control", () => {
   });
 
   it("16. permission changes are written to the audit log", async () => {
-    const logs = await prisma.auditLog.findMany({ where: { entity: "user", entityId: String(ids.user) } });
+    const logs = await db.auditLog.findMany({ where: { entity: "user", entityId: String(ids.user) } });
     const actions = logs.map((l) => l.action);
     expect(actions).toEqual(expect.arrayContaining(["USER_CREATED", "PERMISSIONS_CHANGED", "USER_DEACTIVATED", "USER_ACTIVATED"]));
-    expect(await prisma.auditLog.count({ where: { entity: "team", entityId: String(ids.team), action: "TEAM_PERMISSIONS_CHANGED" } })).toBe(1);
+    expect(await db.auditLog.count({ where: { entity: "team", entityId: String(ids.team), action: "TEAM_PERMISSIONS_CHANGED" } })).toBe(1);
   });
 });
 
@@ -178,7 +178,7 @@ describe("privilege escalation and Super Admin protection", () => {
     const a = await loginAs(email("admin"));
 
     expect((await a.post("/api/users", { name: "Escalation Test", email: email("x"), password: PASSWORD, roleId: ids.roleSuper })).status).toBe(403);
-    const superAdmin = await prisma.user.findFirst({ where: { role: { code: "SUPER_ADMIN" } } });
+    const superAdmin = await db.user.findFirst({ where: { role: { code: "SUPER_ADMIN" } } });
     expect((await a.patch(`/api/users/${superAdmin!.id}/password`, { password: PASSWORD })).status).toBe(403);
     // ADMIN lacks roles:manage, so cannot hand it out.
     const access = await (await a.get(`/api/users/${ids.user}/access`)).json();
@@ -194,9 +194,9 @@ describe("privilege escalation and Super Admin protection", () => {
   });
 
   it("protects the last active Super Admin", async () => {
-    const supers = await prisma.user.findMany({ where: { status: "ACTIVE", role: { code: "SUPER_ADMIN" } } });
+    const supers = await db.user.findMany({ where: { status: "ACTIVE", role: { code: "SUPER_ADMIN" } } });
     if (supers.length !== 1) return; // only meaningful with one Super Admin
-    const other = await prisma.user.findUnique({ where: { id: ids.adminUser } });
+    const other = await db.user.findUnique({ where: { id: ids.adminUser } });
     expect(other).toBeTruthy();
     // The super admin cannot deactivate themselves, and nobody else can remove the last one.
     expect((await admin.delete(`/api/users/${supers[0].id}`)).status).toBe(400);
@@ -209,7 +209,7 @@ describe("privilege escalation and Super Admin protection", () => {
     const dup = await admin.post("/api/roles", { name: `${TAG} Viewer copy`, copyFromId: ids.customRole });
     expect(dup.status).toBe(201);
     const dupId = (await dup.json()).id;
-    expect((await prisma.roleModuleAccess.findMany({ where: { roleId: dupId } })).map((g) => g.grant)).toEqual(["dashboard:view"]);
+    expect((await db.roleModuleAccess.findMany({ where: { roleId: dupId } })).map((g) => g.grant)).toEqual(["dashboard:view"]);
     expect((await admin.patch(`/api/roles/${ids.customRole}`, { grants: ["dashboard:view", "reports:view"] })).status).toBe(200);
     expect((await admin.patch(`/api/roles/${ids.roleSuper}`, { grants: [] })).status).toBe(400);
     expect((await admin.delete(`/api/roles/${ids.roleExec}`)).status).toBe(400); // built-in

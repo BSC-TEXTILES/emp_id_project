@@ -1,5 +1,5 @@
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { listTeams } from "@bsc/backend/routes/teams";
 import { TeamsManager } from "@/components/access/teams-manager";
 
@@ -9,7 +9,7 @@ export default async function TeamsPage() {
   const user = await requirePageUser("teams.view");
   const [teams, users] = await Promise.all([
     listTeams(),
-    prisma.user.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true, teamId: true } }),
+    db.user.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true, teamId: true } }),
   ]);
   return (
     <div className="space-y-5">

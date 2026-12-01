@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
 
 export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
@@ -10,10 +10,10 @@ export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Rec
   const body = (await req.json()) as any;
   const { status, interviewDate, interviewNotes, selectionRemarks } = body;
 
-  const existing = await prisma.jobApplication.findUnique({ where: { id } });
+  const existing = await db.jobApplication.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "Job application not found");
 
-  const updated = await prisma.jobApplication.update({
+  const updated = await db.jobApplication.update({
     where: { id },
     data: {
       status,

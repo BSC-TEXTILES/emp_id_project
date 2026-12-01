@@ -12,7 +12,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor } from "@bsc/backend/lib/scope";
 import { ReportFilters } from "@/components/reports/report-filters";
 import { GenerateQrButton } from "@/components/reports/generate-qr-button";
@@ -46,23 +46,23 @@ export default async function ReportsPage({
   for (const key of allowed) if (filters[key]) base.set(key, filters[key]);
 
   const [departments, locations, employees, categories] = await Promise.all([
-    prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.location.findMany({
+    db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.location.findMany({
       where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    prisma.employee.findMany({
+    db.employee.findMany({
       where: employeeWhereFor(user),
       orderBy: { employeeCode: "asc" },
       take: 1000,
       select: { id: true, employeeCode: true, fullName: true },
     }),
-    prisma.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+    db.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
   ]);
 
   const selectedEmployee = filters.employeeId
-    ? await prisma.employee.findUnique({
+    ? await db.employee.findUnique({
         where: { id: Number(filters.employeeId) },
         include: {
           department: true,

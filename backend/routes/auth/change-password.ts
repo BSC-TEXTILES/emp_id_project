@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { hash, verify } from "@node-rs/argon2";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError } from "../../lib/http";
 import { changePasswordSchema } from "../../lib/validation";
 import { sha256 } from "../../lib/crypto";
@@ -14,12 +14,12 @@ export const POST = handler(async (req: NextRequest) => {
   const body = await parseJson(req);
   const data = changePasswordSchema.parse(body);
 
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: sessionUser.id } });
+  const user = await db.user.findUniqueOrThrow({ where: { id: sessionUser.id } });
   const valid = await verify(user.passwordHash, data.currentPassword).catch(() => false);
   if (!valid) throw new HttpError(400, "Current password is incorrect");
 
   const passwordHash = await hash(data.newPassword, ARGON_OPTIONS);
-  await prisma.user.update({
+  await db.user.update({
     where: { id: user.id },
     data: { passwordHash, passwordChangedAt: new Date() },
   });
@@ -27,7 +27,7 @@ export const POST = handler(async (req: NextRequest) => {
   // Invalidate every other session for this account.
   const store = await cookies();
   const currentToken = store.get(SESSION_COOKIE)?.value ?? "";
-  await prisma.session.deleteMany({
+  await db.session.deleteMany({
     where: { userId: user.id, NOT: { tokenHash: sha256(currentToken) } },
   });
 

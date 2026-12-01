@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
-import { prisma } from "../lib/db";
+import { db } from "../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../lib/http";
 import { saveUploadedFile, ALLOWED_DOC_TYPES, ALLOWED_IMAGE_TYPES } from "../lib/storage";
 
@@ -28,7 +28,7 @@ export const GET = handler(async (req: NextRequest) => {
   }
 
   const [rows, total] = await Promise.all([
-    prisma.jobApplication.findMany({
+    db.jobApplication.findMany({
       where,
       include: {
         preferredLocation: { select: { id: true, name: true } },
@@ -38,7 +38,7 @@ export const GET = handler(async (req: NextRequest) => {
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
-    prisma.jobApplication.count({ where }),
+    db.jobApplication.count({ where }),
   ]);
 
   return json({ rows, total, page, pageSize, totalPages: Math.ceil(total / pageSize) });
@@ -94,7 +94,7 @@ export const POST = handler(async (req: NextRequest) => {
 
   const applicationNo = `APP-${new Date().getFullYear()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-  const application = await prisma.jobApplication.create({
+  const application = await db.jobApplication.create({
     data: {
       applicationNo,
       fullName,

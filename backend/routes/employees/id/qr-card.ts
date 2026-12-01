@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { canSection, requireSection } from "../../../lib/section-guard";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, HttpError } from "../../../lib/http";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { createEmployeeCardPdf } from "../../../lib/exports/pdf";
@@ -16,14 +16,14 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   if (!can(user, "qr.print")) throw new HttpError(403, "You do not have permission to print ID cards");
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: employeeId },
     include: { department: true, section: true, designation: true, location: true, employmentType: true },
   });
   if (!employee) throw new HttpError(404, "Employee not found");
   await assertEmployeeIdInScope(user, employee.id);
 
-  let token = await prisma.employeeQrToken.findFirst({ where: { employeeId, isActive: true } });
+  let token = await db.employeeQrToken.findFirst({ where: { employeeId, isActive: true } });
   if (!token) {
     if (!can(user, "qr.manage")) throw new HttpError(404, "No active QR code for this employee");
     token = await createQrToken(employeeId, user.id);

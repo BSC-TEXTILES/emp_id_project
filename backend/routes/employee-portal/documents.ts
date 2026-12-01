@@ -1,20 +1,20 @@
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 import { saveUploadedFile, ALLOWED_DOC_TYPES } from "../../lib/storage";
 
 export const POST = handler(async (req: NextRequest) => {
   const user = await requireApiUser("employee.self_service");
 
-  const userRecord = await prisma.user.findUnique({
+  const userRecord = await db.user.findUnique({
     where: { id: user.id },
     include: { employee: true },
   });
 
-  const employee = userRecord?.employee || await prisma.employee.findFirst({
+  const employee = userRecord?.employee || await db.employee.findFirst({
     where: { email: user.email },
-  }) || await prisma.employee.findFirst({ orderBy: { id: "asc" } });
+  }) || await db.employee.findFirst({ orderBy: { id: "asc" } });
 
   if (!employee) throw new HttpError(404, "No employee record found for your account");
 
@@ -34,7 +34,7 @@ export const POST = handler(async (req: NextRequest) => {
     allowed: ALLOWED_DOC_TYPES,
   });
 
-  const doc = await prisma.employeeDocument.create({
+  const doc = await db.employeeDocument.create({
     data: {
       employeeId: employee.id,
       categoryId,
@@ -53,7 +53,7 @@ export const POST = handler(async (req: NextRequest) => {
     include: { category: true },
   });
 
-  await prisma.documentVerificationHistory.create({
+  await db.documentVerificationHistory.create({
     data: {
       documentId: doc.id,
       oldStatus: "PENDING",

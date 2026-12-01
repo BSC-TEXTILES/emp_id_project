@@ -2,7 +2,7 @@ import type { EmployeeDocumentDbRow } from "@/types/db-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { getSessionUser, can } from "@bsc/backend/lib/auth";
 import { logActivity, writeAudit } from "@bsc/backend/lib/audit";
 import { getSettings } from "@bsc/backend/lib/settings";
@@ -59,7 +59,7 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
   // If a full URL was encoded in the QR, accept just the last segment.
   const clean = decodeURIComponent(token).split("/").filter(Boolean).pop() ?? "";
 
-  const qr = await prisma.employeeQrToken.findUnique({
+  const qr = await db.employeeQrToken.findUnique({
     where: { token: clean },
     include: {
       employee: {
@@ -118,7 +118,7 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
   }
 
   // Record verification scan timestamp
-  await prisma.employeeQrToken.update({
+  await db.employeeQrToken.update({
     where: { id: qr.id },
     data: { lastScannedAt: new Date() },
   });

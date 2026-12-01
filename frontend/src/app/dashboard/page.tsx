@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { DbTypes as Prisma } from "@bsc/backend/database/types";
+import type { DbTypes } from "@bsc/backend/database/types";
 import {
   AlertCircle,
   CheckCircle2,
@@ -16,7 +16,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor, narrow, registrationWhereFor } from "@bsc/backend/lib/scope";
 import { formatDate } from "@bsc/backend/lib/format";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
@@ -45,14 +45,14 @@ export default async function DashboardPage({
   const to = get("to");
   const denied = params.denied === "1";
 
-  const employeeWhere: Prisma.EmployeeWhereInput = {
+  const employeeWhere: DbTypes.EmployeeWhereInput = {
     ...employeeWhereFor(user),
     ...(departmentId ? { departmentId: Number(departmentId) } : {}),
     ...(locationId ? { locationId: Number(locationId) } : {}),
   };
   narrow(employeeWhere, employeeWhereFor(user));
 
-  const registrationWhere: Prisma.EmployeeRegistrationWhereInput = {};
+  const registrationWhere: DbTypes.EmployeeRegistrationWhereInput = {};
   if (departmentId) registrationWhere.departmentId = Number(departmentId);
   if (locationId) registrationWhere.locationId = Number(locationId);
   narrow(registrationWhere, registrationWhereFor(user));
@@ -86,27 +86,27 @@ export default async function DashboardPage({
     locationsWithCode,
     rawBirthdayCandidates,
   ] = await Promise.all([
-    prisma.employee.count({ where: employeeWhere }),
-    prisma.employee.count({ where: { ...employeeWhere, statusCode: "ACTIVE" } }),
-    prisma.employee.count({ where: { ...employeeWhere, statusCode: { not: "ACTIVE" } } }),
-    prisma.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "PENDING" } }),
-    prisma.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "APPROVED" } }),
-    prisma.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "REJECTED" } }),
-    prisma.employee.groupBy({
+    db.employee.count({ where: employeeWhere }),
+    db.employee.count({ where: { ...employeeWhere, statusCode: "ACTIVE" } }),
+    db.employee.count({ where: { ...employeeWhere, statusCode: { not: "ACTIVE" } } }),
+    db.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "PENDING" } }),
+    db.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "APPROVED" } }),
+    db.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "REJECTED" } }),
+    db.employee.groupBy({
       by: ["departmentId"],
       where: employeeWhere,
       _count: { _all: true },
       orderBy: { _count: { departmentId: "desc" } },
       take: 8,
     }),
-    prisma.employee.groupBy({
+    db.employee.groupBy({
       by: ["locationId"],
       where: employeeWhere,
       _count: { _all: true },
       orderBy: { _count: { locationId: "desc" } },
       take: 6,
     }),
-    prisma.employee.findMany({
+    db.employee.findMany({
       where: employeeWhere,
       orderBy: { createdAt: "desc" },
       take: 5,
@@ -120,33 +120,33 @@ export default async function DashboardPage({
         location: { select: { name: true } },
       },
     }),
-    prisma.employeeRegistration.findMany({
+    db.employeeRegistration.findMany({
       where: { ...registrationWhere, statusCode: "PENDING" },
       orderBy: { createdAt: "desc" },
       take: 5,
       select: { id: true, referenceNo: true, fullName: true, createdAt: true, statusCode: true },
     }),
-    prisma.employeeDocument.count({
+    db.employeeDocument.count({
       where: { verificationStatus: "PENDING", isCurrent: true, employee: { is: employeeWhere } },
     }),
-    prisma.employee.count({ where: { ...employeeWhere, documents: { none: { isCurrent: true } } } }),
-    prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.location.findMany({
+    db.employee.count({ where: { ...employeeWhere, documents: { none: { isCurrent: true } } } }),
+    db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.location.findMany({
       where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    prisma.employeePfDetail.count({ where: { employee: { is: employeeWhere } } }),
-    prisma.employeeEsiDetail.count({ where: { employee: { is: employeeWhere } } }),
-    prisma.employeeBankDetail.count({ where: { verificationStatus: "VERIFIED", employee: { is: employeeWhere } } }),
-    prisma.jobApplication.count(),
-    prisma.employeeQrToken.count({ where: { revokedAt: null, employee: { is: employeeWhere } } }),
-    prisma.location.findMany({
+    db.employeePfDetail.count({ where: { employee: { is: employeeWhere } } }),
+    db.employeeEsiDetail.count({ where: { employee: { is: employeeWhere } } }),
+    db.employeeBankDetail.count({ where: { verificationStatus: "VERIFIED", employee: { is: employeeWhere } } }),
+    db.jobApplication.count(),
+    db.employeeQrToken.count({ where: { revokedAt: null, employee: { is: employeeWhere } } }),
+    db.location.findMany({
       where: locationWhereFor(user),
       orderBy: { code: "asc" },
       select: { id: true, code: true, name: true },
     }),
-    prisma.employee.findMany({
+    db.employee.findMany({
       where: {
         ...employeeWhere,
         statusCode: "ACTIVE",
@@ -213,8 +213,8 @@ export default async function DashboardPage({
   // Trigger automated deduplicated birthday notification check for today
   dispatchDailyBirthdayNotifications().catch(() => undefined);
 
-  const departmentNames = await prisma.department.findMany({ select: { id: true, name: true } });
-  const locationNames = await prisma.location.findMany({ select: { id: true, name: true } });
+  const departmentNames = await db.department.findMany({ select: { id: true, name: true } });
+  const locationNames = await db.location.findMany({ select: { id: true, name: true } });
   const deptMap = new Map(departmentNames.map((d) => [d.id, d.name]));
   const locMap = new Map(locationNames.map((l) => [l.id, l.name]));
   const maxDept = Math.max(1, ...byDepartment.map((d) => d._count._all));

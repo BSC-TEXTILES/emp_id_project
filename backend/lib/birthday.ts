@@ -3,7 +3,7 @@
  * Handles birthday calculations, upcoming birthdays, and birthday-related operations
  */
 
-import { prisma } from "./db";
+import { db } from "./db";
 
 export interface BirthdayEmployee {
   id: number;
@@ -90,7 +90,7 @@ export async function getTodaysBirthdays(user: BirthdayScopeUser): Promise<Birth
     where.locationId = user.locationId;
   }
 
-  const employees = await prisma.employee.findMany({
+  const employees = await db.employee.findMany({
     where,
     select: {
       id: true,
@@ -151,7 +151,7 @@ export async function getUpcomingBirthdays(
     where.locationId = user.locationId;
   }
 
-  const employees = await prisma.employee.findMany({
+  const employees = await db.employee.findMany({
     where,
     select: {
       id: true,
@@ -259,7 +259,7 @@ export async function hasBirthdayNotificationBeenSent(
   notificationDate: Date,
   type: string = "BIRTHDAY_TODAY"
 ): Promise<boolean> {
-  const existing = await prisma.birthdayNotification.findUnique({
+  const existing = await db.birthdayNotification.findUnique({
     where: {
       employeeId_notificationDate_type: {
         employeeId,
@@ -287,7 +287,7 @@ export async function createBirthdayNotification(
   notifiedUserIds: number[],
   type: string = "BIRTHDAY_TODAY"
 ): Promise<void> {
-  await prisma.birthdayNotification.create({
+  await db.birthdayNotification.create({
     data: {
       employeeId,
       employeeCode,
@@ -313,7 +313,7 @@ export async function getBirthdayNotificationRecipients(
   const recipients = new Set<number>();
 
   // Get HR and Admin users
-  const hrAdmins = await prisma.user.findMany({
+  const hrAdmins = await db.user.findMany({
     where: {
       status: "ACTIVE",
       role: { code: { in: ["SUPER_ADMIN", "HR_ADMIN", "HR_EXECUTIVE"] } },
@@ -325,7 +325,7 @@ export async function getBirthdayNotificationRecipients(
   hrAdmins.forEach((u) => recipients.add(u.id));
 
   // Get floor managers for the employee's location/floor
-  const floorManagers = await prisma.user.findMany({
+  const floorManagers = await db.user.findMany({
     where: {
       status: "ACTIVE",
       role: { code: { in: ["FLOOR_MANAGER", "STORE_MANAGER"] } },

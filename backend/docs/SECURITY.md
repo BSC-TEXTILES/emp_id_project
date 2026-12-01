@@ -19,7 +19,7 @@
 ## 3. Input validation and injection
 
 - All request bodies are validated with Zod (types, lengths, formats, enums, numeric ranges). Validation errors return 422 with field-level messages.
-- Prisma parameterised queries only. Raw SQL is limited to `SELECT … FOR UPDATE` locks with bound parameters.
+- Parameterised MySQL queries through `mysql2`; raw SQL is limited to `SELECT … FOR UPDATE` locks with bound parameters.
 - Organisation parent/child relationships, record existence and active status are re-validated server-side (`resolveOrgAssignment`).
 - Address latitude/longitude ranges, PIN code, Aadhaar (12 digits), PAN, IFSC and account number formats are validated.
 - File uploads are validated by magic bytes, extension allow-list, size limit and stored with random names outside the web root.

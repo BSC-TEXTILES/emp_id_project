@@ -1,7 +1,7 @@
 import { importCellText, employeeMatches } from "../../lib/loans/import-validation";
 import ExcelJS from "exceljs";
-import type { DbTypes as Prisma } from "../../database/types";
-import { prisma } from "../../lib/db";
+import type { DbTypes } from "../../database/types";
+import { db } from "../../lib/db";
 import { handler, requireApiUser, json, HttpError } from "../../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope } from "../../lib/scope";
 import { createWorkbook, xlsxResponse } from "../../lib/exports/xlsx";
@@ -133,7 +133,7 @@ export const GET = handler(async (req) => {
     ];
   }
 
-  const where: Prisma.LoanWhereInput = { employee: employeeWhere };
+  const where: DbTypes.LoanWhereInput = { employee: employeeWhere };
   if (p.get("status")) where.status = p.get("status")!;
   if (p.get("loanId")) {
     const id = Number(p.get("loanId"));
@@ -141,7 +141,7 @@ export const GET = handler(async (req) => {
     where.id = id;
   }
 
-  const loans = await prisma.loan.findMany({
+  const loans = await db.loan.findMany({
     where,
     orderBy: { id: "asc" },
     include: {
@@ -433,7 +433,7 @@ export const POST = handler(async (req) => {
       const date = get("Recovery Date");
       calendarDate(date);
 
-      const loan = await prisma.loan.findUnique({
+      const loan = await db.loan.findUnique({
         where: { reference },
         include: { employee: { select: { id: true, employeeCode: true, fullName: true, mobile: true } } },
       });
@@ -454,14 +454,14 @@ export const POST = handler(async (req) => {
       }
 
       if (
-        await prisma.loanRepayment.findUnique({
+        await db.loanRepayment.findUnique({
           where: { loanId_reference: { loanId: loan.id, reference: paymentRef } },
         })
       ) {
         throw new Error(`Payment reference '${paymentRef}' is already recorded`);
       }
 
-      const paid = await prisma.loanRepayment.aggregate({
+      const paid = await db.loanRepayment.aggregate({
         where: { loanId: loan.id, reversedAt: null },
         _sum: { amount: true },
       });

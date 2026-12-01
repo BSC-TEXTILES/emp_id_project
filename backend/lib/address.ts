@@ -85,7 +85,7 @@ function optional(value: string | undefined) {
 }
 
 /**
- * Converts an address to Prisma column values. Empty strings become
+ * Converts an address to database column values. Empty strings become
  * `undefined` so a PATCH never overwrites stored data with blanks.
  */
 export function addressColumns(prefix: AddressPrefix, data: Partial<AddressData>): Record<string, string | number | undefined> {

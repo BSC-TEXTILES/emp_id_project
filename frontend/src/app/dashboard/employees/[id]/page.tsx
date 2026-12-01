@@ -22,7 +22,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma, ensureDbSynced } from "@bsc/backend/lib/db";
+import { db, ensureDbSynced } from "@bsc/backend/lib/db";
 import { decryptSecret, maskAccount, maskAadhaar, maskPan } from "@bsc/backend/lib/crypto";
 import { formatDate, formatDateTime, initials, titleCase } from "@bsc/backend/lib/format";
 import { calculateExactExperience } from "@bsc/backend/lib/experience";
@@ -71,7 +71,7 @@ const employeeInclude = {
     take: 20,
     include: { changedBy: { select: { name: true } } },
   },
-} satisfies Parameters<typeof prisma.employee.findUnique>[0]["include"];
+} satisfies Parameters<typeof db.employee.findUnique>[0]["include"];
 
 export default async function EmployeeProfilePage({
   params,
@@ -88,14 +88,14 @@ export default async function EmployeeProfilePage({
 
   let employee = null;
   try {
-    employee = await prisma.employee.findUnique({
+    employee = await db.employee.findUnique({
       where: { id: employeeId },
       include: employeeInclude,
     });
   } catch (error) {
     console.error("Database query fallback for employee profile:", error);
     await ensureDbSynced().catch(() => undefined);
-    employee = await prisma.employee.findUnique({
+    employee = await db.employee.findUnique({
       where: { id: employeeId },
       include: employeeInclude,
     }).catch(() => null);
@@ -124,8 +124,8 @@ export default async function EmployeeProfilePage({
 
   const [options, statuses, categories] = await Promise.all([
     getRegistrationOptions(),
-    prisma.employeeStatus.findMany({ orderBy: { sortOrder: "asc" } }),
-    prisma.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+    db.employeeStatus.findMany({ orderBy: { sortOrder: "asc" } }),
+    db.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
   ]);
 
   const currentDocs = employee.documents.filter((d: EmployeeDocumentDbRow) => d.isCurrent);

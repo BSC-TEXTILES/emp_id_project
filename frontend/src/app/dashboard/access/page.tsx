@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requirePageUser } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { resolveGrants, MODULES, grantKey, ACTION_LABELS, type ModuleAction, type Grant } from "@bsc/backend/lib/modules";
 import { formatDateTime } from "@bsc/backend/lib/format";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -29,7 +29,7 @@ export default async function AccessOverviewPage() {
   await requirePageUser("users.manage");
 
   const [users, teams, recent] = await Promise.all([
-    prisma.user.findMany({
+    db.user.findMany({
       orderBy: { name: "asc" },
       select: {
         id: true,
@@ -41,11 +41,11 @@ export default async function AccessOverviewPage() {
         moduleAccess: { select: { grant: true, effect: true } },
       },
     }),
-    prisma.team.findMany({
+    db.team.findMany({
       orderBy: { name: "asc" },
       select: { id: true, name: true, isActive: true, manager: { select: { name: true } }, moduleAccess: { select: { grant: true } }, _count: { select: { members: true } } },
     }),
-    prisma.auditLog.findMany({
+    db.auditLog.findMany({
       where: { action: { in: PERMISSION_ACTIONS } },
       orderBy: { createdAt: "desc" },
       take: 15,

@@ -1,4 +1,4 @@
-import { prisma } from "./db";
+import { db } from "./db";
 import { HttpError } from "./http";
 import {
   ALL_GRANTS,
@@ -14,7 +14,7 @@ export const SUPER_ADMIN = "SUPER_ADMIN";
 
 /** Loads the inputs that decide a user's access. */
 export async function loadAccessInput(userId: number): Promise<EffectiveInput | null> {
-  const user = await prisma.user.findUnique({
+  const user = await db.user.findUnique({
     where: { id: userId },
     select: {
       role: { select: { code: true, moduleAccess: { select: { grant: true } } } },
@@ -74,14 +74,14 @@ export async function actorGrants(actorId: number): Promise<Grant[]> {
 }
 
 export async function activeSuperAdminCount(excludeUserId?: number): Promise<number> {
-  return prisma.user.count({
+  return db.user.count({
     where: { status: "ACTIVE", role: { code: SUPER_ADMIN }, ...(excludeUserId ? { id: { not: excludeUserId } } : {}) },
   });
 }
 
 /** Ensures an action never leaves the system without an active Super Admin. */
 export async function assertNotLastSuperAdmin(userId: number) {
-  const target = await prisma.user.findUnique({ where: { id: userId }, select: { status: true, role: { select: { code: true } } } });
+  const target = await db.user.findUnique({ where: { id: userId }, select: { status: true, role: { select: { code: true } } } });
   if (target?.role.code === SUPER_ADMIN && target.status === "ACTIVE" && (await activeSuperAdminCount(userId)) === 0) {
     throw new HttpError(400, "This is the last active Super Admin and cannot be removed, deactivated or changed");
   }
@@ -100,7 +100,7 @@ export function assertCanManageUser(actor: Actor, targetRoleCode: string) {
 
 /** A role may only be assigned by someone who already holds all of its access. */
 export async function assertCanAssignRole(actor: Actor, roleId: number) {
-  const role = await prisma.role.findUnique({ where: { id: roleId }, select: { code: true, moduleAccess: { select: { grant: true } } } });
+  const role = await db.role.findUnique({ where: { id: roleId }, select: { code: true, moduleAccess: { select: { grant: true } } } });
   if (!role) throw new HttpError(422, "Select a valid role");
   if (actor.roleCode === SUPER_ADMIN) return role;
   if (role.code === SUPER_ADMIN) throw new HttpError(403, "Only a Super Admin can assign the Super Admin role");
@@ -110,7 +110,7 @@ export async function assertCanAssignRole(actor: Actor, roleId: number) {
 
 /** Same rule for teams: you cannot place someone in a team that has access you lack. */
 export async function assertCanAssignTeam(actor: Actor, teamId: number) {
-  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { moduleAccess: { select: { grant: true } } } });
+  const team = await db.team.findUnique({ where: { id: teamId }, select: { moduleAccess: { select: { grant: true } } } });
   if (!team) throw new HttpError(422, "Select a valid team");
   if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, team.moduleAccess.map((m: any) => m.grant));
 }

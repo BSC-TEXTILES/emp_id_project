@@ -1,4 +1,4 @@
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { HttpError } from "@bsc/backend/lib/http";
 import { generateEmployeeCode, reserveManualEmployeeCode } from "@bsc/backend/lib/employee-code";
 import { createQrToken } from "@bsc/backend/lib/qr";
@@ -23,7 +23,7 @@ export async function reviewRegistration(registrationId: number, actor: SessionU
     return approveRegistration(registrationId, actor, input, ip);
   }
 
-  const registration = await prisma.employeeRegistration.findUnique({
+  const registration = await db.employeeRegistration.findUnique({
     where: { id: registrationId },
     select: { id: true, fullName: true, referenceNo: true, statusCode: true },
   });
@@ -31,7 +31,7 @@ export async function reviewRegistration(registrationId: number, actor: SessionU
   if (registration.statusCode === "APPROVED") throw new HttpError(409, "This registration has already been approved");
 
   const statusCode = input.action === "REJECT" ? "REJECTED" : "CORRECTION_REQUESTED";
-  await prisma.employeeRegistration.update({
+  await db.employeeRegistration.update({
     where: { id: registrationId },
     data: {
       statusCode,
@@ -69,7 +69,7 @@ export async function reviewRegistration(registrationId: number, actor: SessionU
 async function approveRegistration(registrationId: number, actor: SessionUser, input: ReviewInput, ip: string) {
   const settings = await getSettings();
 
-  return prisma.$transaction(async (tx) => {
+  return db.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ id: number; statusCode: string }[]>`
       SELECT id, statusCode FROM employee_registrations WHERE id = ${registrationId} FOR UPDATE
     `;

@@ -1,6 +1,6 @@
 import { assertDocumentInScope } from "../../../lib/scope";
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
 
 export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
@@ -16,11 +16,11 @@ export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Rec
     throw new HttpError(400, "Status must be PENDING, VERIFIED or REJECTED");
   }
 
-  const doc = await prisma.employeeDocument.findUnique({ where: { id } });
+  const doc = await db.employeeDocument.findUnique({ where: { id } });
   if (!doc) throw new HttpError(404, "Document not found");
 
   const oldStatus = doc.verificationStatus;
-  const updated = await prisma.employeeDocument.update({
+  const updated = await db.employeeDocument.update({
     where: { id },
     data: {
       verificationStatus: status,
@@ -35,7 +35,7 @@ export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Rec
     },
   });
 
-  await prisma.documentVerificationHistory.create({
+  await db.documentVerificationHistory.create({
     data: {
       documentId: id,
       oldStatus,

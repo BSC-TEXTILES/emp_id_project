@@ -11,7 +11,7 @@ Date: 30 November 2026 · Environment: Windows 11, Node.js, MySQL 8, production 
 | Unit tests | `npx vitest run tests/unit.test.ts tests/enhancement.unit.test.ts` | 20/20 passed |
 | API integration tests | `npx vitest run tests/api.integration.test.ts tests/enhancement.integration.test.ts` | 58/58 passed |
 | Full suite | `npx vitest run` | **78/78 passed** |
-| Migration | `npx prisma migrate deploy` | Applied `20261130120000_org_addresses_i18n` successfully |
+| Migration | `npm run db:migrate` | Applied all `001`–`009` SQL migrations |
 | Catalogue seed | `npm run db:catalog` / `npm run db:seed` | 23 departments, 49 sections, 96 subsections; re-run created 0 duplicates |
 
 Test data is created by the tests and cleaned up afterwards. Database after the final run: 0 employees, 0 registrations, 0 assignments, 0 history rows, 2 seeded users, 27 departments, 96 subsections, 207 translation rows.
@@ -105,7 +105,7 @@ These checks detect layout overflow only; they do not replace a design review on
 ## 7. Reproducing
 
 ```bash
-npm run db:deploy
+npm run db:migrate
 npm run db:seed
 npm run build
 npm start

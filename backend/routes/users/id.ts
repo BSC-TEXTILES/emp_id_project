@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
 import { userUpdateSchema } from "../../lib/validation";
 import { writeAudit } from "../../lib/audit";
@@ -15,7 +15,7 @@ import { optionalId } from "../users";
 
 async function loadTarget(id: string) {
   const userId = Number(id);
-  const target = await prisma.user.findUnique({ where: { id: userId }, include: { role: { select: { code: true, name: true } } } });
+  const target = await db.user.findUnique({ where: { id: userId }, include: { role: { select: { code: true, name: true } } } });
   if (!target) throw new HttpError(404, "User not found");
   return target;
 }
@@ -31,7 +31,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
 
   if (data.email && data.email !== target.email) {
-    const clash = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
+    const clash = await db.user.findUnique({ where: { email: data.email }, select: { id: true } });
     if (clash) throw new HttpError(409, "Another user already uses this email address");
   }
 
@@ -48,7 +48,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const reportingManagerId = has("reportingManagerId") ? optionalId(body.reportingManagerId) : undefined;
   if (reportingManagerId === target.id) throw new HttpError(422, "A user cannot report to themselves");
 
-  await prisma.user.update({
+  await db.user.update({
     where: { id: target.id },
     data: {
       name: data.name,
@@ -63,7 +63,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     },
   });
 
-  if (deactivating) await prisma.session.deleteMany({ where: { userId: target.id } });
+  if (deactivating) await db.session.deleteMany({ where: { userId: target.id } });
 
   const changes: string[] = [];
   if (roleChanging) changes.push(`role ${target.role.name} → #${data.roleId}`);
@@ -93,9 +93,9 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   await assertNotLastSuperAdmin(target.id);
 
   // Deactivate rather than delete so audit history keeps its author.
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: target.id }, data: { status: "INACTIVE" } }),
-    prisma.session.deleteMany({ where: { userId: target.id } }),
+  await db.$transaction([
+    db.user.update({ where: { id: target.id }, data: { status: "INACTIVE" } }),
+    db.session.deleteMany({ where: { userId: target.id } }),
   ]);
 
   await writeAudit({
@@ -117,7 +117,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const { id } = await ctx.params;
   const target = await loadTarget(id);
   assertCanManageUser(actor, target.role.code);
-  await prisma.user.update({ where: { id: target.id }, data: { status: "ACTIVE", failedLoginCount: 0, lockedUntil: null } });
+  await db.user.update({ where: { id: target.id }, data: { status: "ACTIVE", failedLoginCount: 0, lockedUntil: null } });
   await writeAudit({
     actorId: actor.id,
     actorName: actor.name,

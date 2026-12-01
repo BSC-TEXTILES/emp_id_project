@@ -1,17 +1,17 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError } from "../../lib/http";
 
 export const GET = handler(async () => {
   const user = await requireApiUser("notifications.view");
 
-  let settings = await prisma.notificationSetting.findUnique({
+  let settings = await db.notificationSetting.findUnique({
     where: { userId: user.id },
   });
 
   if (!settings) {
     // Create default settings
-    settings = await prisma.notificationSetting.create({
+    settings = await db.notificationSetting.create({
       data: {
         userId: user.id,
         birthdayEnabled: true,
@@ -48,7 +48,7 @@ export const PATCH = handler(async (req: NextRequest) => {
     throw new HttpError(400, "Reminder time must be in HH:mm format");
   }
 
-  const settings = await prisma.notificationSetting.upsert({
+  const settings = await db.notificationSetting.upsert({
     where: { userId: user.id },
     update: {
       ...(birthdayEnabled !== undefined && { birthdayEnabled }),

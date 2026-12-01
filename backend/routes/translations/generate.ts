@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, parseJson, requireApiUser, HttpError } from "../../lib/http";
 import { en } from "../../lib/i18n/dictionary";
 import { TranslateError, translateConfigured, translateTexts } from "../../lib/google/translate";
@@ -23,7 +23,7 @@ export const POST = handler(async (req: NextRequest) => {
     throw new HttpError(503, "Google Cloud Translation is not configured. Set GOOGLE_TRANSLATE_API_KEY.");
   }
 
-  const existing = await prisma.translation.findMany({
+  const existing = await db.translation.findMany({
     where: { locale },
     select: { key: true, reviewed: true },
   });
@@ -41,9 +41,9 @@ export const POST = handler(async (req: NextRequest) => {
     throw error;
   }
 
-  await prisma.$transaction(
+  await db.$transaction(
     keys.map((key, index) =>
-      prisma.translation.upsert({
+      db.translation.upsert({
         where: { locale_key: { locale, key } },
         update: { value: translated[index], source: "google", reviewed: false, updatedById: user.id },
         create: {

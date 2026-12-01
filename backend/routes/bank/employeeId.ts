@@ -1,7 +1,7 @@
 import { assertEmployeeIdInScope } from "../../lib/scope";
 import { requireSection } from "../../lib/section-guard";
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 import { encryptSecret, decryptSecret, maskBank } from "../../lib/crypto";
 
@@ -14,7 +14,7 @@ export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Reco
 
   const canViewUnmasked = user.permissions.includes("bank.view_unmasked") || user.roleCode === "SUPER_ADMIN";
 
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: employeeId },
     include: {
       bankDetail: {
@@ -82,7 +82,7 @@ export const PUT = handler(async (req: NextRequest, ctx: { params: Promise<Recor
   const encrypted = encryptSecret(cleanAccount);
   const masked = maskBank(cleanAccount) || "••••••••";
 
-  const updated = await prisma.employeeBankDetail.upsert({
+  const updated = await db.employeeBankDetail.upsert({
     where: { employeeId },
     update: {
       bankName: bankName.trim(),

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import type { DbTypes as Prisma } from "../database/types";
-import { prisma } from "../lib/db";
+import type { DbTypes } from "../database/types";
+import { db } from "../lib/db";
 import { requireApiUser, handler, HttpError } from "../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
 import { createCsv, csvResponse } from "../lib/exports/csv";
@@ -64,8 +64,8 @@ const identityColumns: Column[] = [
 ];
 const identityKeys = new Set(["employeeCode", "fullName", "mobile", "location", "photo", "fullAddress"]);
 
-function buildEmployeeWhere(user: SessionUser, p: URLSearchParams): Prisma.EmployeeWhereInput {
-  const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
+function buildEmployeeWhere(user: SessionUser, p: URLSearchParams): DbTypes.EmployeeWhereInput {
+  const where: DbTypes.EmployeeWhereInput = { ...employeeWhereFor(user) };
   const q = p.get("q")?.trim();
   const departmentId = p.get("departmentId");
   const sectionId = p.get("sectionId");
@@ -98,7 +98,7 @@ function buildEmployeeWhere(user: SessionUser, p: URLSearchParams): Prisma.Emplo
 }
 
 export async function loadFullEmployees(user: SessionUser, p: URLSearchParams) {
-  return prisma.employee.findMany({
+  return db.employee.findMany({
     where: buildEmployeeWhere(user, p),
     orderBy: { employeeCode: "asc" },
     take: MAX_ROWS,
@@ -159,7 +159,7 @@ export const GET = handler(async (req: NextRequest) => {
   if (report === "rejected-record") {
     const regId = Number(p.get("id") || p.get("registrationId"));
     if (!regId) throw new HttpError(422, "Select a registration record");
-    const reg = await prisma.employeeRegistration.findUnique({
+    const reg = await db.employeeRegistration.findUnique({
       where: { id: regId },
       include: {
         department: true,
@@ -212,7 +212,7 @@ export const GET = handler(async (req: NextRequest) => {
   if (report === "profile" || report === "registration-form" || report === "id-card" || report === "checklist") {
     const employeeId = Number(p.get("employeeId"));
     if (!employeeId) throw new HttpError(422, "Select an employee");
-    const employee = await prisma.employee.findUnique({
+    const employee = await db.employee.findUnique({
       where: { id: employeeId },
       include: {
         department: true,
@@ -228,7 +228,7 @@ export const GET = handler(async (req: NextRequest) => {
     await assertEmployeeIdInScope(user, employee.id);
 
     if (report === "checklist") {
-      const categories = await prisma.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } });
+      const categories = await db.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } });
       const table: { columns: Column[]; data: Record<string, string>[] } = {
         columns: [
           { header: "Document Category", key: "category", width: 200 },
@@ -262,7 +262,7 @@ export const GET = handler(async (req: NextRequest) => {
       );
     }
 
-    const token = await prisma.employeeQrToken.findFirst({ where: { employeeId, isActive: true } });
+    const token = await db.employeeQrToken.findFirst({ where: { employeeId, isActive: true } });
     const qrUrl = token ? qrVerifyUrl(token.token) : null;
 
     if (report === "id-card") {
@@ -560,7 +560,7 @@ export const GET = handler(async (req: NextRequest) => {
     baseFilename = "BSC_Employee_ID_Card_Details";
   } else if (report === "departments") {
     // 4. Department-Wise Report
-    const departments = await prisma.department.findMany({
+    const departments = await db.department.findMany({
       orderBy: { name: "asc" },
       include: {
         store: true,
@@ -590,7 +590,7 @@ export const GET = handler(async (req: NextRequest) => {
     baseFilename = "BSC_Department_Wise_Report";
   } else if (report === "sections") {
     // 5. Section-Wise Report
-    const sections = await prisma.employeeSection.findMany({
+    const sections = await db.employeeSection.findMany({
       orderBy: [{ name: "asc" }],
       include: {
         department: true,
@@ -616,7 +616,7 @@ export const GET = handler(async (req: NextRequest) => {
     baseFilename = "BSC_Section_Wise_Report";
   } else if (report === "locations") {
     // 6. Location-Wise Report
-    const locations = await prisma.location.findMany({
+    const locations = await db.location.findMany({
       orderBy: { code: "asc" },
       include: {
         _count: { select: { employees: true, departments: true } },
@@ -676,7 +676,7 @@ export const GET = handler(async (req: NextRequest) => {
     baseFilename = "BSC_Employee_Joining_Report";
   } else if (report === "registrations") {
     // 8. Registration Report
-    const where: Prisma.EmployeeRegistrationWhereInput = {};
+    const where: DbTypes.EmployeeRegistrationWhereInput = {};
     const status = p.get("status");
     if (status) where.statusCode = status;
     const from = p.get("from");
@@ -684,7 +684,7 @@ export const GET = handler(async (req: NextRequest) => {
     if (from || to) {
       where.createdAt = { ...(from ? { gte: new Date(from) } : {}), ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}) };
     }
-    const rows = await prisma.employeeRegistration.findMany({
+    const rows = await db.employeeRegistration.findMany({
       where,
       orderBy: { createdAt: "desc" },
       take: MAX_ROWS,
@@ -718,7 +718,7 @@ export const GET = handler(async (req: NextRequest) => {
     baseFilename = "BSC_Registration_Report";
   } else if (report === "rejected-list") {
     // Dedicated Rejected Records & Applications Audit Report
-    const where: Prisma.EmployeeRegistrationWhereInput = { statusCode: "REJECTED" };
+    const where: DbTypes.EmployeeRegistrationWhereInput = { statusCode: "REJECTED" };
     const locationId = p.get("locationId");
     if (locationId) where.locationId = Number(locationId);
     const departmentId = p.get("departmentId");
@@ -747,7 +747,7 @@ export const GET = handler(async (req: NextRequest) => {
       ];
     }
 
-    const rows = await prisma.employeeRegistration.findMany({
+    const rows = await db.employeeRegistration.findMany({
       where,
       orderBy: { reviewedAt: "desc" },
       take: MAX_ROWS,
@@ -783,7 +783,7 @@ export const GET = handler(async (req: NextRequest) => {
   } else if (report === "documents") {
     // 9. Employee Document Status Report
     const rows = await loadFullEmployees(user, p);
-    const categoriesCount = await prisma.documentCategory.count({ where: { isActive: true } });
+    const categoriesCount = await db.documentCategory.count({ where: { isActive: true } });
     table = {
       columns: [
         { header: "Employee ID", key: "employeeCode", width: 85 },
@@ -928,7 +928,7 @@ export const GET = handler(async (req: NextRequest) => {
 
     if (report === "master" || report === "employees") {
       // 4 Comprehensive Worksheets for Master Report
-      const categoriesCount = await prisma.documentCategory.count({ where: { isActive: true } });
+      const categoriesCount = await db.documentCategory.count({ where: { isActive: true } });
 
       // Sheet 1: Master Report (with embedded photos AND embedded QR codes)
       const sheet1 = {

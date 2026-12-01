@@ -1,6 +1,6 @@
-import { DbTypes as Prisma } from "../../database/types";
+import { DbTypes, DbRequestError } from "../../database/types";
 import { z } from "zod";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { can } from "../../lib/auth";
 import { handler, requireApiUser, HttpError, json } from "../../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope } from "../../lib/scope";
@@ -80,19 +80,19 @@ export const GET = handler(async req => {
   const p=req.nextUrl.searchParams;
   const page=Math.max(1,Number(p.get("page"))||1);
   const q=p.get("q")?.trim();
-  const employeeWhere: Prisma.EmployeeWhereInput = employeeWhereFor(user);
+  const employeeWhere: DbTypes.EmployeeWhereInput = employeeWhereFor(user);
   if (!managed) {
-    const account=await prisma.user.findUnique({where:{id:user.id},select:{employee:{select:{id:true}}}});
+    const account=await db.user.findUnique({where:{id:user.id},select:{employee:{select:{id:true}}}});
     if (!account?.employee) return json({loans:[],total:0,page});
     employeeWhere.id=account.employee.id;
   }
   if(q) employeeWhere.OR=[{employeeCode:{contains:q}},{fullName:{contains:q}},{mobile:{contains:q}}];
-  const where: Prisma.LoanWhereInput={employee:employeeWhere};
+  const where: DbTypes.LoanWhereInput={employee:employeeWhere};
   if(p.get("status")) where.status=p.get("status")!;
   if(p.get("id")) where.id=z.coerce.number().int().positive().parse(p.get("id"));
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const [rows,total]=await Promise.all([
-    prisma.loan.findMany({
+    db.loan.findMany({
       where,
       skip:(page-1)*25,
       take:25,
@@ -104,7 +104,7 @@ export const GET = handler(async req => {
         events:{orderBy:{createdAt:"desc"},take:20},
       },
     }),
-    prisma.loan.count({where}),
+    db.loan.count({where}),
   ]);
   const loans=rows.map(loan=>{
     const schedule=loan.installments.map((row: any)=>({number:row.number,dueDate:row.dueDate.toISOString().slice(0,10),principal:Number(row.principal),interest:Number(row.interest),due:Number(row.principal+row.interest)}));
@@ -129,10 +129,10 @@ export const POST = handler(async req => {
     await assertEmployeeIdInScope(user,input.employeeId);
     if(input.firstDate<input.applicationDate) throw new HttpError(422,"First repayment precedes application");
     let result;
-    try { result=await registerLoan({...input,actorId:user.id,principal:input.amount}); } catch(error) { if(error instanceof HttpError) throw error; if(error instanceof Error && !(error instanceof Prisma.PrismaClientKnownRequestError)) throw new HttpError(422,error.message); throw error; }
+    try { result=await registerLoan({...input,actorId:user.id,principal:input.amount}); } catch(error) { if(error instanceof HttpError) throw error; if(error instanceof Error && !(error instanceof DbRequestError)) throw new HttpError(422,error.message); throw error; }
     return json(serializable(result),{status:201});
   }
-  const loan=await prisma.loan.findUnique({where:{id:input.loanId},select:{employeeId:true}});
+  const loan=await db.loan.findUnique({where:{id:input.loanId},select:{employeeId:true}});
   if(!loan) throw new HttpError(404,"Loan not found");
   await assertEmployeeIdInScope(user,loan.employeeId);
   if(input.action==="REPAY") return json(await recordRepayment({...input,actorId:user.id}));
@@ -178,7 +178,7 @@ export const POST = handler(async req => {
     }));
   }
   if(["APPROVE","REJECT","DISBURSE"].includes(input.action)) {
-    const result=await prisma.$transaction(async tx=>{
+    const result=await db.$transaction(async tx=>{
       await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
       const current=await tx.loan.findUniqueOrThrow({where:{id:input.loanId}});
       if(input.action==="DISBURSE" ? current.status!=="APPROVED" : current.status!=="PENDING") throw new HttpError(409,"Loan status changed; refresh and try again");
@@ -188,7 +188,7 @@ export const POST = handler(async req => {
       const updated=await tx.loan.update({where:{id:current.id},data:{status,...(input.action==="APPROVE"?{approvedById:user.id,approvedAt:calendarDate(input.date)}:{}),...(input.action==="DISBURSE"?{disbursementDate:calendarDate(input.date)}:{})}});
       await tx.loanAuditEvent.create({data:{loanId:current.id,actorId:user.id,action:input.action,details:{date:input.date,remarks:input.remarks,previousStatus:current.status}}});
       return updated;
-    },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+    },{isolationLevel:DbTypes.TransactionIsolationLevel.Serializable});
     return json(serializable(result));
   }
   throw new HttpError(400, "Unknown loan action");

@@ -5,14 +5,13 @@ export { query, queryOne, execute, withTransaction, checkDatabaseHealth, closePo
 const globalForDb = globalThis as unknown as { mysqlDb?: MysqlClient };
 
 export const db = globalForDb.mysqlDb ?? new MysqlClient();
-export const prisma = db;
 
 if (process.env.NODE_ENV !== "production") globalForDb.mysqlDb = db;
 
 let syncStarted = false;
 
 async function tableExists(table: string): Promise<boolean> {
-  const rows = await prisma.$queryRawUnsafe<{ n: bigint }[]>(
+  const rows = await db.$queryRawUnsafe<{ n: bigint }[]>(
     "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
     table,
   );
@@ -20,7 +19,7 @@ async function tableExists(table: string): Promise<boolean> {
 }
 
 async function columnExists(table: string, column: string): Promise<boolean> {
-  const rows = await prisma.$queryRawUnsafe<{ n: bigint }[]>(
+  const rows = await db.$queryRawUnsafe<{ n: bigint }[]>(
     "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
     table,
     column,
@@ -30,14 +29,14 @@ async function columnExists(table: string, column: string): Promise<boolean> {
 
 async function addColumn(table: string, column: string, definition: string) {
   if (!(await columnExists(table, column))) {
-    await prisma.$executeRawUnsafe(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+    await db.$executeRawUnsafe(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
   }
 }
 
 const CHARSET = "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci";
 
 /**
- * Safety net for deployments where `prisma migrate deploy` could not run
+ * Safety net for deployments where the SQL migrations could not run
  * during the build: adds missing columns and tables (never drops anything).
  * The migrations in database/migrations remain the source of truth.
  */
@@ -62,13 +61,13 @@ export async function ensureDbSynced(): Promise<void> {
     await addColumn("users", "createdById", "INTEGER NULL");
 
     // Official BSC Store Location Addresses & Contact Details
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       UPDATE \`locations\` SET \`address\` = 'BSC Textiles, 1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'BEL' OR \`name\` LIKE '%Belagavi%';
     `).catch(() => undefined);
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       UPDATE \`locations\` SET \`address\` = 'BSC Textiles, Medical College Road, MCC B Block, Kuvempu Nagar, Davangere – 577004, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'DAV' OR \`name\` LIKE '%Davangere%' OR \`name\` LIKE '%Davanagere%';
     `).catch(() => undefined);
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       UPDATE \`locations\` SET \`address\` = 'BSC Textiles, Parekh Vinayak Mall, BH Road, Shivamogga, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'SHI' OR \`name\` LIKE '%Shivamogga%' OR \`name\` LIKE '%Shimoga%';
     `).catch(() => undefined);
 
@@ -77,7 +76,7 @@ export async function ensureDbSynced(): Promise<void> {
       await addColumn(table, "otherInformation", "TEXT NULL");
     }
 
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`registration_documents\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,
         \`registrationId\` INTEGER NOT NULL,
@@ -97,7 +96,7 @@ export async function ensureDbSynced(): Promise<void> {
     await addColumn("users", "teamId", "INTEGER NULL");
     await addColumn("users", "departmentId", "INTEGER NULL");
     await addColumn("users", "reportingManagerId", "INTEGER NULL");
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`teams\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,
         \`name\` VARCHAR(80) NOT NULL,
@@ -110,19 +109,19 @@ export async function ensureDbSynced(): Promise<void> {
         INDEX \`teams_managerId_idx\`(\`managerId\`),
         PRIMARY KEY (\`id\`)
       ) ${CHARSET}`);
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`role_module_access\` (
         \`roleId\` INTEGER NOT NULL,
         \`grant\` VARCHAR(60) NOT NULL,
         PRIMARY KEY (\`roleId\`, \`grant\`)
       ) ${CHARSET}`);
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`team_module_access\` (
         \`teamId\` INTEGER NOT NULL,
         \`grant\` VARCHAR(60) NOT NULL,
         PRIMARY KEY (\`teamId\`, \`grant\`)
       ) ${CHARSET}`);
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`user_module_access\` (
         \`userId\` INTEGER NOT NULL,
         \`grant\` VARCHAR(60) NOT NULL,
@@ -131,7 +130,7 @@ export async function ensureDbSynced(): Promise<void> {
         PRIMARY KEY (\`userId\`, \`grant\`)
       ) ${CHARSET}`);
 
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`birthday_notifications\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,
         \`employeeId\` INTEGER NOT NULL,
@@ -153,7 +152,7 @@ export async function ensureDbSynced(): Promise<void> {
         PRIMARY KEY (\`id\`)
       ) ${CHARSET}`);
 
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`birthday_wishes\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,
         \`employeeId\` INTEGER NOT NULL,
@@ -168,7 +167,7 @@ export async function ensureDbSynced(): Promise<void> {
         PRIMARY KEY (\`id\`)
       ) ${CHARSET}`);
 
-    await prisma.$executeRawUnsafe(`
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`notification_settings\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,
         \`userId\` INTEGER NOT NULL,
@@ -186,16 +185,16 @@ export async function ensureDbSynced(): Promise<void> {
 
     // If roles have never been given module access (seed did not run), carry
     // over their previous permissions so nobody loses access.
-    if ((await prisma.roleModuleAccess.count()) === 0) {
+    if ((await db.roleModuleAccess.count()) === 0) {
       const { permissionKeysToGrants, ALL_GRANTS } = await import("./modules");
-      const roles = await prisma.role.findMany({
+      const roles = await db.role.findMany({
         select: { id: true, code: true, permissions: { select: { permission: { select: { key: true } } } } },
       });
       for (const role of roles) {
         const grants =
           role.code === "SUPER_ADMIN" ? ALL_GRANTS : permissionKeysToGrants(role.permissions.map((p: any) => p.permission.key));
         if (grants.length) {
-          await prisma.roleModuleAccess.createMany({ data: grants.map((grant) => ({ roleId: role.id, grant })), skipDuplicates: true });
+          await db.roleModuleAccess.createMany({ data: grants.map((grant) => ({ roleId: role.id, grant })), skipDuplicates: true });
         }
       }
     }

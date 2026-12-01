@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError } from "../../lib/http";
 import { getBirthdayGreeting } from "../../lib/birthday";
 
@@ -12,7 +12,7 @@ export const GET = handler(async (req: NextRequest) => {
     throw new HttpError(400, "Employee ID is required");
   }
 
-  const wishes = await prisma.birthdayWish.findMany({
+  const wishes = await db.birthdayWish.findMany({
     where: { employeeId: Number(employeeId) },
     orderBy: { createdAt: "desc" },
     include: {
@@ -33,7 +33,7 @@ export const POST = handler(async (req: NextRequest) => {
   }
 
   // Verify employee exists
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: Number(employeeId) },
     select: { id: true, fullName: true },
   });
@@ -55,7 +55,7 @@ export const POST = handler(async (req: NextRequest) => {
     }
   }
 
-  const wish = await prisma.birthdayWish.create({
+  const wish = await db.birthdayWish.create({
     data: {
       employeeId: Number(employeeId),
       senderId: user.id,

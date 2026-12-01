@@ -1,12 +1,12 @@
-import { DbTypes as Prisma } from "../../database/types";
-import { prisma } from "../db";
+import { DbTypes } from "../../database/types";
+import { db } from "../db";
 import { HttpError } from "../http";
 import { allocatePayment, calendarDate, loanSummary, principalSchedule } from "./accounting";
 import { randomUUID } from "node:crypto";
 
 export async function registerLoan(input: { employeeId: number; actorId: number; category: string; purpose: string; principal: number; tenure: number; firstDate: string; applicationDate: string; monthlyInstallment?: number; remarks?: string }) {
   const schedule = principalSchedule(input.principal, input.tenure, input.firstDate, input.monthlyInstallment);
-  return prisma.$transaction(async tx => {
+  return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM employees WHERE id = ${input.employeeId} FOR UPDATE`;
     const employee = await tx.employee.findUnique({ where: { id: input.employeeId } });
     if (!employee) throw new HttpError(404, "Employee not found");
@@ -19,12 +19,12 @@ export async function registerLoan(input: { employeeId: number; actorId: number;
       installments: { create: schedule.map(row => ({ number: row.number, dueDate: calendarDate(row.dueDate), principal: BigInt(row.principal), interest: BigInt(row.interest) })) },
       events: { create: { actorId: input.actorId, action: "CREATED", details: { principalPaise: input.principal } } },
     } });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
 }
 export async function recordRepayment(input: { loanId: number; actorId: number; amount: number; date: string; reference: string; remarks?: string }) {
   const paymentDate = calendarDate(input.date);
   if (!input.reference.trim()) throw new HttpError(422, "Payment reference is required");
-  return prisma.$transaction(async tx => {
+  return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
     const loan = await tx.loan.findUnique({ where: { id: input.loanId }, include: { installments: { orderBy: { number: "asc" }, include: { allocations: { where: { repayment: { reversedAt: null } } } } } } });
     if (!loan) throw new HttpError(404, "Loan not found");
@@ -42,12 +42,12 @@ export async function recordRepayment(input: { loanId: number; actorId: number; 
     if (summary.closed) await tx.loan.update({ where: { id: loan.id }, data: { status: "CLOSED" } });
     await tx.loanAuditEvent.create({ data: { loanId: loan.id, actorId: input.actorId, action: "REPAYMENT", details: { repaymentId: payment.id, amountPaise: input.amount, outstandingPaise: summary.outstanding } } });
     return { repaymentId: payment.id, ...summary };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
 }
 
 export async function reverseRepayment(input: { loanId: number; repaymentId: number; actorId: number; reason: string }) {
   if (!input.reason.trim()) throw new HttpError(422, "A reversal reason is required");
-  return prisma.$transaction(async tx => {
+  return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
     const payment = await tx.loanRepayment.findFirst({ where: { id: input.repaymentId, loanId: input.loanId } });
     if (!payment) throw new HttpError(404, "Repayment not found");
@@ -56,7 +56,7 @@ export async function reverseRepayment(input: { loanId: number; repaymentId: num
     await tx.loan.update({ where: { id: input.loanId }, data: { status: "ACTIVE" } });
     await tx.loanAuditEvent.create({ data: { loanId: input.loanId, actorId: input.actorId, action: "REPAYMENT_REVERSED", details: { repaymentId: payment.id, originalAmountPaise: payment.amount.toString(), reason: input.reason } } });
     return { repaymentId: payment.id, reversed: true };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
 }
 
 export async function editLoanApplication(input: {
@@ -71,7 +71,7 @@ export async function editLoanApplication(input: {
   monthlyInstallment?: number;
   remarks?: string;
 }) {
-  return prisma.$transaction(async tx => {
+  return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
     const loan = await tx.loan.findUnique({
       where: { id: input.loanId },
@@ -148,7 +148,7 @@ export async function editLoanApplication(input: {
     });
 
     return updated;
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
 }
 
 export async function editLoanDisbursement(input: {
@@ -158,7 +158,7 @@ export async function editLoanDisbursement(input: {
   remarks?: string;
 }) {
   const disburseDate = calendarDate(input.disbursementDate);
-  return prisma.$transaction(async tx => {
+  return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
     const loan = await tx.loan.findUnique({ where: { id: input.loanId } });
     if (!loan) throw new HttpError(404, "Loan not found");
@@ -193,7 +193,7 @@ export async function editLoanDisbursement(input: {
     });
 
     return updated;
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
 }
 
 export async function updateInstallmentSchedule(input: {
@@ -202,7 +202,7 @@ export async function updateInstallmentSchedule(input: {
   installments: Array<{ number: number; dueDate: string }>;
   remarks?: string;
 }) {
-  return prisma.$transaction(async tx => {
+  return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
     const loan = await tx.loan.findUnique({
       where: { id: input.loanId },
@@ -240,7 +240,7 @@ export async function updateInstallmentSchedule(input: {
     });
 
     return { updated: true, count: input.installments.length };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
 }
 
 export async function adjustRepayment(input: {
@@ -252,7 +252,7 @@ export async function adjustRepayment(input: {
   reason: string;
 }) {
   if (!input.reason.trim()) throw new HttpError(422, "An adjustment reason is mandatory for financial corrections");
-  return prisma.$transaction(async tx => {
+  return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM loans WHERE id = ${input.loanId} FOR UPDATE`;
     const oldPayment = await tx.loanRepayment.findFirst({
       where: { id: input.repaymentId, loanId: input.loanId },
@@ -351,5 +351,5 @@ export async function adjustRepayment(input: {
       repaymentId: correctedPayment.id,
       ...summary,
     };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
 }

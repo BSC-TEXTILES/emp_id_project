@@ -1,7 +1,7 @@
 import { assertEmployeeIdInScope } from "../../lib/scope";
 import { requireSection } from "../../lib/section-guard";
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 
 export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
@@ -11,7 +11,7 @@ export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Reco
   const employeeId = Number(params.employeeId);
   await assertEmployeeIdInScope(user, employeeId);
 
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: employeeId },
     include: {
       pfDetail: true,
@@ -55,7 +55,7 @@ export const PUT = handler(async (req: NextRequest, ctx: { params: Promise<Recor
   let updatedEsi = null;
 
   if (pf) {
-    updatedPf = await prisma.employeePfDetail.upsert({
+    updatedPf = await db.employeePfDetail.upsert({
       where: { employeeId },
       update: {
         uanNumber: pf.uanNumber || null,
@@ -90,7 +90,7 @@ export const PUT = handler(async (req: NextRequest, ctx: { params: Promise<Recor
   }
 
   if (esi) {
-    updatedEsi = await prisma.employeeEsiDetail.upsert({
+    updatedEsi = await db.employeeEsiDetail.upsert({
       where: { employeeId },
       update: {
         esicNumber: esi.esicNumber || null,

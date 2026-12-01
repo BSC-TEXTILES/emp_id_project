@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
-import { DbTypes as Prisma } from "../../database/types";
+import { DbTypes } from "../../database/types";
 import { z } from "zod";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, parseJson, requireApiUser, HttpError, clientIp } from "../../lib/http";
 import { requireDeleteUser } from "../../lib/deletion";
 import { writeAudit } from "../../lib/audit";
@@ -45,7 +45,7 @@ function assertEntity(value: string): Entity {
   return value as Entity;
 }
 
-function prismaMessage(error: unknown): never {
+function dbMessage(error: unknown): never {
   if (error && typeof error === "object" && "code" in error) {
     const code = (error as { code?: string }).code;
     if (code === "ER_DUP_ENTRY" || code === "P2002") throw new HttpError(409, "A record with this name already exists at this level.");
@@ -65,7 +65,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
   switch (type) {
     case "departments":
       return json(
-        await prisma.department.findMany({
+        await db.department.findMany({
           where,
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           include: {
@@ -77,7 +77,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
       );
     case "sections":
       return json(
-        await prisma.employeeSection.findMany({
+        await db.employeeSection.findMany({
           where,
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           include: {
@@ -88,7 +88,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
       );
     case "subsections":
       return json(
-        await prisma.subsection.findMany({
+        await db.subsection.findMany({
           where,
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           include: {
@@ -99,7 +99,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
       );
     case "floors":
       return json(
-        await prisma.floor.findMany({
+        await db.floor.findMany({
           where,
           orderBy: [{ locationId: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
           include: {
@@ -123,13 +123,13 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     if (type === "departments") {
       const data = departmentSchema.parse(body);
       if (data.floorId) {
-        const floor = await prisma.floor.findUnique({ where: { id: data.floorId } });
+        const floor = await db.floor.findUnique({ where: { id: data.floorId } });
         if (!floor) throw new HttpError(422, "Selected floor does not exist", { floorId: "Selected floor does not exist" });
         if (data.storeId && floor.locationId !== data.storeId) {
           throw new HttpError(422, "Selected floor belongs to another store", { floorId: "Selected floor belongs to another store" });
         }
       }
-      created = await prisma.department.create({
+      created = await db.department.create({
         data: {
           name: data.name,
           nameKn: data.nameKn,
@@ -143,7 +143,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     } else if (type === "sections") {
       const data = sectionSchema.parse(body);
       if (!data.departmentId) throw new HttpError(422, "Select the parent department", { departmentId: "Select the parent department" });
-      created = await prisma.employeeSection.create({
+      created = await db.employeeSection.create({
         data: {
           name: data.name,
           nameKn: data.nameKn,
@@ -155,7 +155,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     } else if (type === "subsections") {
       const data = subsectionSchema.parse(body);
       if (!data.sectionId) throw new HttpError(422, "Select the parent section", { sectionId: "Select the parent section" });
-      created = await prisma.subsection.create({
+      created = await db.subsection.create({
         data: {
           name: data.name,
           nameKn: data.nameKn,
@@ -167,7 +167,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     } else {
       const data = floorSchema.parse(body);
       if (!data.locationId) throw new HttpError(422, "Select the store", { locationId: "Select the store" });
-      created = await prisma.floor.create({
+      created = await db.floor.create({
         data: {
           name: data.name,
           locationId: data.locationId,
@@ -177,7 +177,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
       });
     }
   } catch (error) {
-    prismaMessage(error);
+    dbMessage(error);
   }
 
   await writeAudit({
@@ -206,13 +206,13 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     if (type === "departments") {
       const data = departmentSchema.parse(body);
       if (data.floorId) {
-        const floor = await prisma.floor.findUnique({ where: { id: data.floorId } });
+        const floor = await db.floor.findUnique({ where: { id: data.floorId } });
         if (!floor) throw new HttpError(422, "Selected floor does not exist", { floorId: "Selected floor does not exist" });
         if (data.storeId && floor.locationId !== data.storeId) {
           throw new HttpError(422, "Selected floor belongs to another store", { floorId: "Selected floor belongs to another store" });
         }
       }
-      updated = await prisma.department.update({
+      updated = await db.department.update({
         where: { id },
         data: {
           name: data.name,
@@ -226,7 +226,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       });
     } else if (type === "sections") {
       const data = sectionSchema.parse(body);
-      updated = await prisma.employeeSection.update({
+      updated = await db.employeeSection.update({
         where: { id },
         data: {
           name: data.name,
@@ -238,7 +238,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       });
     } else if (type === "subsections") {
       const data = subsectionSchema.parse(body);
-      updated = await prisma.subsection.update({
+      updated = await db.subsection.update({
         where: { id },
         data: {
           name: data.name,
@@ -250,7 +250,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       });
     } else {
       const data = floorSchema.parse(body);
-      updated = await prisma.floor.update({
+      updated = await db.floor.update({
         where: { id },
         data: {
           name: data.name,
@@ -261,7 +261,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       });
     }
   } catch (error) {
-    prismaMessage(error);
+    dbMessage(error);
   }
 
   await writeAudit({
@@ -279,15 +279,15 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 /** Usage of the given sections and all of their subsections. */
 async function childUsage(sectionIds: number[]) {
   if (sectionIds.length === 0) return { employees: 0, registrations: 0, assignments: 0 };
-  const subsections = await prisma.subsection.findMany({ where: { sectionId: { in: sectionIds } }, select: { id: true } });
+  const subsections = await db.subsection.findMany({ where: { sectionId: { in: sectionIds } }, select: { id: true } });
   const subIds = subsections.map((s) => s.id);
   const where = {
     OR: [{ sectionId: { in: sectionIds } }, ...(subIds.length ? [{ subsectionId: { in: subIds } }] : [])],
   };
   const [employees, registrations, assignments] = await Promise.all([
-    prisma.employee.count({ where }),
-    prisma.employeeRegistration.count({ where }),
-    prisma.employeeDepartmentAssignment.count({ where }),
+    db.employee.count({ where }),
+    db.employeeRegistration.count({ where }),
+    db.employeeDepartmentAssignment.count({ where }),
   ]);
   return { employees, registrations, assignments };
 }
@@ -316,7 +316,7 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
 
   try {
     if (type === "departments") {
-      const department = await prisma.department.findUnique({
+      const department = await db.department.findUnique({
         where: { id },
         select: {
           name: true,
@@ -336,13 +336,13 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
         "transfer history entries": c.historyFrom + c.historyTo,
       });
       // Unused sections/subsections are removed together with the department.
-      await prisma.$transaction([
-        prisma.subsection.deleteMany({ where: { sectionId: { in: sectionIds } } }),
-        prisma.employeeSection.deleteMany({ where: { id: { in: sectionIds } } }),
-        prisma.department.delete({ where: { id } }),
+      await db.$transaction([
+        db.subsection.deleteMany({ where: { sectionId: { in: sectionIds } } }),
+        db.employeeSection.deleteMany({ where: { id: { in: sectionIds } } }),
+        db.department.delete({ where: { id } }),
       ]);
     } else if (type === "sections") {
-      const section = await prisma.employeeSection.findUnique({ where: { id }, select: { name: true } });
+      const section = await db.employeeSection.findUnique({ where: { id }, select: { name: true } });
       if (!section) throw new HttpError(404, "Section not found");
       name = section.name;
       const usage = await childUsage([id]);
@@ -352,12 +352,12 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
         "current assignments": usage.assignments,
       });
       // Unused subsections are removed together with the section.
-      await prisma.$transaction([
-        prisma.subsection.deleteMany({ where: { sectionId: id } }),
-        prisma.employeeSection.delete({ where: { id } }),
+      await db.$transaction([
+        db.subsection.deleteMany({ where: { sectionId: id } }),
+        db.employeeSection.delete({ where: { id } }),
       ]);
     } else if (type === "subsections") {
-      const subsection = await prisma.subsection.findUnique({
+      const subsection = await db.subsection.findUnique({
         where: { id },
         include: { _count: { select: { employees: true, registrations: true } } },
       });
@@ -366,9 +366,9 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
       if (subsection._count.employees || subsection._count.registrations) {
         throw new HttpError(409, "This subsection is in use. Deactivate it instead of deleting.", { reason: "in_use" });
       }
-      await prisma.subsection.delete({ where: { id } });
+      await db.subsection.delete({ where: { id } });
     } else {
-      const floor = await prisma.floor.findUnique({
+      const floor = await db.floor.findUnique({
         where: { id },
         include: { _count: { select: { employees: true, registrations: true, departments: true } } },
       });
@@ -377,10 +377,10 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
       if (floor._count.employees || floor._count.registrations || floor._count.departments) {
         throw new HttpError(409, "This floor is in use. Deactivate it instead of deleting.", { reason: "in_use" });
       }
-      await prisma.floor.delete({ where: { id } });
+      await db.floor.delete({ where: { id } });
     }
   } catch (error) {
-    prismaMessage(error);
+    dbMessage(error);
   }
 
   await writeAudit({

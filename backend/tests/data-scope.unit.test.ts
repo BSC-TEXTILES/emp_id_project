@@ -9,7 +9,7 @@ import {
 
 vi.mock("../lib/auth", () => ({ getSessionUser: async () => null, can: () => false }));
 const findUnique = vi.fn();
-vi.mock("../lib/db", () => ({ prisma: { employee: { findUnique: (...a: unknown[]) => findUnique(...a) } } }));
+vi.mock("../lib/db", () => ({ db: { employee: { findUnique: (...a: unknown[]) => findUnique(...a) } } }));
 const { assertEmployeeIdInScope, narrow } = await import("../lib/scope");
 
 const make = (over: Partial<Parameters<typeof resolveDataScope>[0]> = {}, employeeId: number | null = null): ScopeHolder & Record<string, unknown> => ({

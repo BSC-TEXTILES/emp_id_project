@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { canSection, requireSection } from "../../../lib/section-guard";
 import crypto from "crypto";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
 import { saveUploadedFile, ALLOWED_DOC_TYPES, deleteStoredFile } from "../../../lib/storage";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
@@ -12,12 +12,12 @@ export const GET = handler(async (req: NextRequest, ctx) => {
   requireSection(user, "documents");
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, locationId: true } });
+  const employee = await db.employee.findUnique({ where: { id: employeeId }, select: { id: true, locationId: true } });
   if (!employee) throw new HttpError(404, "Employee not found");
   await assertEmployeeIdInScope(user, employee.id);
 
   const includeHistory = req.nextUrl.searchParams.get("history") === "1";
-  const documents = await prisma.employeeDocument.findMany({
+  const documents = await db.employeeDocument.findMany({
     where: { employeeId, ...(includeHistory ? {} : { isCurrent: true }) },
     orderBy: [{ uploadedAt: "desc" }],
     include: {
@@ -35,7 +35,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   requireSection(user, "documents");
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
+  const employee = await db.employee.findUnique({ where: { id: employeeId } });
   if (!employee) throw new HttpError(404, "Employee not found");
   await assertEmployeeIdInScope(user, employee.id);
 
@@ -48,7 +48,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   if (!(file instanceof File)) throw new HttpError(422, "Select a document to upload", { file: "Select a document to upload" });
   if (title.length < 2) throw new HttpError(422, "Document title is required", { title: "Document title is required" });
   if (title.length > 160) throw new HttpError(422, "Document title is too long");
-  const category = await prisma.documentCategory.findUnique({ where: { id: categoryId } });
+  const category = await db.documentCategory.findUnique({ where: { id: categoryId } });
   if (!category) throw new HttpError(422, "Select a document category", { categoryId: "Select a document category" });
 
   const stored = await saveUploadedFile(file, {
@@ -57,12 +57,12 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   });
 
   try {
-    const existing = await prisma.employeeDocument.findFirst({
+    const existing = await db.employeeDocument.findFirst({
       where: { employeeId, categoryId, title, isCurrent: true },
       orderBy: { version: "desc" },
     });
 
-    const document = await prisma.$transaction(async (tx) => {
+    const document = await db.$transaction(async (tx) => {
       if (existing) {
         await tx.employeeDocument.update({
           where: { id: existing.id },

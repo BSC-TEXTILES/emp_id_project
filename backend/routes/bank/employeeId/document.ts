@@ -1,7 +1,7 @@
 import { assertEmployeeIdInScope } from "../../../lib/scope";
 import { requireSection } from "../../../lib/section-guard";
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
 import { saveUploadedFile, ALLOWED_DOC_TYPES } from "../../../lib/storage";
 
@@ -12,7 +12,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
   const employeeId = Number(params.employeeId);
   await assertEmployeeIdInScope(user, employeeId);
 
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
+  const employee = await db.employee.findUnique({ where: { id: employeeId } });
   if (!employee) throw new HttpError(404, "Employee not found");
 
   const form = await req.formData();
@@ -24,14 +24,14 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
   const type = ((form.get("type") as string) || "PASSBOOK").toUpperCase();
   const catCode = type === "PASSBOOK" ? "BANK_PASSBOOK" : "BANK_CANCELLED_CHEQUE";
 
-  let category = await prisma.documentCategory.findFirst({
+  let category = await db.documentCategory.findFirst({
     where: {
       OR: [{ code: catCode }, { name: type === "PASSBOOK" ? "Bank Passbook" : "Cancelled Cheque" }],
     },
   });
 
   if (!category) {
-    category = await prisma.documentCategory.create({
+    category = await db.documentCategory.create({
       data: {
         group: "BANK",
         code: catCode,
@@ -46,7 +46,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
     allowed: ALLOWED_DOC_TYPES,
   });
 
-  const doc = await prisma.employeeDocument.create({
+  const doc = await db.employeeDocument.create({
     data: {
       employeeId,
       categoryId: category.id,
@@ -66,12 +66,12 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
   });
 
   if (type === "PASSBOOK") {
-    await prisma.employeeBankDetail.updateMany({
+    await db.employeeBankDetail.updateMany({
       where: { employeeId },
       data: { passbookDocumentId: doc.id },
     });
   } else {
-    await prisma.employeeBankDetail.updateMany({
+    await db.employeeBankDetail.updateMany({
       where: { employeeId },
       data: { chequeDocumentId: doc.id },
     });

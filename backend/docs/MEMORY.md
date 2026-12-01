@@ -9,42 +9,40 @@ Operational notes for maintainers and future agent sessions. This file records *
 - MySQL binaries: `/c/Program Files/MySQL/MySQL Server 8.0/bin/`.
 - App database user: `bsc_app` (password in `.env`; never commit it).
 - Production server used for testing: `npm start` on `127.0.0.1:3000` (Next.js standalone process). `npm run dev` also uses port 3000.
-- Prisma client must be regenerated when the server is **not** running, because Windows locks `query_engine-windows.dll.node`.
+- The database layer is plain `mysql2/promise` (`backend/database/connection.ts` and `mysql-client.ts`); there is no schema code-generation step.
 
 ## Commands
 
 ```bash
 npm run dev / build / start
-npx prisma migrate dev --name <name>     # interactive; requires a TTY
-npx prisma migrate deploy                # applies migrations
-npx prisma generate
+npm run db:migrate                       # apply pending SQL migrations
 npm run db:seed                          # idempotent; also seeds catalogue + translations
 npm run db:catalog                       # catalogue only
+npm run db:setup                         # migrations + seed (also runs automatically during build)
 npm test                                 # requires a running server on 127.0.0.1:3000
 npm run lint                             # ESLint 9 flat config (eslint.config.mjs)
 npx tsc --noEmit
 ```
 
-Prisma CLI settings (schema path, migrations directory, seed command) live in `prisma.config.ts`, which imports `dotenv/config` so `.env` is loaded. Do not add a `prisma` key back to `package.json` (deprecated in Prisma 6, removed in Prisma 7).
-
-When `prisma migrate dev` cannot run non-interactively, generate SQL with:
-
-```bash
-npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --script
-```
-
-then place it in `prisma/migrations/<timestamp>_<name>/migration.sql` and run `prisma migrate deploy`.
+Migrations are plain `.sql` files in `backend/database/migrations/`, applied in filename order by `backend/database/migrate.ts`. Applied filenames are recorded in the `schema_migrations` table. To change the schema, add the next numbered file (for example `010_<name>.sql`); never edit or rename a migration that has already been applied.
 
 ## Migrations
 
 | Migration | Contents |
 | --- | --- |
-| `20261130014014_init` | Original 25-table schema |
-| `20261130120000_org_addresses_i18n` | Floors, subsections, department store/floor/nameKn/code, structured twin addresses, `sameAsPermanent`, assignment snapshot + history, `users.language`, `translations` |
+| `001_baseline.sql` | Initial schema: roles, users, sessions, employees, registrations, documents, QR, audits, masters, settings |
+| `002_loans.sql` | Loans, installments, loan audit events and loan documents |
+| `003_birthday_management.sql` | Birthday notifications and wishes |
+| `004_registration_documents_additional_info.sql` | Registration documents plus additional registration/profile fields |
+| `005_rbac_teams_module_access.sql` | Teams and role/team/user module access |
+| `006_deletion_management.sql` | Deletion audit fields and delete grants |
+| `007_user_data_scope.sql` | Per-user record-level data scopes |
+| `008_profile_sections_download_print.sql` | Section-level profile access and download/print grants |
+| `009_refresh_tokens.sql` | Persistent refresh-token rotation |
 
 ## Schema facts
 
-- 30 application tables (31 including `_prisma_migrations`).
+- 30 application tables; applied migrations are tracked in `schema_migrations`.
 - `Employee.registrationId` exists but remains unused/null; the profile displays `registration.referenceNo`.
 - Legacy address columns (`currentAddress`, `permanentAddress`, `state`, `district`, `pincode`) are composed from structured addresses by `resolveAddressPayload()`.
 - Department assignments are snapshots in `employee_department_assignments` (unique `employeeId`) plus `department_assignment_history` (denormalised `fromPath`/`toPath`).
@@ -54,7 +52,7 @@ then place it in `prisma/migrations/<timestamp>_<name>/migration.sql` and run `p
 ## Application conventions
 
 - Every API route uses `handler()` from `src/lib/http.ts` (CSRF/origin, error mapping, no-store) and `requireApiUser(permission)`.
-- Permission keys are seeded in `prisma/seed.ts`; roles: `SUPER_ADMIN`, `HR_ADMIN`, `HR_EXECUTIVE`, `LOCATION_MANAGER`.
+- Permission keys are seeded in `database/seeds/seed.ts`; roles: `SUPER_ADMIN`, `HR_ADMIN`, `HR_EXECUTIVE`, `LOCATION_MANAGER`.
 - Master-data permission is `masters.manage`; the organisation module and its API use it.
 - Employee transfers use `POST /api/employees/:id/transfer` and require `employees.edit`.
 - Places proxy endpoints are public but rate limited (registration is public).
@@ -76,5 +74,5 @@ then place it in `prisma/migrations/<timestamp>_<name>/migration.sql` and run `p
 - Full-app Kannada coverage is partial (core chrome, login, registration, dashboard title, organisation module).
 - Rate limiting and Places cache are in-process.
 - `APP_SECRET` rotation breaks existing encrypted Aadhaar/PAN/bank data.
-- Do not run `prisma migrate reset` — it would delete real data.
+- Never drop the database or delete rows from `schema_migrations` on a live system; take a backup first and add new additive migrations instead.
 - The catalogue seed updates only missing Kannada names/sort orders; it does not rename existing departments.

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../lib/http";
 import {employeeWhereFor, assertEmployeeIdInScope} from "../../lib/scope";
 import { createQrToken } from "../../lib/qr";
@@ -26,7 +26,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     ];
   }
 
-  const employees = await prisma.employee.findMany({
+  const employees = await db.employee.findMany({
     where,
     select: { id: true, employeeCode: true, fullName: true, locationId: true },
     take: 1000,
@@ -44,7 +44,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
       await assertEmployeeIdInScope(user, emp.id);
       
       // Check if already has active QR
-      const existing = await prisma.employeeQrToken.findFirst({
+      const existing = await db.employeeQrToken.findFirst({
         where: { employeeId: emp.id, isActive: true },
       });
       

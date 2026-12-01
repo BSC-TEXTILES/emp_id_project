@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { can } from "../../../lib/auth";
 import { canSection, requireSection } from "../../../lib/section-guard";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, HttpError } from "../../../lib/http";
 import { readStoredFile } from "../../../lib/storage";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
@@ -10,7 +10,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("documents.view");
   requireSection(user, "documents");
   const { id } = await ctx.params;
-  const document = await prisma.employeeDocument.findUnique({
+  const document = await db.employeeDocument.findUnique({
     where: { id: Number(id) },
     include: { employee: { select: { id: true, employeeCode: true, locationId: true, fullName: true } } },
   });

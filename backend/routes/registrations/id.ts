@@ -2,7 +2,7 @@ import { assertRegistrationInScope } from "../../lib/scope";
 import { deleteRegistration, parseId, requireDeleteUser } from "../../lib/deletion";
 import { broadcast } from "../../lib/realtime";
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
 import { reviewRegistrationSchema } from "../../lib/validation";
 import { reviewRegistration } from "../../lib/services/registration";
@@ -12,7 +12,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await requireApiUser("registrations.view");
   const { id } = await ctx.params;
   await assertRegistrationInScope(user, Number(id));
-  const registration = await prisma.employeeRegistration.findUnique({
+  const registration = await db.employeeRegistration.findUnique({
     where: { id: Number(id) },
     include: {
       department: true,

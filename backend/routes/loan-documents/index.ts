@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { can } from "../../lib/auth";
 import { handler, requireApiUser, HttpError, json } from "../../lib/http";
 import { assertEmployeeIdInScope, employeeWhereFor } from "../../lib/scope";
@@ -13,13 +13,13 @@ export const GET=handler(async req=>{
  const managed=can(user,"loan_documents.view");
  if(!managed&&!can(user,"employee.self_service"))throw new HttpError(403,"Document access is not permitted");
  const where=employeeWhereFor(user);
- if(!managed){const account=await prisma.user.findUnique({where:{id:user.id},select:{employee:{select:{id:true}}}});where.id=account?.employee?.id??-1;}
+ if(!managed){const account=await db.user.findUnique({where:{id:user.id},select:{employee:{select:{id:true}}}});where.id=account?.employee?.id??-1;}
 
  if (req.nextUrl.searchParams.get('format') === 'xlsx') {
   if (!managed) throw new HttpError(403, 'Exporting the loan document register requires loan document access');
   const q = req.nextUrl.searchParams.get('q')?.trim();
   const exportArchived = req.nextUrl.searchParams.get('archived') === '1';
-  const documents = await prisma.loanDocument.findMany({
+  const documents = await db.loanDocument.findMany({
     where: {
       ...(exportArchived ? { deletedAt: { not: null } } : { deletedAt: null }),
       loan: { employee: where, ...(q ? { OR: [{ reference: { contains: q } }, { employee: { fullName: { contains: q } } }, { employee: { employeeCode: { contains: q } } }] } : {}) },
@@ -100,7 +100,7 @@ export const GET=handler(async req=>{
  const showArchived = req.nextUrl.searchParams.get('archived') === '1' && managed;
  if(id){
   const historyRequested = req.nextUrl.searchParams.get('history') === '1';
-  const document=await prisma.loanDocument.findFirst({
+  const document=await db.loanDocument.findFirst({
     where:{id:positive.parse(id),...(showArchived?{}:{deletedAt:null}),loan:{employee:where},...(!managed?{status:'APPROVED'}:{})},
     include:{
       versions:{orderBy:{version:'desc'}},
@@ -111,7 +111,7 @@ export const GET=handler(async req=>{
 
   if(historyRequested) {
     const uploaderIds = [...new Set(document.versions.map((v: any) => v.uploadedById))];
-    const uploaders = await prisma.user.findMany({ where: { id: { in: uploaderIds } }, select: { id: true, name: true, role: { select: { code: true } } } });
+    const uploaders = await db.user.findMany({ where: { id: { in: uploaderIds } }, select: { id: true, name: true, role: { select: { code: true } } } });
     const uploaderMap = new Map(uploaders.map(u => [u.id, { name: u.name, roleCode: u.role?.code ?? "USER" }]));
     const versionHistory = document.versions.map((v: any) => ({
       version: v.version,
@@ -130,11 +130,11 @@ export const GET=handler(async req=>{
   if(!version)throw new HttpError(404,'Version not found');
   const {buffer}=await readStoredFile(version.path);
   const isDownload = req.nextUrl.searchParams.get('download')==='1';
-  await prisma.loanAuditEvent.create({data:{loanId:document.loanId,actorId:user.id,action:isDownload?'DOCUMENT_DOWNLOADED':'DOCUMENT_READ',details:{documentId:document.id,version:version.version}}});
+  await db.loanAuditEvent.create({data:{loanId:document.loanId,actorId:user.id,action:isDownload?'DOCUMENT_DOWNLOADED':'DOCUMENT_READ',details:{documentId:document.id,version:version.version}}});
   return new Response(new Uint8Array(buffer),{headers:{'Content-Type':version.mimeType,'Content-Disposition':`${isDownload?'attachment':'inline'}; filename="loan-document-${document.id}-v${version.version}"`,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
  }
  const q=req.nextUrl.searchParams.get('q')?.trim();
- const documents=await prisma.loanDocument.findMany({
+ const documents=await db.loanDocument.findMany({
    where:{
      ...(showArchived?{deletedAt:{not:null}}:{deletedAt:null}),
      loan:{employee:where,...(q?{OR:[{reference:{contains:q}},{employee:{fullName:{contains:q}}},{employee:{employeeCode:{contains:q}}}]}:{})},
@@ -150,14 +150,14 @@ export const POST=handler(async req=>{
  const user=await requireApiUser('loan_documents.upload');
  const form=await req.formData();
  const loanId=positive.parse(form.get('loanId'));
- const loan=await prisma.loan.findUnique({where:{id:loanId},select:{employeeId:true}});
+ const loan=await db.loan.findUnique({where:{id:loanId},select:{employeeId:true}});
  if(!loan)throw new HttpError(404,'Loan not found');
  await assertEmployeeIdInScope(user,loan.employeeId);
  const metadata=z.object({name:z.string().trim().min(1).max(200),category:z.string().trim().min(1).max(80),remarks:z.string().max(2000)}).parse({name:form.get('name'),category:form.get('category'),remarks:form.get('remarks')??''});
  const file=form.get('file');if(!(file instanceof File))throw new HttpError(422,'Select a file');
  const stored=await saveUploadedFile(file,{folder:`loans/${loanId}`,allowed:ALLOWED_DOC_TYPES});
  try {
-  const document=await prisma.$transaction(async tx=>{
+  const document=await db.$transaction(async tx=>{
    const replacement=form.get('documentId');
    let id:number,version=1;
    if(replacement){
@@ -190,10 +190,10 @@ export const PATCH=handler(async req=>{
    input.action==='EDIT_METADATA' ? 'loan_documents.upload' :
    'loan_documents.approve'
  );
- const document=await prisma.loanDocument.findFirst({where:{id:input.id},include:{loan:{select:{employeeId:true}}}});
+ const document=await db.loanDocument.findFirst({where:{id:input.id},include:{loan:{select:{employeeId:true}}}});
  if(!document)throw new HttpError(404,'Document not found');
  await assertEmployeeIdInScope(user,document.loan.employeeId);
- await prisma.$transaction(async tx=>{
+ await db.$transaction(async tx=>{
   await tx.$queryRaw`SELECT id FROM loan_documents WHERE id = ${document.id} FOR UPDATE`;
   const current=await tx.loanDocument.findUniqueOrThrow({where:{id:document.id},include:{versions:{orderBy:{version:'desc'},take:1}}});
   if(input.expectedVersion && current.versions[0]?.version!==input.expectedVersion) {

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
 
 export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
@@ -14,7 +14,7 @@ export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Rec
     throw new HttpError(400, "Status must be VERIFIED or REJECTED");
   }
 
-  const updated = await prisma.employeeBankDetail.update({
+  const updated = await db.employeeBankDetail.update({
     where: { employeeId },
     data: {
       verificationStatus: status,

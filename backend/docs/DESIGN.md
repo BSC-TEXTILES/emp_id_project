@@ -85,7 +85,7 @@ Changing a parent (store/department/section) clears the stale child unless a new
 
 ## 4. Performance choices
 
-- Four parallel Prisma queries build the full hierarchy with employee counts; no per-department queries.
+- Four parallel database queries build the full hierarchy with employee counts; no per-department queries.
 - Places autocomplete/details responses cached for 10 minutes (bounded to 500 entries) and requests debounced client-side.
 - Translation dictionaries resolved once per request (`React.cache`) and merged with a single query.
 - List endpoints retain server-side pagination.

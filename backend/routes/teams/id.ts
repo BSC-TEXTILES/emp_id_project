@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
 import { writeAudit } from "../../lib/audit";
 import { applyTeamDetails, teamSchema } from "../teams";
@@ -7,15 +7,15 @@ import { applyTeamDetails, teamSchema } from "../teams";
 export const PATCH = handler(async (req: NextRequest, ctx) => {
   const actor = await requireApiUser("teams.manage");
   const { id } = await ctx.params;
-  const team = await prisma.team.findUnique({ where: { id: Number(id) } });
+  const team = await db.team.findUnique({ where: { id: Number(id) } });
   if (!team) throw new HttpError(404, "Team not found");
 
   const body = await parseJson(req);
   const data = teamSchema.partial().parse(body);
-  if (data.name && data.name !== team.name && (await prisma.team.findUnique({ where: { name: data.name } }))) {
+  if (data.name && data.name !== team.name && (await db.team.findUnique({ where: { name: data.name } }))) {
     throw new HttpError(409, "A team with this name already exists");
   }
-  await prisma.team.update({
+  await db.team.update({
     where: { id: team.id },
     data: { name: data.name, description: data.description, managerId: data.managerId, isActive: data.isActive },
   });
@@ -47,10 +47,10 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 export const DELETE = handler(async (req: NextRequest, ctx) => {
   const actor = await requireApiUser("teams.manage");
   const { id } = await ctx.params;
-  const team = await prisma.team.findUnique({ where: { id: Number(id) }, include: { _count: { select: { members: true } } } });
+  const team = await db.team.findUnique({ where: { id: Number(id) }, include: { _count: { select: { members: true } } } });
   if (!team) throw new HttpError(404, "Team not found");
   // Members simply lose the team's access (teamId is set to null by the foreign key).
-  await prisma.team.delete({ where: { id: team.id } });
+  await db.team.delete({ where: { id: team.id } });
   await writeAudit({
     actorId: actor.id,
     actorName: actor.name,

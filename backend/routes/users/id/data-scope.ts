@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../../lib/http";
 import { writeAudit } from "../../../lib/audit";
 import { assertCanManageUser } from "../../../lib/access";
@@ -27,7 +27,7 @@ const bodySchema = z.object({
 });
 
 async function loadScope(userId: number) {
-  const user = await prisma.user.findUnique({
+  const user = await db.user.findUnique({
     where: { id: userId },
     select: {
       id: true,
@@ -48,7 +48,7 @@ async function loadScope(userId: number) {
     rows: user.dataScopes,
   });
   const selected = resolved.scopeEmployeeIds.length
-    ? await prisma.employee.findMany({
+    ? await db.employee.findMany({
         where: { id: { in: resolved.scopeEmployeeIds } },
         select: { id: true, employeeCode: true, fullName: true },
         orderBy: { employeeCode: "asc" },
@@ -62,8 +62,8 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   const { id } = await ctx.params;
   const { user, resolved, selected } = await loadScope(parseId(id, "user"));
   const [locations, departments] = await Promise.all([
-    prisma.location.findMany({ orderBy: { name: "asc" }, select: { id: true, code: true, name: true, isActive: true } }),
-    prisma.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, storeId: true, isActive: true } }),
+    db.location.findMany({ orderBy: { name: "asc" }, select: { id: true, code: true, name: true, isActive: true } }),
+    db.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, storeId: true, isActive: true } }),
   ]);
   return json({
     userId: user.id,
@@ -101,7 +101,7 @@ async function assertCanDelegateScope(
   }
   const employees = [...new Set([...target.employeeIds, ...(target.employeeId ? [target.employeeId] : [])])];
   if (employees.length && actor.restricted) {
-    const visible = await prisma.employee.count({ where: { AND: [{ id: { in: employees } }, employeeWhereFor(actor)] } });
+    const visible = await db.employee.count({ where: { AND: [{ id: { in: employees } }, employeeWhereFor(actor)] } });
     if (visible !== employees.length) throw new HttpError(403, "You can only assign employees you have access to");
   }
 }
@@ -112,7 +112,7 @@ export const PUT = handler(async (req: NextRequest, ctx) => {
   const userId = parseId(id, "user");
   if (userId === actor.id) throw new HttpError(403, "You cannot change your own data access");
 
-  const target = await prisma.user.findUnique({
+  const target = await db.user.findUnique({
     where: { id: userId },
     select: { id: true, name: true, locationId: true, employeeId: true, role: { select: { code: true } } },
   });
@@ -132,23 +132,23 @@ export const PUT = handler(async (req: NextRequest, ctx) => {
 
   // Every referenced id must exist.
   const [locCount, deptCount, empCount] = await Promise.all([
-    prisma.location.count({ where: { id: { in: locationIds } } }),
-    prisma.department.count({ where: { id: { in: departmentIds } } }),
-    prisma.employee.count({ where: { id: { in: [...employeeIds, ...(employeeId ? [employeeId] : [])] } } }),
+    db.location.count({ where: { id: { in: locationIds } } }),
+    db.department.count({ where: { id: { in: departmentIds } } }),
+    db.employee.count({ where: { id: { in: [...employeeIds, ...(employeeId ? [employeeId] : [])] } } }),
   ]);
   if (locCount !== locationIds.length) throw new HttpError(422, "Unknown location selected");
   if (deptCount !== departmentIds.length) throw new HttpError(422, "Unknown department selected");
   if (empCount !== new Set([...employeeIds, ...(employeeId ? [employeeId] : [])]).size) throw new HttpError(422, "Unknown employee selected");
 
   if (employeeId && employeeId !== target.employeeId) {
-    const taken = await prisma.user.findFirst({ where: { employeeId, NOT: { id: userId } }, select: { name: true } });
+    const taken = await db.user.findFirst({ where: { employeeId, NOT: { id: userId } }, select: { name: true } });
     if (taken) throw new HttpError(409, `That employee is already linked to the login of ${taken.name}`);
   }
 
   const effectiveLocations = [...new Set([...(target.locationId != null ? [target.locationId] : []), ...locationIds])];
   await assertCanDelegateScope(actor, { dataScope: body.dataScope, locations: effectiveLocations, departmentIds, employeeIds, employeeId });
 
-  await prisma.$transaction(async (tx) => {
+  await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { dataScope: body.dataScope, employeeId } });
     await tx.userDataScope.deleteMany({ where: { userId } });
     const rows = [

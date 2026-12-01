@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { UsersManager } from "@/components/users/users-manager";
 import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
 
@@ -11,7 +11,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const user = await requirePageUser("users.manage");
 
   const [users, roles, teams, locations, departments] = await Promise.all([
-    prisma.user.findMany({
+    db.user.findMany({
       orderBy: { name: "asc" },
       select: {
         id: true,
@@ -28,10 +28,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         _count: { select: { moduleAccess: true } },
       },
     }),
-    prisma.role.findMany({ orderBy: { name: "asc" }, select: { id: true, code: true, name: true, moduleAccess: { select: { grant: true } } } }),
-    prisma.team.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, moduleAccess: { select: { grant: true } } } }),
-    prisma.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.role.findMany({ orderBy: { name: "asc" }, select: { id: true, code: true, name: true, moduleAccess: { select: { grant: true } } } }),
+    db.team.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, moduleAccess: { select: { grant: true } } } }),
+    db.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   return (

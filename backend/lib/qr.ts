@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
-import type { DbTypes as Prisma } from "../database/types";
-import { prisma } from "./db";
+import type { DbTypes } from "../database/types";
+import { db } from "./db";
 import { randomToken } from "./crypto";
 import { HttpError } from "./http";
 
@@ -15,7 +15,7 @@ export function qrVerifyUrl(token: string): string {
 export async function createQrToken(
   employeeId: number,
   createdById: number | null,
-  tx: Prisma.TransactionClient = prisma,
+  tx: DbTypes.TransactionClient = db,
 ) {
   // Revoke any active token so only one QR is valid at a time.
   await tx.employeeQrToken.updateMany({
@@ -47,7 +47,7 @@ export async function generateQrDataUrl(text: string, size = 320): Promise<strin
 }
 
 export async function resolveQrToken(token: string) {
-  const record = await prisma.employeeQrToken.findUnique({
+  const record = await db.employeeQrToken.findUnique({
     where: { token },
     include: { employee: true },
   });

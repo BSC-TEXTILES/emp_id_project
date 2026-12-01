@@ -1,6 +1,6 @@
-import type { DbTypes as Prisma } from "@bsc/backend/database/types";
+import type { DbTypes } from "@bsc/backend/database/types";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { narrow, registrationWhereFor } from "@bsc/backend/lib/scope";
 import { RegistrationTable } from "@/components/registrations/registration-table";
 
@@ -24,7 +24,7 @@ export default async function RegistrationsPage({
   const page = Math.max(1, Number(get("page") || 1));
   const pageSize = 20;
 
-  const where: Prisma.EmployeeRegistrationWhereInput = {};
+  const where: DbTypes.EmployeeRegistrationWhereInput = {};
   if (status) where.statusCode = status;
   if (locationId) where.locationId = Number(locationId);
   narrow(where, registrationWhereFor(user));
@@ -45,7 +45,7 @@ export default async function RegistrationsPage({
   }
 
   const [rows, total, locations, departments] = await Promise.all([
-    prisma.employeeRegistration.findMany({
+    db.employeeRegistration.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
@@ -63,9 +63,9 @@ export default async function RegistrationsPage({
         designation: { select: { name: true } },
       },
     }),
-    prisma.employeeRegistration.count({ where }),
-    prisma.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.employeeRegistration.count({ where }),
+    db.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   return (

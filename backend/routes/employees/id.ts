@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
 import {assertEmployeeIdInScope} from "../../lib/scope";
 import { employeeUpdateSchema } from "../../lib/validation";
@@ -15,7 +15,7 @@ import { calculateWorkExperience } from "../../lib/work-experience";
 export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.view");
   const { id } = await ctx.params;
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: Number(id) },
     include: {
       department: true,
@@ -55,7 +55,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.edit");
   const { id } = await ctx.params;
   const employeeId = Number(id);
-  const existing = await prisma.employee.findUnique({
+  const existing = await db.employee.findUnique({
     where: { id: employeeId },
     include: {
       department: { select: { name: true } },
@@ -74,7 +74,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const data = employeeUpdateSchema.parse(body);
 
   if (data.mobile) {
-    const clash = await prisma.employee.findFirst({
+    const clash = await db.employee.findFirst({
       where: { mobile: data.mobile.replace(/^\+91[-]?/, ""), NOT: { id: employeeId } },
       select: { employeeCode: true },
     });
@@ -84,7 +84,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   let codeChanged = false;
   let newEmployeeCode = existing.employeeCode;
   if (data.employeeCode && data.employeeCode !== existing.employeeCode) {
-    const codeClash = await prisma.employee.findUnique({
+    const codeClash = await db.employee.findUnique({
       where: { employeeCode: data.employeeCode },
       select: { id: true, fullName: true },
     });
@@ -135,14 +135,14 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 
   const fromPath = [existing.department?.name, existing.section?.name, existing.subsection?.name].filter(Boolean).join(" › ") || "Unassigned";
   const [toDepartment, toSection, toSubsection, toFloor] = await Promise.all([
-    assignment.departmentId ? prisma.department.findUnique({ where: { id: assignment.departmentId }, select: { name: true } }) : null,
-    assignment.sectionId ? prisma.employeeSection.findUnique({ where: { id: assignment.sectionId }, select: { name: true } }) : null,
-    assignment.subsectionId ? prisma.subsection.findUnique({ where: { id: assignment.subsectionId }, select: { name: true } }) : null,
-    assignment.floorId ? prisma.floor.findUnique({ where: { id: assignment.floorId }, select: { name: true } }) : null,
+    assignment.departmentId ? db.department.findUnique({ where: { id: assignment.departmentId }, select: { name: true } }) : null,
+    assignment.sectionId ? db.employeeSection.findUnique({ where: { id: assignment.sectionId }, select: { name: true } }) : null,
+    assignment.subsectionId ? db.subsection.findUnique({ where: { id: assignment.subsectionId }, select: { name: true } }) : null,
+    assignment.floorId ? db.floor.findUnique({ where: { id: assignment.floorId }, select: { name: true } }) : null,
   ]);
   const toPath = [toDepartment?.name, toSection?.name, toSubsection?.name].filter(Boolean).join(" › ") || "Unassigned";
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId} FOR UPDATE`;
 
     const employee = await tx.employee.update({
@@ -292,7 +292,7 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   const employeeId = parseId(id, "employee");
   const user = await requireDeleteUser(req, "employees.delete", { entity: "employee", entityId: employeeId });
 
-  const scoped = await prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, locationId: true } });
+  const scoped = await db.employee.findUnique({ where: { id: employeeId }, select: { id: true, locationId: true } });
   if (!scoped) throw new HttpError(404, "Employee not found or already deleted");
   await assertEmployeeIdInScope(user, scoped.id);
 

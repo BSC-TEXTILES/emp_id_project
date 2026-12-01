@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { prisma } from "../db";
+import { db } from "../db";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, type Locale } from "./config";
 import { en, kn, type MessageKey } from "./dictionary";
 
@@ -14,7 +14,7 @@ export const getLocale = cache(async (): Promise<Locale> => {
 export const getDictionary = cache(async (locale: Locale): Promise<Record<string, string>> => {
   const base: Record<string, string> = locale === "kn" ? { ...kn } : { ...en };
   try {
-    const rows = await prisma.translation.findMany({ where: { locale }, select: { key: true, value: true } });
+    const rows = await db.translation.findMany({ where: { locale }, select: { key: true, value: true } });
     for (const row of rows) base[row.key] = row.value;
   } catch {
     // Translation table may not exist before migrations; static values still work.

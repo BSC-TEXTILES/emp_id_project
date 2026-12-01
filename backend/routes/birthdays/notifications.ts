@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, HttpError } from "../../lib/http";
 import { employeeWhereFor } from "../../lib/scope";
 import {
@@ -26,7 +26,7 @@ export const POST = handler(async (req: NextRequest) => {
   today.setHours(0, 0, 0, 0);
 
   // Get all active employees with birthdays today (no location scoping for super admin)
-  const allUsers = await prisma.user.findMany({
+  const allUsers = await db.user.findMany({
     where: { status: "ACTIVE" },
     select: { id: true, locationId: true, role: { select: { code: true } } },
   });
@@ -89,7 +89,7 @@ export const POST = handler(async (req: NextRequest) => {
         );
 
         // Also create individual notifications for each recipient
-        await prisma.notification.createMany({
+        await db.notification.createMany({
           data: recipients.map((recipientId) => ({
             userId: recipientId,
             type: "BIRTHDAY",
@@ -135,7 +135,7 @@ export const GET = handler(async (req: NextRequest) => {
   if (user.restricted) where.employee = { is: employeeWhereFor(user) };
 
   const [notifications, total] = await Promise.all([
-    prisma.birthdayNotification.findMany({
+    db.birthdayNotification.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
@@ -144,7 +144,7 @@ export const GET = handler(async (req: NextRequest) => {
         employee: { select: { id: true, employeeCode: true, fullName: true, photoPath: true } },
       },
     }),
-    prisma.birthdayNotification.count({ where }),
+    db.birthdayNotification.count({ where }),
   ]);
 
   return json({ notifications, total, page, pageSize });

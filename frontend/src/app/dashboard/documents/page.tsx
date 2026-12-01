@@ -1,8 +1,8 @@
-import type { DbTypes as Prisma } from "@bsc/backend/database/types";
+import type { DbTypes } from "@bsc/backend/database/types";
 import { sectionAccess } from "@bsc/backend/lib/sections";
 import { redirect } from "next/navigation";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor } from "@bsc/backend/lib/scope";
 import { DocumentBrowser } from "@/components/documents/document-browser";
 
@@ -23,7 +23,7 @@ export default async function DocumentsPage({
   const page = Math.max(1, Number(get("page") || 1));
   const pageSize = 25;
 
-  const where: Prisma.EmployeeDocumentWhereInput = {
+  const where: DbTypes.EmployeeDocumentWhereInput = {
     isCurrent: true,
     employee: { is: employeeWhereFor(user) },
   };
@@ -37,7 +37,7 @@ export default async function DocumentsPage({
   }
 
   const [rows, total, categories] = await Promise.all([
-    prisma.employeeDocument.findMany({
+    db.employeeDocument.findMany({
       where,
       orderBy: { uploadedAt: "desc" },
       skip: (page - 1) * pageSize,
@@ -48,8 +48,8 @@ export default async function DocumentsPage({
         uploadedBy: { select: { name: true } },
       },
     }),
-    prisma.employeeDocument.count({ where }),
-    prisma.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+    db.employeeDocument.count({ where }),
+    db.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
   ]);
 
   return (

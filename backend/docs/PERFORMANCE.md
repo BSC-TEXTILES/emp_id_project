@@ -38,7 +38,7 @@ A true before/after comparison was not possible: the pre-enhancement build had n
 
 - The in-memory Places cache and rate limiter are per process. With multiple instances, move both to Redis.
 - `/api/org/hierarchy` is O(departments+sections+subsections) in memory; with thousands of departments, switch the management UI to paginated/searchable endpoints (the flat endpoints already exist).
-- Add a MySQL connection pool size appropriate to the deployment (`connection_limit` in `DATABASE_URL`); default Prisma pool is used today.
+- Tune the MySQL pool with `DB_CONNECTION_LIMIT` (default 10) for the deployment; the mysql2 pool is shared process-wide.
 
 ## Re-measure
 

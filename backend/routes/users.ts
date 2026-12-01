@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { hash } from "@node-rs/argon2";
-import { prisma } from "../lib/db";
+import { db } from "../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../lib/http";
 import { userCreateSchema } from "../lib/validation";
 import { writeAudit } from "../lib/audit";
@@ -25,11 +25,11 @@ export const USER_LIST_SELECT = {
 export const GET = handler(async () => {
   await requireApiUser("users.manage");
   const [users, roles, locations, teams, departments] = await Promise.all([
-    prisma.user.findMany({ orderBy: { name: "asc" }, select: USER_LIST_SELECT }),
-    prisma.role.findMany({ orderBy: { name: "asc" }, select: { id: true, code: true, name: true, description: true } }),
-    prisma.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.team.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.user.findMany({ orderBy: { name: "asc" }, select: USER_LIST_SELECT }),
+    db.role.findMany({ orderBy: { name: "asc" }, select: { id: true, code: true, name: true, description: true } }),
+    db.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.team.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   return json({ users, roles, locations, teams, departments });
 });
@@ -53,17 +53,17 @@ export const POST = handler(async (req: NextRequest) => {
   const grants = body.grants === undefined ? [] : cleanGrants(body.grants);
   const denies = body.denies === undefined ? [] : cleanGrants(body.denies);
 
-  const existing = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
+  const existing = await db.user.findUnique({ where: { email: data.email }, select: { id: true } });
   if (existing) throw new HttpError(409, "A user with this email address already exists");
 
-  const role = await prisma.role.findUnique({ where: { id: data.roleId } });
+  const role = await db.role.findUnique({ where: { id: data.roleId } });
   if (!role) throw new HttpError(422, "Select a valid role");
   await assertCanAssignRole(actor, data.roleId);
   if (teamId) await assertCanAssignTeam(actor, teamId);
   if (actor.roleCode !== "SUPER_ADMIN") assertCanDelegate(actor.grants, grants);
 
   const passwordHash = await hash(data.password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
-  const created = await prisma.user.create({
+  const created = await db.user.create({
     data: {
       name: data.name,
       email: data.email,

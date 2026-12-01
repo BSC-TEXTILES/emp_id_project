@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
 import { nextEmployeeCode } from "../../../lib/employee-code";
 
@@ -9,7 +9,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
   const params = await ctx.params;
   const id = Number(params.id);
 
-  const app = await prisma.jobApplication.findUnique({ where: { id } });
+  const app = await db.jobApplication.findUnique({ where: { id } });
   if (!app) throw new HttpError(404, "Job application not found");
   if (app.convertedEmployeeId) {
     throw new HttpError(409, "This candidate has already been converted to an employee");
@@ -22,7 +22,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
     throw new HttpError(400, "joiningDate, departmentId, designationId and locationId are required");
   }
 
-  const newEmployee = await prisma.$transaction(async (tx) => {
+  const newEmployee = await db.$transaction(async (tx) => {
     const empCode = employeeCode ? employeeCode.trim() : await nextEmployeeCode(tx);
 
     const emp = await tx.employee.create({

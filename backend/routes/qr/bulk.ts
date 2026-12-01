@@ -1,13 +1,13 @@
 import { employeeWhereFor } from "../../lib/scope";
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, requireApiUser } from "../../lib/http";
 
 export const POST = handler(async (_req: NextRequest) => {
   const user = await requireApiUser("qr.manage");
 
-  const employeesWithoutQr = await prisma.employee.findMany({
+  const employeesWithoutQr = await db.employee.findMany({
     where: {
       qrTokens: { none: { isActive: true } },
       ...employeeWhereFor(user),
@@ -18,7 +18,7 @@ export const POST = handler(async (_req: NextRequest) => {
   let count = 0;
   for (const emp of employeesWithoutQr) {
     const token = `QR_${emp.employeeCode}_${crypto.randomBytes(16).toString("hex")}`;
-    await prisma.employeeQrToken.create({
+    await db.employeeQrToken.create({
       data: {
         employeeId: emp.id,
         token,

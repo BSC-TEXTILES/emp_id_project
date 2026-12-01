@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../lib/db";
+import { db } from "../lib/db";
 import { handler, json, requireApiUser } from "../lib/http";
 import { employeeWhereFor } from "../lib/scope";
 
@@ -34,7 +34,7 @@ export const GET = handler(async (req: NextRequest) => {
   }
 
   const [rows, total] = await Promise.all([
-    prisma.employee.findMany({
+    db.employee.findMany({
       where,
       select: {
         id: true,
@@ -52,7 +52,7 @@ export const GET = handler(async (req: NextRequest) => {
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
-    prisma.employee.count({ where }),
+    db.employee.count({ where }),
   ]);
 
   return json({ rows, total, page, pageSize, totalPages: Math.ceil(total / pageSize) });

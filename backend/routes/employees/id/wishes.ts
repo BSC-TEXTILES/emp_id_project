@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma, ensureDbSynced } from "../../../lib/db";
+import { db, ensureDbSynced } from "../../../lib/db";
 import { requireApiUser, handler, parseJson, HttpError } from "../../../lib/http";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { logActivity } from "../../../lib/audit";
@@ -12,7 +12,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
 
   await ensureDbSynced().catch(() => undefined);
 
-  const wishes = await prisma.birthdayWish.findMany({
+  const wishes = await db.birthdayWish.findMany({
     where: { employeeId },
     orderBy: { createdAt: "desc" },
     take: 50,
@@ -37,7 +37,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
 
   await ensureDbSynced().catch(() => undefined);
 
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: employeeId },
     select: { id: true, employeeCode: true, fullName: true, locationId: true },
   });
@@ -45,7 +45,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   if (!employee) throw new HttpError(404, "Employee not found");
   await assertEmployeeIdInScope(user, employee.id);
 
-  const wish = await prisma.birthdayWish.create({
+  const wish = await db.birthdayWish.create({
     data: {
       employeeId: employee.id,
       senderId: user.id,

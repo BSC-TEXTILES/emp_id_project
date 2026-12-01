@@ -1,4 +1,4 @@
-import type { DbTypes as Prisma } from "../database/types";
+import type { DbTypes } from "../database/types";
 import { HttpError } from "./http";
 import { getSettings, DEFAULT_LOCATION_MAP } from "./settings";
 
@@ -45,7 +45,7 @@ export function resolveLocationCode(
  * - Never reuses deleted IDs; counters monotonically increase.
  */
 export async function generateEmployeeCode(
-  tx: Prisma.TransactionClient,
+  tx: DbTypes.TransactionClient,
   options?: {
     location?: string | null;
     prefix?: string;
@@ -120,7 +120,7 @@ export function formatEmployeeDisplay(
  * Validates an HR-supplied employee code (for migrations/corrections) and advances the location sequence.
  */
 export async function reserveManualEmployeeCode(
-  tx: Prisma.TransactionClient,
+  tx: DbTypes.TransactionClient,
   employeeCode: string,
   prefix = "BSC",
 ): Promise<string> {

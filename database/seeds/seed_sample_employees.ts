@@ -1,9 +1,9 @@
-import { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
+import { MysqlClient } from "../../backend/database/mysql-client";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-const prisma = new PrismaClient();
+const db = new MysqlClient();
 
 const SAMPLE_EMPLOYEES = [
   {
@@ -207,39 +207,39 @@ const SAMPLE_PNG = Buffer.from(
 async function main() {
   console.log("Seeding comprehensive employee master records...");
 
-  const activeStatus = await prisma.employeeStatus.findFirst({ where: { code: "ACTIVE" } }) ??
-    await prisma.employeeStatus.create({ data: { code: "ACTIVE", name: "Active", sortOrder: 1 } });
+  const activeStatus = await db.employeeStatus.findFirst({ where: { code: "ACTIVE" } }) ??
+    await db.employeeStatus.create({ data: { code: "ACTIVE", name: "Active", sortOrder: 1 } });
 
-  const fullTime = await prisma.employmentType.findFirst({ where: { name: { contains: "Full" } } }) ??
-    await prisma.employmentType.create({ data: { name: "Full Time Regular" } });
+  const fullTime = await db.employmentType.findFirst({ where: { name: { contains: "Full" } } }) ??
+    await db.employmentType.create({ data: { name: "Full Time Regular" } });
 
-  const manager = await prisma.reportingManager.findFirst();
-  const superAdmin = await prisma.user.findFirst({ where: { email: "admin@bsctextiles.com" } });
+  const manager = await db.reportingManager.findFirst();
+  const superAdmin = await db.user.findFirst({ where: { email: "admin@bsctextiles.com" } });
 
   const storageDir = path.resolve(process.cwd(), "backend/storage/photos/employees");
   fs.mkdirSync(storageDir, { recursive: true });
 
   for (const emp of SAMPLE_EMPLOYEES) {
-    const location = await prisma.location.findUnique({ where: { code: emp.locCode } }) ??
-      await prisma.location.findFirst();
+    const location = await db.location.findUnique({ where: { code: emp.locCode } }) ??
+      await db.location.findFirst();
 
-    let department = await prisma.department.findFirst({ where: { name: emp.deptName } });
+    let department = await db.department.findFirst({ where: { name: emp.deptName } });
     if (!department) {
-      department = await prisma.department.create({
+      department = await db.department.create({
         data: { name: emp.deptName, storeId: location?.id },
       });
     }
 
-    let section = await prisma.employeeSection.findFirst({ where: { name: emp.secName } });
+    let section = await db.employeeSection.findFirst({ where: { name: emp.secName } });
     if (!section) {
-      section = await prisma.employeeSection.create({
+      section = await db.employeeSection.create({
         data: { name: emp.secName, departmentId: department.id },
       });
     }
 
-    let designation = await prisma.designation.findFirst({ where: { name: emp.desigName } });
+    let designation = await db.designation.findFirst({ where: { name: emp.desigName } });
     if (!designation) {
-      designation = await prisma.designation.create({ data: { name: emp.desigName } });
+      designation = await db.designation.create({ data: { name: emp.desigName } });
     }
 
     // Write photo file
@@ -252,7 +252,7 @@ async function main() {
       ? "X".repeat(emp.accNumber.length - 4) + emp.accNumber.slice(-4)
       : emp.accNumber;
 
-    const employee = await prisma.employee.upsert({
+    const employee = await db.employee.upsert({
       where: { employeeCode: emp.employeeCode },
       update: {
         fullName: emp.fullName,
@@ -338,7 +338,7 @@ async function main() {
     });
 
     // Create / Update Photo Record
-    await prisma.employeePhoto.create({
+    await db.employeePhoto.create({
       data: {
         employeeId: employee.id,
         filePath: photoRelPath,
@@ -350,12 +350,12 @@ async function main() {
     }).catch(() => undefined);
 
     // Active QR Token
-    const existingQr = await prisma.employeeQrToken.findFirst({
+    const existingQr = await db.employeeQrToken.findFirst({
       where: { employeeId: employee.id, isActive: true },
     });
     if (!existingQr) {
       const token = `BSC-QR-${emp.employeeCode}-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
-      await prisma.employeeQrToken.create({
+      await db.employeeQrToken.create({
         data: {
           employeeId: employee.id,
           token,
@@ -366,7 +366,7 @@ async function main() {
     }
 
     // PF Details
-    await prisma.employeePfDetail.upsert({
+    await db.employeePfDetail.upsert({
       where: { employeeId: employee.id },
       update: {
         uanNumber: emp.uan,
@@ -393,7 +393,7 @@ async function main() {
     });
 
     // ESI Details
-    await prisma.employeeEsiDetail.upsert({
+    await db.employeeEsiDetail.upsert({
       where: { employeeId: employee.id },
       update: {
         esicNumber: emp.esic,
@@ -416,7 +416,7 @@ async function main() {
     });
 
     // Bank Details
-    await prisma.employeeBankDetail.upsert({
+    await db.employeeBankDetail.upsert({
       where: { employeeId: employee.id },
       update: {
         bankName: emp.bankName,
@@ -444,10 +444,10 @@ async function main() {
     });
 
     // Sample Document
-    const category = await prisma.documentCategory.findFirst({ where: { name: "Identity Documents" } }) ??
-      await prisma.documentCategory.findFirst();
+    const category = await db.documentCategory.findFirst({ where: { name: "Identity Documents" } }) ??
+      await db.documentCategory.findFirst();
     if (category) {
-      await prisma.employeeDocument.create({
+      await db.employeeDocument.create({
         data: {
           employeeId: employee.id,
           categoryId: category.id,
@@ -467,7 +467,7 @@ async function main() {
     }
   }
 
-  const count = await prisma.employee.count();
+  const count = await db.employee.count();
   console.log(`Successfully seeded sample employees! Total employees now in database: ${count}`);
 }
 
@@ -476,4 +476,4 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(() => prisma.$disconnect());
+  .finally(() => db.$disconnect());

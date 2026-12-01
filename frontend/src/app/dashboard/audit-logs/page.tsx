@@ -1,6 +1,6 @@
-import type { DbTypes as Prisma } from "@bsc/backend/database/types";
+import type { DbTypes } from "@bsc/backend/database/types";
 import { requirePageUser } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { formatDateTime } from "@bsc/backend/lib/format";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
@@ -21,7 +21,7 @@ export default async function AuditLogsPage({
   const page = Math.max(1, Number(get("page") || 1));
   const pageSize = 30;
 
-  const where: Prisma.AuditLogWhereInput = {};
+  const where: DbTypes.AuditLogWhereInput = {};
   if (entity) where.entity = entity;
   if (action) where.action = { contains: action };
   if (q) {
@@ -35,14 +35,14 @@ export default async function AuditLogsPage({
   }
 
   const [rows, total, entities] = await Promise.all([
-    prisma.auditLog.findMany({
+    db.auditLog.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
-    prisma.auditLog.count({ where }),
-    prisma.auditLog.findMany({ distinct: ["entity"], select: { entity: true }, orderBy: { entity: "asc" } }),
+    db.auditLog.count({ where }),
+    db.auditLog.findMany({ distinct: ["entity"], select: { entity: true }, orderBy: { entity: "asc" } }),
   ]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));

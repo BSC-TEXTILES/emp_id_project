@@ -4,7 +4,7 @@ import { assertEmployeeIdInScope } from "../../lib/scope";
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
 import QRCode from "qrcode";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 
 export const GET = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
@@ -13,7 +13,7 @@ export const GET = handler(async (req: NextRequest, ctx: { params: Promise<Recor
   const employeeId = Number(params.employeeId);
   await assertEmployeeIdInScope(user, employeeId);
 
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id: employeeId },
     include: {
       qrTokens: { where: { isActive: true }, orderBy: { createdAt: "desc" }, take: 1 },
@@ -24,7 +24,7 @@ export const GET = handler(async (req: NextRequest, ctx: { params: Promise<Recor
   let tokenRecord = employee.qrTokens[0];
   if (!tokenRecord) {
     const token = `QR_${employee.employeeCode}_${crypto.randomBytes(16).toString("hex")}`;
-    tokenRecord = await prisma.employeeQrToken.create({
+    tokenRecord = await db.employeeQrToken.create({
       data: {
         employeeId,
         token,
@@ -57,16 +57,16 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
   const employeeId = Number(params.employeeId);
   await assertEmployeeIdInScope(user, employeeId);
 
-  const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
+  const employee = await db.employee.findUnique({ where: { id: employeeId } });
   if (!employee) throw new HttpError(404, "Employee not found");
 
-  await prisma.employeeQrToken.updateMany({
+  await db.employeeQrToken.updateMany({
     where: { employeeId, isActive: true },
     data: { isActive: false, revokedAt: new Date() },
   });
 
   const token = `QR_${employee.employeeCode}_${crypto.randomBytes(16).toString("hex")}`;
-  const tokenRecord = await prisma.employeeQrToken.create({
+  const tokenRecord = await db.employeeQrToken.create({
     data: {
       employeeId,
       token,

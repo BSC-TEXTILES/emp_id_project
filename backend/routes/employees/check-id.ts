@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, HttpError } from "../../lib/http";
 
 export const GET = handler(async (req: NextRequest) => {
@@ -19,11 +19,11 @@ export const GET = handler(async (req: NextRequest) => {
   }
 
   const [existingEmployee, existingRegistration] = await Promise.all([
-    prisma.employee.findUnique({
+    db.employee.findUnique({
       where: { employeeCode: code },
       select: { id: true, fullName: true },
     }),
-    prisma.employeeRegistration.findFirst({
+    db.employeeRegistration.findFirst({
       where: {
         requestedEmployeeCode: code,
         statusCode: { in: ["PENDING", "CORRECTION_REQUESTED"] },

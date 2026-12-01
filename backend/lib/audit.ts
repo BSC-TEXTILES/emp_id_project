@@ -1,4 +1,4 @@
-import { prisma } from "./db";
+import { db } from "./db";
 
 function maskSensitiveInDetails(details: string | null | undefined): string | null {
   if (!details) return null;
@@ -25,7 +25,7 @@ export async function writeAudit(params: {
   employeeCode?: string | null;
 }) {
   try {
-    await prisma.auditLog.create({
+    await db.auditLog.create({
       data: {
         actorRole: params.actorRole ?? null,
         result: params.result ?? null,
@@ -53,7 +53,7 @@ export async function logActivity(params: {
   details?: string | null;
 }) {
   try {
-    await prisma.employeeActivityLog.create({
+    await db.employeeActivityLog.create({
       data: {
         employeeId: params.employeeId,
         actorId: params.actorId ?? null,
@@ -72,7 +72,7 @@ export async function notifyRoles(
   actorId?: number | null,
 ) {
   try {
-    const users = await prisma.user.findMany({
+    const users = await db.user.findMany({
       where: {
         status: "ACTIVE",
         role: { code: { in: roleCodes } },
@@ -81,7 +81,7 @@ export async function notifyRoles(
       select: { id: true },
     });
     if (!users.length) return;
-    await prisma.notification.createMany({
+    await db.notification.createMany({
       data: users.map((u) => ({
         userId: u.id,
         type: payload.type,

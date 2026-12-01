@@ -276,13 +276,13 @@ export async function loadEmployeePhotos(employeeIds: number[]): Promise<Map<num
   const unique = [...new Set(employeeIds)];
   if (unique.length === 0) return photoMap;
 
-  const { prisma } = await import("../db");
+  const { db } = await import("../db");
   const chunkSize = 500;
   for (let offset = 0; offset < unique.length; offset += chunkSize) {
     const chunk = unique.slice(offset, offset + chunkSize);
     let employees: { id: number; photoPath: string | null }[] = [];
     try {
-      employees = await prisma.employee.findMany({
+      employees = await db.employee.findMany({
         where: { id: { in: chunk } },
         select: { id: true, photoPath: true },
       });

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireSection } from "../lib/section-guard";
-import type { DbTypes as Prisma } from "../database/types";
-import { prisma } from "../lib/db";
+import type { DbTypes } from "../database/types";
+import { db } from "../lib/db";
 import { handler, json, requireApiUser } from "../lib/http";
 import { employeeWhereFor } from "../lib/scope";
 
@@ -17,7 +17,7 @@ export const GET = handler(async (req: NextRequest) => {
   const pageSize = Math.min(100, Math.max(10, Number(p.get("pageSize") ?? 25)));
 
   const employeeScope = employeeWhereFor(user);
-  const where: Prisma.EmployeeDocumentWhereInput = {
+  const where: DbTypes.EmployeeDocumentWhereInput = {
     isCurrent: true,
     employee: { is: employeeScope },
   };
@@ -32,7 +32,7 @@ export const GET = handler(async (req: NextRequest) => {
   }
 
   const [rows, total] = await Promise.all([
-    prisma.employeeDocument.findMany({
+    db.employeeDocument.findMany({
       where,
       orderBy: { uploadedAt: "desc" },
       skip: (page - 1) * pageSize,
@@ -43,7 +43,7 @@ export const GET = handler(async (req: NextRequest) => {
         uploadedBy: { select: { name: true } },
       },
     }),
-    prisma.employeeDocument.count({ where }),
+    db.employeeDocument.count({ where }),
   ]);
 
   return json({ rows, total, page, pageSize });

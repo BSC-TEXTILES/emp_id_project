@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { sectionAccess } from "../../lib/sections";
 import { employeeWhereFor } from "../../lib/scope";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json } from "../../lib/http";
 import { getBirthdayStats, getTodaysBirthdays, getUpcomingBirthdays } from "../../lib/birthday";
 

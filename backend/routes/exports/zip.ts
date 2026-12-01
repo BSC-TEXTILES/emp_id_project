@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, HttpError } from "../../lib/http";
 import { employeeWhereFor } from "../../lib/scope";
 import { createCsv } from "../../lib/exports/csv";

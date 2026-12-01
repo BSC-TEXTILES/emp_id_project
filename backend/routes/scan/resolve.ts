@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../lib/http";
 import {assertEmployeeIdInScope} from "../../lib/scope";
 import { logActivity, writeAudit } from "../../lib/audit";
@@ -13,12 +13,12 @@ export const GET = handler(async (req: NextRequest) => {
 
   let employee;
   if (token) {
-    const qr = await prisma.employeeQrToken.findUnique({ where: { token }, include: { employee: true } });
+    const qr = await db.employeeQrToken.findUnique({ where: { token }, include: { employee: true } });
     if (!qr || !qr.isActive) throw new HttpError(404, "Invalid or revoked QR code");
     employee = qr.employee;
-    await prisma.employeeQrToken.update({ where: { id: qr.id }, data: { lastScannedAt: new Date() } });
+    await db.employeeQrToken.update({ where: { id: qr.id }, data: { lastScannedAt: new Date() } });
   } else {
-    const found = await prisma.employee.findUnique({ where: { employeeCode: code! } });
+    const found = await db.employee.findUnique({ where: { employeeCode: code! } });
     if (!found) throw new HttpError(404, `No employee found with ID ${code}`);
     employee = found;
   }

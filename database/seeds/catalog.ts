@@ -1,10 +1,10 @@
-import { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
+import { MysqlClient } from "../../backend/database/mysql-client";
 import { seedTextileCatalog } from "./catalog-data";
 
-const prisma = new PrismaClient();
+const db = new MysqlClient();
 
 async function main() {
-  const result = await seedTextileCatalog(prisma);
+  const result = await seedTextileCatalog(db);
   console.log("Textile catalogue ready:", result);
 }
 
@@ -14,5 +14,5 @@ main()
     process.exit(1);
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await db.$disconnect();
   });

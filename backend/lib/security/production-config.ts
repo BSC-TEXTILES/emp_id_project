@@ -8,7 +8,6 @@ import { HttpError } from "../http";
 export interface ProductionConfig {
   // Database
   databaseUrl: string;
-  shadowDatabaseUrl: string;
 
   // Application
   appUrl: string;
@@ -41,7 +40,6 @@ export interface ProductionConfig {
 
 const REQUIRED_VARS = [
   "DATABASE_URL",
-  "SHADOW_DATABASE_URL",
   "APP_URL",
   "APP_SECRET",
 ] as const;
@@ -114,7 +112,6 @@ export function validateProductionConfig(): ProductionConfig {
 
   return {
     databaseUrl,
-    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL!,
     appUrl,
     appSecret,
     nodeEnv,
@@ -247,8 +244,8 @@ export async function performHealthCheck(): Promise<HealthCheckResult> {
   // Database check
   try {
     const dbStart = Date.now();
-    const { prisma } = await import("../db");
-    await prisma.$queryRaw`SELECT 1`;
+    const { db } = await import("../db");
+    await db.$queryRaw`SELECT 1`;
     checks.database = { status: "up", latencyMs: Date.now() - dbStart };
   } catch (e) {
     checks.database = { status: "down", error: e instanceof Error ? e.message : "Unknown error" };

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { prisma } from "../lib/db";
+import { db } from "../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../lib/http";
 import { writeAudit } from "../lib/audit";
 import { SUPER_ADMIN, assertCanDelegate, cleanGrants } from "../lib/access";
@@ -11,7 +11,7 @@ export const roleSchema = z.object({
 });
 
 export async function listRoles() {
-  const roles = await prisma.role.findMany({
+  const roles = await db.role.findMany({
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -39,16 +39,16 @@ export const POST = handler(async (req: NextRequest) => {
 
   let grants = body.grants === undefined ? [] : cleanGrants(body.grants);
   if (body.copyFromId) {
-    const source = await prisma.role.findUnique({ where: { id: Number(body.copyFromId) }, select: { moduleAccess: { select: { grant: true } } } });
+    const source = await db.role.findUnique({ where: { id: Number(body.copyFromId) }, select: { moduleAccess: { select: { grant: true } } } });
     if (!source) throw new HttpError(404, "Role to copy was not found");
     grants = source.moduleAccess.map((m: any) => m.grant);
   }
   if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, grants);
 
-  if (await prisma.role.findFirst({ where: { name: data.name } })) throw new HttpError(409, "A role with this name already exists");
+  if (await db.role.findFirst({ where: { name: data.name } })) throw new HttpError(409, "A role with this name already exists");
   const code = `CUSTOM_${data.name.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 28)}_${Date.now().toString(36).toUpperCase()}`;
 
-  const role = await prisma.role.create({
+  const role = await db.role.create({
     data: {
       code,
       name: data.name,

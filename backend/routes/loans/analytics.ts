@@ -1,6 +1,6 @@
-import type { DbTypes as Prisma } from "../../database/types";
+import type { DbTypes } from "../../database/types";
 import { z } from "zod";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { can } from "../../lib/auth";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 import { employeeWhereFor } from "../../lib/scope";
@@ -18,7 +18,7 @@ export const GET = handler(async (req) => {
   const employeeWhere = employeeWhereFor(user);
 
   if (!managed) {
-    const account = await prisma.user.findUnique({
+    const account = await db.user.findUnique({
       where: { id: user.id },
       select: { employee: { select: { id: true } } },
     });
@@ -41,7 +41,7 @@ export const GET = handler(async (req) => {
     ];
   }
 
-  const where: Prisma.LoanWhereInput = { employee: employeeWhere };
+  const where: DbTypes.LoanWhereInput = { employee: employeeWhere };
   if (p.get("status")) where.status = p.get("status")!;
 
   if (p.get("from") || p.get("to")) {
@@ -55,7 +55,7 @@ export const GET = handler(async (req) => {
     }
   }
 
-  const loans = await prisma.loan.findMany({
+  const loans = await db.loan.findMany({
     where,
     include: {
       employee: { select: { id: true, fullName: true, employeeCode: true } },

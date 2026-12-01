@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../../lib/http";
 import { changeStatusSchema } from "../../../lib/validation";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
@@ -11,14 +11,14 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const body = await parseJson(req);
   const data = changeStatusSchema.parse(body);
 
-  const employee = await prisma.employee.findUnique({ where: { id: Number(id) } });
+  const employee = await db.employee.findUnique({ where: { id: Number(id) } });
   if (!employee) throw new HttpError(404, "Employee not found");
   await assertEmployeeIdInScope(user, employee.id);
 
-  const status = await prisma.employeeStatus.findUnique({ where: { code: data.statusCode } });
+  const status = await db.employeeStatus.findUnique({ where: { code: data.statusCode } });
   if (!status) throw new HttpError(422, "Invalid employee status");
 
-  await prisma.employee.update({ where: { id: employee.id }, data: { statusCode: data.statusCode } });
+  await db.employee.update({ where: { id: employee.id }, data: { statusCode: data.statusCode } });
   await Promise.all([
     logActivity({
       employeeId: employee.id,

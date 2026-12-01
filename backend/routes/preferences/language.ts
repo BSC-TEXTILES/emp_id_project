@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { prisma } from "../../lib/db";
+import { db } from "../../lib/db";
 import { handler, json, parseJson } from "../../lib/http";
 import { getSessionUser } from "../../lib/auth";
 import { LOCALE_COOKIE, LOCALES } from "../../lib/i18n/config";
@@ -27,7 +27,7 @@ export const PATCH = handler(async (req: NextRequest) => {
 
   const user = await getSessionUser();
   if (user) {
-    await prisma.user.update({ where: { id: user.id }, data: { language: locale } }).catch(() => undefined);
+    await db.user.update({ where: { id: user.id }, data: { language: locale } }).catch(() => undefined);
   }
 
   return json({ locale });

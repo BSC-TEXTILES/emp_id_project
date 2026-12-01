@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { prisma } from "../lib/db";
+import { db } from "../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../lib/http";
 import { writeAudit } from "../lib/audit";
 import { SUPER_ADMIN, assertCanDelegate, cleanGrants } from "../lib/access";
@@ -13,7 +13,7 @@ export const teamSchema = z.object({
 });
 
 export async function listTeams() {
-  const teams = await prisma.team.findMany({
+  const teams = await db.team.findMany({
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -35,7 +35,7 @@ export const GET = handler(async () => {
   await requireApiUser("teams.view");
   const [teams, users] = await Promise.all([
     listTeams(),
-    prisma.user.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true, teamId: true } }),
+    db.user.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true, teamId: true } }),
   ]);
   return json({ teams, users });
 });
@@ -49,14 +49,14 @@ export async function applyTeamDetails(
   const result: { added: string[]; removed: string[]; joined: number[]; left: number[] } = { added: [], removed: [], joined: [], left: [] };
   if (body.grants !== undefined) {
     const grants = cleanGrants(body.grants);
-    const before = (await prisma.teamModuleAccess.findMany({ where: { teamId } })).map((g) => g.grant);
+    const before = (await db.teamModuleAccess.findMany({ where: { teamId } })).map((g) => g.grant);
     result.added = grants.filter((g) => !before.includes(g));
     result.removed = before.filter((g) => !grants.includes(g));
     // Team access reaches every member, so the same no-escalation rule applies.
     if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, result.added);
-    await prisma.$transaction([
-      prisma.teamModuleAccess.deleteMany({ where: { teamId } }),
-      prisma.teamModuleAccess.createMany({ data: grants.map((grant) => ({ teamId, grant })) }),
+    await db.$transaction([
+      db.teamModuleAccess.deleteMany({ where: { teamId } }),
+      db.teamModuleAccess.createMany({ data: grants.map((grant) => ({ teamId, grant })) }),
     ]);
   }
   if (body.memberIds !== undefined) {
@@ -64,17 +64,17 @@ export async function applyTeamDetails(
       throw new HttpError(422, "Members must be a list of user IDs");
     }
     const ids = body.memberIds as number[];
-    const current = (await prisma.user.findMany({ where: { teamId }, select: { id: true } })).map((u) => u.id);
+    const current = (await db.user.findMany({ where: { teamId }, select: { id: true } })).map((u) => u.id);
     result.joined = ids.filter((id) => !current.includes(id));
     result.left = current.filter((id) => !ids.includes(id));
     if (result.joined.length && actor.roleCode !== SUPER_ADMIN) {
-      const teamGrants = (await prisma.teamModuleAccess.findMany({ where: { teamId } })).map((g) => g.grant);
+      const teamGrants = (await db.teamModuleAccess.findMany({ where: { teamId } })).map((g) => g.grant);
       assertCanDelegate(actor.grants, teamGrants);
     }
     // A user belongs to one team, so adding them here transfers them from their previous team.
-    await prisma.$transaction([
-      prisma.user.updateMany({ where: { id: { in: result.left } }, data: { teamId: null } }),
-      prisma.user.updateMany({ where: { id: { in: result.joined } }, data: { teamId } }),
+    await db.$transaction([
+      db.user.updateMany({ where: { id: { in: result.left } }, data: { teamId: null } }),
+      db.user.updateMany({ where: { id: { in: result.joined } }, data: { teamId } }),
     ]);
   }
   return result;
@@ -84,9 +84,9 @@ export const POST = handler(async (req: NextRequest) => {
   const actor = await requireApiUser("teams.manage");
   const body = await parseJson(req);
   const data = teamSchema.parse(body);
-  if (await prisma.team.findUnique({ where: { name: data.name } })) throw new HttpError(409, "A team with this name already exists");
+  if (await db.team.findUnique({ where: { name: data.name } })) throw new HttpError(409, "A team with this name already exists");
 
-  const team = await prisma.team.create({
+  const team = await db.team.create({
     data: { name: data.name, description: data.description ?? null, managerId: data.managerId ?? null, isActive: data.isActive ?? true },
   });
   const changes = await applyTeamDetails(actor, team.id, body);

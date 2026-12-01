@@ -1,6 +1,6 @@
 import { assertDocumentInScope } from "../../../lib/scope";
 import { NextRequest } from "next/server";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
 import { saveUploadedFile, ALLOWED_DOC_TYPES } from "../../../lib/storage";
 
@@ -10,7 +10,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
   const id = Number(params.id);
   await assertDocumentInScope(user, id);
 
-  const current = await prisma.employeeDocument.findUnique({
+  const current = await db.employeeDocument.findUnique({
     where: { id },
     include: { employee: true },
   });
@@ -31,12 +31,12 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
     allowed: ALLOWED_DOC_TYPES,
   });
 
-  await prisma.employeeDocument.update({
+  await db.employeeDocument.update({
     where: { id: current.id },
     data: { isCurrent: false },
   });
 
-  const newDoc = await prisma.employeeDocument.create({
+  const newDoc = await db.employeeDocument.create({
     data: {
       employeeId: current.employeeId,
       categoryId: current.categoryId,
@@ -56,7 +56,7 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
     include: { category: true, employee: true },
   });
 
-  await prisma.documentVerificationHistory.create({
+  await db.documentVerificationHistory.create({
     data: {
       documentId: newDoc.id,
       oldStatus: current.verificationStatus,

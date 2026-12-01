@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server";
 import { canSection, requireSection } from "../../../lib/section-guard";
-import { prisma } from "../../../lib/db";
+import { db } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { createQrToken, generateQrPng, qrVerifyUrl } from "../../../lib/qr";
 import { logActivity, writeAudit } from "../../../lib/audit";
 
 async function loadEmployee(id: number) {
-  const employee = await prisma.employee.findUnique({
+  const employee = await db.employee.findUnique({
     where: { id },
     select: { id: true, employeeCode: true, fullName: true, locationId: true },
   });
@@ -22,7 +22,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
   const employee = await loadEmployee(Number(id));
   await assertEmployeeIdInScope(user, employee.id);
 
-  let token = await prisma.employeeQrToken.findFirst({
+  let token = await db.employeeQrToken.findFirst({
     where: { employeeId: employee.id, isActive: true },
   });
 
@@ -73,7 +73,7 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   const employee = await loadEmployee(Number(id));
   await assertEmployeeIdInScope(user, employee.id);
 
-  await prisma.employeeQrToken.updateMany({
+  await db.employeeQrToken.updateMany({
     where: { employeeId: employee.id, isActive: true },
     data: { isActive: false, revokedAt: new Date() },
   });

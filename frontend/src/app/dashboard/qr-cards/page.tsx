@@ -1,8 +1,8 @@
-import type { DbTypes as Prisma } from "@bsc/backend/database/types";
+import type { DbTypes } from "@bsc/backend/database/types";
 import { redactRows, sectionAccess } from "@bsc/backend/lib/sections";
 import { redirect } from "next/navigation";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
-import { prisma } from "@bsc/backend/lib/db";
+import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor, narrow } from "@bsc/backend/lib/scope";
 import { QrCardsGrid } from "@/components/employees/qr-cards-grid";
 
@@ -23,7 +23,7 @@ export default async function QrCardsPage({
   const page = Math.max(1, Number(get("page") || 1));
   const pageSize = 12;
 
-  const where: Prisma.EmployeeWhereInput = { ...employeeWhereFor(user) };
+  const where: DbTypes.EmployeeWhereInput = { ...employeeWhereFor(user) };
   if (locationId) where.locationId = Number(locationId);
   narrow(where, employeeWhereFor(user));
   if (q) {
@@ -31,7 +31,7 @@ export default async function QrCardsPage({
   }
 
   const [rows, total, locations] = await Promise.all([
-    prisma.employee.findMany({
+    db.employee.findMany({
       where,
       orderBy: { employeeCode: "asc" },
       skip: (page - 1) * pageSize,
@@ -48,8 +48,8 @@ export default async function QrCardsPage({
         qrTokens: { where: { isActive: true }, select: { id: true } },
       },
     }),
-    prisma.employee.count({ where }),
-    prisma.location.findMany({
+    db.employee.count({ where }),
+    db.location.findMany({
       where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },

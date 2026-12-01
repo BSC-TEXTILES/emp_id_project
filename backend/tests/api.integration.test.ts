@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { prisma } from "../lib/db";
+import { db } from "../lib/db";
 
 const BASE = process.env.BSC_TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -94,10 +94,10 @@ afterAll(async () => {
   if (employeeId && admin.cookie) {
     await admin.delete(`/api/employees/${employeeId}`).catch(() => undefined);
   }
-  await prisma.employeeRegistration.deleteMany({ where: { fullName: { startsWith: "Test Employee" } } }).catch(() => undefined);
-  await prisma.user.deleteMany({ where: { email: { contains: "@bsctextiles.com" }, name: { startsWith: "Test " } } }).catch(() => undefined);
-  await prisma.notification.deleteMany({ where: { message: { contains: "Test Employee" } } }).catch(() => undefined);
-  await prisma.$disconnect();
+  await db.employeeRegistration.deleteMany({ where: { fullName: { startsWith: "Test Employee" } } }).catch(() => undefined);
+  await db.user.deleteMany({ where: { email: { contains: "@bsctextiles.com" }, name: { startsWith: "Test " } } }).catch(() => undefined);
+  await db.notification.deleteMany({ where: { message: { contains: "Test Employee" } } }).catch(() => undefined);
+  await db.$disconnect();
 });
 
 describe("authentication and access control", () => {

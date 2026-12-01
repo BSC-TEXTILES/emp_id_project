@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
+import { MysqlClient } from "../../backend/database/mysql-client";
 import { hash } from "@node-rs/argon2";
 import { seedTextileCatalog } from "./catalog-data";
 import { kn } from "../../backend/lib/i18n/dictionary";
@@ -70,7 +70,7 @@ const DEFAULT_TEAMS: { name: string; description: string; grants: string[] }[] =
   { name: "Visual Merchandising Team", description: "Store display and merchandising", grants: [] },
 ];
 
-const prisma = new PrismaClient();
+const db = new MysqlClient();
 
 const PERMISSIONS: { key: string; label: string }[] = [
   { key: "dashboard.view", label: "View dashboard" },
@@ -171,23 +171,23 @@ const ROLES: {
 async function main() {
   // Permissions
   for (const p of PERMISSIONS) {
-    await prisma.permission.upsert({
+    await db.permission.upsert({
       where: { key: p.key },
       update: { label: p.label },
       create: p,
     });
   }
-  const allPermissions = await prisma.permission.findMany();
+  const allPermissions = await db.permission.findMany();
 
   for (const role of ROLES) {
-    const created = await prisma.role.upsert({
+    const created = await db.role.upsert({
       where: { code: role.code },
       update: { name: role.name, description: role.description },
       create: { code: role.code, name: role.name, description: role.description },
     });
     const keys = role.permissions === "ALL" ? allPermissions.map((p) => p.key) : role.permissions;
-    await prisma.rolePermission.deleteMany({ where: { roleId: created.id } });
-    await prisma.rolePermission.createMany({
+    await db.rolePermission.deleteMany({ where: { roleId: created.id } });
+    await db.rolePermission.createMany({
       data: allPermissions
         .filter((p) => keys.includes(p.key))
         .map((p) => ({ roleId: created.id, permissionId: p.id })),
@@ -196,24 +196,24 @@ async function main() {
 
   // Module access templates (non-destructive: never overwrites a role an admin has configured)
   for (const [code, tpl] of Object.entries(ROLE_TEMPLATES)) {
-    const role = await prisma.role.upsert({
+    const role = await db.role.upsert({
       where: { code },
       update: { isSystem: true },
       create: { code, name: tpl.name, description: tpl.description, isSystem: true },
     });
-    const configured = await prisma.roleModuleAccess.count({ where: { roleId: role.id } });
+    const configured = await db.roleModuleAccess.count({ where: { roleId: role.id } });
     if (configured > 0) continue;
     // Existing roles keep the access they had before module permissions existed.
-    const legacy = await prisma.rolePermission.findMany({ where: { roleId: role.id }, select: { permission: { select: { key: true } } } });
+    const legacy = await db.rolePermission.findMany({ where: { roleId: role.id }, select: { permission: { select: { key: true } } } });
     const fromLegacy = permissionKeysToGrants(legacy.map((l) => l.permission.key));
     const grants = tpl.grants === "ALL" ? ALL_GRANTS : [...new Set([...tpl.grants, ...fromLegacy])];
-    await prisma.roleModuleAccess.createMany({ data: grants.map((grant) => ({ roleId: role.id, grant })), skipDuplicates: true });
+    await db.roleModuleAccess.createMany({ data: grants.map((grant) => ({ roleId: role.id, grant })), skipDuplicates: true });
   }
 
   for (const team of DEFAULT_TEAMS) {
-    const exists = await prisma.team.findUnique({ where: { name: team.name } });
+    const exists = await db.team.findUnique({ where: { name: team.name } });
     if (exists) continue;
-    await prisma.team.create({
+    await db.team.create({
       data: { name: team.name, description: team.description, moduleAccess: { create: team.grants.map((grant) => ({ grant })) } },
     });
   }
@@ -226,7 +226,7 @@ async function main() {
     { code: "HUB", name: "Hubballi / HQ", address: "BSC Textiles Head Office, Hubballi" },
   ];
   for (const l of locations) {
-    await prisma.location.upsert({ where: { code: l.code }, update: { name: l.name }, create: l });
+    await db.location.upsert({ where: { code: l.code }, update: { name: l.name }, create: l });
   }
 
   // Departments + sections
@@ -241,24 +241,24 @@ async function main() {
     "Housekeeping": ["Showroom", "Store"],
   };
   for (const [name, sections] of Object.entries(departments)) {
-    const dept = await prisma.department.upsert({ where: { name }, update: {}, create: { name } });
+    const dept = await db.department.upsert({ where: { name }, update: {}, create: { name } });
     for (const s of sections) {
-      const existing = await prisma.employeeSection.findFirst({
+      const existing = await db.employeeSection.findFirst({
         where: { name: s, departmentId: dept.id },
       });
       if (!existing) {
-        await prisma.employeeSection.create({ data: { name: s, departmentId: dept.id } });
+        await db.employeeSection.create({ data: { name: s, departmentId: dept.id } });
       }
     }
   }
 
   // Textile / retail organisation catalogue (idempotent, never duplicates).
-  const catalog = await seedTextileCatalog(prisma);
+  const catalog = await seedTextileCatalog(db);
   console.log("Catalogue:", catalog);
 
   // Reviewed Kannada interface translations, cached in the database.
   for (const [key, value] of Object.entries(kn)) {
-    await prisma.translation.upsert({
+    await db.translation.upsert({
       where: { locale_key: { locale: "kn", key } },
       update: {},
       create: { locale: "kn", key, value, source: "manual", reviewed: true },
@@ -280,12 +280,12 @@ async function main() {
     "Housekeeping Staff",
   ];
   for (const name of designations) {
-    await prisma.designation.upsert({ where: { name }, update: {}, create: { name } });
+    await db.designation.upsert({ where: { name }, update: {}, create: { name } });
   }
 
   const employmentTypes = ["Permanent", "Probation", "Contract", "Part Time", "Trainee"];
   for (const name of employmentTypes) {
-    await prisma.employmentType.upsert({ where: { name }, update: {}, create: { name } });
+    await db.employmentType.upsert({ where: { name }, update: {}, create: { name } });
   }
 
   const statuses = [
@@ -296,7 +296,7 @@ async function main() {
     { code: "TERMINATED", name: "Terminated", sortOrder: 5 },
   ];
   for (const s of statuses) {
-    await prisma.employeeStatus.upsert({ where: { code: s.code }, update: { name: s.name }, create: s });
+    await db.employeeStatus.upsert({ where: { code: s.code }, update: { name: s.name }, create: s });
   }
 
   const regStatuses = [
@@ -306,7 +306,7 @@ async function main() {
     { code: "CORRECTION_REQUESTED", name: "Correction Requested", sortOrder: 4 },
   ];
   for (const s of regStatuses) {
-    await prisma.registrationStatus.upsert({ where: { code: s.code }, update: { name: s.name }, create: s });
+    await db.registrationStatus.upsert({ where: { code: s.code }, update: { name: s.name }, create: s });
   }
 
   const categories = [
@@ -322,7 +322,7 @@ async function main() {
     "Other Documents",
   ];
   for (let i = 0; i < categories.length; i++) {
-    await prisma.documentCategory.upsert({
+    await db.documentCategory.upsert({
       where: { name: categories[i] },
       update: {},
       create: { name: categories[i], sortOrder: i + 1 },
@@ -330,8 +330,8 @@ async function main() {
   }
 
   for (const name of ["Ramesh Patil", "Suresh Kulkarni", "Anita Desai"]) {
-    const existing = await prisma.reportingManager.findFirst({ where: { name } });
-    if (!existing) await prisma.reportingManager.create({ data: { name } });
+    const existing = await db.reportingManager.findFirst({ where: { name } });
+    if (!existing) await db.reportingManager.create({ data: { name } });
   }
 
   const settings: Record<string, string> = {
@@ -344,15 +344,15 @@ async function main() {
     employee_id_padding: "4",
   };
   for (const [key, value] of Object.entries(settings)) {
-    await prisma.systemSetting.upsert({ where: { key }, update: {}, create: { key, value } });
+    await db.systemSetting.upsert({ where: { key }, update: {}, create: { key, value } });
   }
 
-  await prisma.idSequence.upsert({ where: { name: "employee" }, update: {}, create: { name: "employee", value: 0 } });
+  await db.idSequence.upsert({ where: { name: "employee" }, update: {}, create: { name: "employee", value: 0 } });
 
   // Default accounts (change passwords after first login)
-  const superRole = await prisma.role.findUniqueOrThrow({ where: { code: "SUPER_ADMIN" } });
-  const hrRole = await prisma.role.findUniqueOrThrow({ where: { code: "HR_ADMIN" } });
-  const hq = await prisma.location.findUnique({ where: { code: "HUB" } });
+  const superRole = await db.role.findUniqueOrThrow({ where: { code: "SUPER_ADMIN" } });
+  const hrRole = await db.role.findUniqueOrThrow({ where: { code: "HR_ADMIN" } });
+  const hq = await db.location.findUnique({ where: { code: "HUB" } });
 
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@bsctextiles.com";
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345";
@@ -369,7 +369,7 @@ async function main() {
   }
 
   const passwordHash = await hash(adminPassword, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
-  await prisma.user.upsert({
+  await db.user.upsert({
     where: { email: adminEmail },
     update: {},
     create: {
@@ -382,7 +382,7 @@ async function main() {
   });
 
   const hrHash = await hash(hrPassword, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
-  await prisma.user.upsert({
+  await db.user.upsert({
     where: { email: hrEmail },
     update: {},
     create: {
@@ -407,5 +407,5 @@ main()
     process.exit(1);
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await db.$disconnect();
   });
