@@ -220,7 +220,11 @@ async function syncDatabase(): Promise<void> {
     // admin accounts can be reset to known passwords without a shell.
     const users = await db.user.count();
     const resetRequested = process.env.SEED_RESET_PASSWORDS === "true";
-    if ((users === 0 || resetRequested) && process.env.SKIP_DB_SETUP !== "true") {
+    const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@bsctextiles.com";
+    const unactivatedSeedAdmin =
+      Boolean(process.env.SEED_ADMIN_PASSWORD) &&
+      Boolean(await db.user.findFirst({ where: { email: adminEmail, lastLoginAt: null }, select: { id: true } }));
+    if ((users === 0 || resetRequested || unactivatedSeedAdmin) && process.env.SKIP_DB_SETUP !== "true") {
       console.log(
         users === 0
           ? "[db] No user accounts found; seeding base data..."

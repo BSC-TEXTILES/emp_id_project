@@ -193,7 +193,7 @@ export async function seedDatabase() {
   // with master data but no accounts cannot be used at all. In that case a
   // strong random password is generated and logged once so the administrator
   // can sign in and change it.
-  const provided = (value: string | undefined): boolean => Boolean(value && value.length >= 12);
+  const provided = (value: string | undefined): boolean => Boolean(value && value.length >= 8);
   const adminPasswordProvided = provided(process.env.SEED_ADMIN_PASSWORD);
   const hrPasswordProvided = provided(process.env.SEED_HR_PASSWORD);
 
