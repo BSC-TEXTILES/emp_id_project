@@ -85,7 +85,11 @@ export function handler(fn: Handler): Handler {
         );
       }
       if (databaseUnavailable(error)) {
-        console.error("[api] database unavailable");
+        const errInfo =
+          error && typeof error === "object"
+            ? `${(error as { code?: string }).code ?? "UNKNOWN"}: ${(error as { message?: string }).message ?? ""}`
+            : String(error);
+        console.error("[api] database unavailable:", errInfo);
         return NextResponse.json({ error: "The database is temporarily unavailable. Your request could not be completed. Please contact the administrator before retrying." }, { status: 503, headers: { "Cache-Control": "no-store" } });
       }
       console.error("[api] unhandled error", error);

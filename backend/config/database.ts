@@ -1,3 +1,4 @@
+import "./env";
 import type { PoolOptions } from "mysql2/promise";
 
 export interface DatabaseConfig {

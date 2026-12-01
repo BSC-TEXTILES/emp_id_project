@@ -1,3 +1,4 @@
+import "../config/env";
 import { MysqlClient } from "../database/mysql-client";
 export { query, queryOne, execute, withTransaction, checkDatabaseHealth, closePool } from "../database/connection";
 
