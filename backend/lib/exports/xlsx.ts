@@ -37,13 +37,14 @@ export type SheetSpec = {
 
 export async function createWorkbook(
   sheets: SheetSpec[],
-  meta: { title: string; company: string },
+  meta: { title: string; company: string; before?: (workbook: ExcelJS.Workbook) => void },
 ): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = meta.company;
   workbook.lastModifiedBy = meta.company;
   workbook.created = new Date();
   workbook.modified = new Date();
+  meta.before?.(workbook);
 
   for (const sheetSpec of sheets) {
     const hasPhotos = Boolean(sheetSpec.photoColumnKey && sheetSpec.photoData && sheetSpec.photoData.size > 0);

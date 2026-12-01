@@ -10,6 +10,22 @@ import { recordRepayment } from "../../lib/loans/service";
 import { formatEmployeeDisplay } from "../../lib/employee-code";
 import { composeAddress, readAddress } from "../../lib/address";
 import { tryReadLocal } from "../../lib/storage";
+import {
+  addRegisterSheet,
+  currentCycleStartYear,
+  findRegisterHeader,
+  parseRegisterSheetName,
+  registerRows,
+} from "../../lib/loans/emi-register";
+import { importRegisterSheet } from "../../lib/loans/register-import";
+
+/** Reads ?cycle=2025 (November year of the Nov→Oct cycle); defaults to the current cycle. */
+function cycleParam(value: string | null): number {
+  if (!value) return currentCycleStartYear();
+  const year = Number(value);
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new HttpError(422, "Invalid cycle year");
+  return year;
+}
 
 const NOT_AVAILABLE = "Not Available";
 const INR = '"₹"#,##,##0.00';
@@ -93,34 +109,16 @@ const today = () =>
 export const GET = handler(async (req) => {
   const user = await requireApiUser("loans.export");
 
-  // Template download
+  // Template download: the monthly EMI register layout.
   if (req.nextUrl.searchParams.get("template") === "1") {
-    return xlsxResponse(
-      await createWorkbook(
-        [
-          {
-            name: "Loan Recovery Template",
-            columns: [
-              { header: "Loan ID", key: "Loan ID", width: 22 },
-              { header: "Employee ID", key: "Employee ID", width: 20 },
-              { header: "Employee Name", key: "Employee Name", width: 24 },
-              { header: "Mobile Number", key: "Mobile Number", width: 18 },
-              { header: "Actual Recovered Amount", key: "Actual Recovered Amount", width: 22 },
-              { header: "Recovery Date", key: "Recovery Date", width: 18 },
-              { header: "Payment Reference", key: "Payment Reference", width: 24 },
-              { header: "Payment Mode", key: "Payment Mode", width: 16 },
-              { header: "Remarks", key: "Remarks", width: 26 },
-            ],
-            rows: [],
-          },
-        ],
-        {
-          title: "BSC Textiles Loan Recovery Template — Enter payment details for each employee installment",
-          company: "BSC Textiles",
-        },
-      ),
-      "BSC-Loan-Recovery-Template.xlsx",
-    );
+    const startYear = cycleParam(req.nextUrl.searchParams.get("cycle"));
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "BSC Textiles";
+    workbook.created = new Date();
+    addRegisterSheet(workbook, startYear, [], 50);
+    addInstructionsSheet(workbook, startYear);
+    const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+    return xlsxResponse(buffer, `BSC-Loan-EMI-Register-Template-${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}.xlsx`);
   }
 
   const p = req.nextUrl.searchParams;
@@ -346,10 +344,14 @@ export const GET = handler(async (req) => {
     },
   ];
 
+  const startYear = cycleParam(p.get("cycle"));
+  const register = registerRows(loans, startYear);
+
   return xlsxResponse(
     await createWorkbook(sheets, {
       title: "BSC Textiles HRMS — Complete Loan Register & Financial Repayment History",
       company: "BSC Textiles",
+      before: (workbook) => addRegisterSheet(workbook, startYear, register),
     }),
     `BSC-Loan-Register-${today()}.xlsx`,
   );
@@ -371,6 +373,24 @@ export const POST = handler(async (req) => {
     throw new HttpError(422, "Invalid XLSX workbook");
   }
 
+  // Monthly EMI register (MONTH | EMP NO | NAME | LOAN AMT | EMI AMT | NOV … OCT | …).
+  const registerSheet = workbook.worksheets.find((ws) => findRegisterHeader(ws));
+  if (registerSheet) {
+    if (registerSheet.rowCount > 2005) throw new HttpError(422, "Import supports up to 2,000 rows");
+    const cycleField = String(form.get("cycle") ?? "").trim();
+    const startYear = parseRegisterSheetName(registerSheet.name) ?? cycleParam(cycleField || null);
+    const results = await importRegisterSheet({ sheet: registerSheet, startYear, user, commit, today: today() });
+    return json({
+      mode: commit ? "commit" : "preview",
+      format: "emi-register",
+      cycle: startYear,
+      totalRows: results.length,
+      validRows: results.filter((r) => r.valid).length,
+      invalidRows: results.filter((r) => !r.valid).length,
+      results,
+    });
+  }
+
   const sheet =
     workbook.getWorksheet("Loan Recovery Template") ??
     workbook.getWorksheet("Monthly Recovery") ??
@@ -390,7 +410,7 @@ export const POST = handler(async (req) => {
   }
 
   if (!headerRow) {
-    throw new HttpError(422, "Use the standard BSC loan recovery template");
+    throw new HttpError(422, "Use the BSC loan EMI register template (MONTH, EMP NO, NAME, LOAN AMT, EMI AMT, NOV … OCT)");
   }
 
   const keys = new Map<string, number>();
@@ -515,3 +535,28 @@ export const POST = handler(async (req) => {
     results,
   });
 });
+
+function addInstructionsSheet(workbook: ExcelJS.Workbook, startYear: number) {
+  const sheet = workbook.addWorksheet("Instructions");
+  sheet.getColumn(1).width = 110;
+  const yy = (y: number) => String(y % 100).padStart(2, "0");
+  const lines = [
+    `BSC Textiles — Loan EMI Register (Nov-${yy(startYear)} to Oct-${yy(startYear + 1)})`,
+    "",
+    "MONTH: the month the loan was given, for example Feb-26.",
+    "EMP NO and NAME: must match the employee record exactly (name is not case-sensitive).",
+    "LOAN AMT: total loan amount in rupees. EMI AMT: monthly deduction in rupees.",
+    `NOV … OCT: amount deducted from salary in that month (NOV/DEC = ${startYear}, JAN–OCT = ${startYear + 1}). Leave blank when nothing was deducted.`,
+    "DEDUCTION and BALANCE are calculated automatically; do not type in them.",
+    "REMARKS: optional note.",
+    "",
+    "On import, a row with no matching loan creates a new disbursed loan; existing deductions are recognised and never recorded twice.",
+    "Re-importing the same sheet after adding a month records only the new month.",
+    "Keep the sheet name unchanged: it tells the system which year the month columns belong to.",
+  ];
+  lines.forEach((text, i) => {
+    const cell = sheet.getCell(i + 1, 1);
+    cell.value = text;
+    if (i === 0) cell.font = { bold: true, size: 14 };
+  });
+}

@@ -21,6 +21,38 @@ export async function registerLoan(input: { employeeId: number; actorId: number;
     } });
   }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
 }
+/**
+ * Creates a loan that already exists on paper (from the monthly EMI register):
+ * registered, approved and disbursed in one step, with a full audit trail.
+ */
+export async function importDisbursedLoan(input: {
+  employeeId: number;
+  actorId: number;
+  principal: number;
+  monthlyInstallment: number;
+  tenure: number;
+  disbursementDate: string;
+  firstDate: string;
+  remarks?: string;
+}) {
+  const schedule = principalSchedule(input.principal, input.tenure, input.firstDate, input.monthlyInstallment);
+  const disbursed = calendarDate(input.disbursementDate);
+  return db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM employees WHERE id = ${input.employeeId} FOR UPDATE`;
+    const existing = await tx.loan.findFirst({ where: { employeeId: input.employeeId, status: { in: ["PENDING", "APPROVED", "ACTIVE"] } }, select: { reference: true } });
+    if (existing) throw new HttpError(409, `Employee already has an open loan (${existing.reference})`);
+    const loan = await tx.loan.create({ data: {
+      reference: `LN-${randomUUID()}`, employeeId: input.employeeId, category: "PERSONAL", purpose: "Imported from monthly EMI register",
+      principal: BigInt(input.principal), status: "ACTIVE", applicationDate: disbursed, disbursementDate: disbursed,
+      firstRepaymentDate: calendarDate(input.firstDate), tenure: input.tenure, monthlyInstallment: BigInt(schedule[0].due),
+      createdById: input.actorId, approvedById: input.actorId, approvedAt: disbursed, remarks: input.remarks || null,
+      installments: { create: schedule.map(row => ({ number: row.number, dueDate: calendarDate(row.dueDate), principal: BigInt(row.principal), interest: BigInt(row.interest) })) },
+    } });
+    await tx.loanAuditEvent.create({ data: { loanId: loan.id, actorId: input.actorId, action: "IMPORTED", details: { source: "EMI register", principalPaise: input.principal, monthlyInstallmentPaise: input.monthlyInstallment, disbursementDate: input.disbursementDate } } });
+    return loan;
+  }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
+}
+
 export async function recordRepayment(input: { loanId: number; actorId: number; amount: number; date: string; reference: string; remarks?: string }) {
   const paymentDate = calendarDate(input.date);
   if (!input.reference.trim()) throw new HttpError(422, "Payment reference is required");
