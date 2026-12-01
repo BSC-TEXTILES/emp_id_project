@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { getRegistrationOptions } from "@bsc/backend/lib/masters";
+import { getRegistrationOptions, type RegistrationOptions } from "@bsc/backend/lib/masters";
 import { getSettings } from "@bsc/backend/lib/settings";
 import { getI18n } from "@bsc/backend/lib/i18n/server";
 import { RegistrationForm } from "@/components/registration/registration-form";
@@ -13,8 +13,27 @@ export const metadata = {
   title: "Employee Registration — BSC Textiles",
 };
 
+const EMPTY_OPTIONS: RegistrationOptions = {
+  departments: [],
+  sections: [],
+  subsections: [],
+  floors: [],
+  designations: [],
+  locations: [],
+  employmentTypes: [],
+  reportingManagers: [],
+};
+
 export default async function RegisterPage() {
-  const [options, settings, { t }] = await Promise.all([getRegistrationOptions(), getSettings(), getI18n()]);
+  let dbUnavailable = false;
+  const [options, settings, { t }] = await Promise.all([
+    getRegistrationOptions().catch(() => {
+      dbUnavailable = true;
+      return EMPTY_OPTIONS;
+    }),
+    getSettings(),
+    getI18n(),
+  ]);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -48,6 +67,12 @@ export default async function RegisterPage() {
             {t("register.note")} {settings.companyName}
           </div>
         </div>
+
+        {dbUnavailable ? (
+          <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Registration options could not be loaded because the database is temporarily unavailable. Please try again shortly or contact the administrator.
+          </div>
+        ) : null}
 
         <RegistrationForm options={options} mode="public" />
       </main>
