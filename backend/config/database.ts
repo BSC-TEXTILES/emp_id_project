@@ -23,7 +23,7 @@ export function getDatabaseConfig(): DatabaseConfig {
   let database = process.env.DB_NAME?.trim() || "";
 
   const urlStr = process.env.DATABASE_URL?.trim();
-  if ((!host || !user || !database) && urlStr && urlStr.startsWith("mysql://")) {
+  if ((!host || !user || !password || !database) && urlStr && urlStr.startsWith("mysql://")) {
     try {
       const parsed = new URL(urlStr);
       if (!host) host = parsed.hostname || "localhost";
@@ -32,7 +32,25 @@ export function getDatabaseConfig(): DatabaseConfig {
       if (!password && parsed.password) password = decodeURIComponent(parsed.password);
       if (!database) database = parsed.pathname.replace(/^\//, "");
     } catch {
-      // Ignore malformed URL; individual DB_* vars or defaults will be used
+      // Fallback for passwords containing unencoded '@' (e.g. mysql://user:pass@word@host:3306/db)
+      const body = urlStr.slice("mysql://".length);
+      const atIdx = body.lastIndexOf("@");
+      if (atIdx !== -1) {
+        const creds = body.slice(0, atIdx);
+        const hostDb = body.slice(atIdx + 1);
+        const colonIdx = creds.indexOf(":");
+        if (colonIdx !== -1) {
+          if (!user) user = decodeURIComponent(creds.slice(0, colonIdx));
+          if (!password) password = creds.slice(colonIdx + 1);
+        }
+        const slashIdx = hostDb.indexOf("/");
+        const hostPort = slashIdx !== -1 ? hostDb.slice(0, slashIdx) : hostDb;
+        const dbPart = slashIdx !== -1 ? hostDb.slice(slashIdx + 1).split("?")[0] : "";
+        const [h, p] = hostPort.split(":");
+        if (!host && h) host = h;
+        if (!process.env.DB_PORT && p) port = Number(p);
+        if (!database && dbPart) database = dbPart;
+      }
     }
   }
 
