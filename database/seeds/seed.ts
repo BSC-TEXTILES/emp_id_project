@@ -1,5 +1,5 @@
 import "dotenv/config";
-import type { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
+import { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
 import { hash } from "@node-rs/argon2";
 import { seedTextileCatalog } from "./catalog-data";
 import { kn } from "../../backend/lib/i18n/dictionary";

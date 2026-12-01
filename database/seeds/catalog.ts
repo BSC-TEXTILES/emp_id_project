@@ -1,4 +1,4 @@
-import type { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
+import { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
 import { seedTextileCatalog } from "./catalog-data";
 
 const prisma = new PrismaClient();

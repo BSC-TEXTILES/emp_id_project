@@ -1,4 +1,4 @@
-import type { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
+import { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
