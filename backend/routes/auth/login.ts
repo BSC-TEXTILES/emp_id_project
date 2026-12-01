@@ -61,7 +61,17 @@ export const POST = handler(async (req: NextRequest) => {
     throw new HttpError(401, "Invalid email or password");
   }
 
-  const valid = await verify(user.passwordHash, password).catch(() => false);
+  // A thrown verifier error means the stored hash is unusable (truncated or a
+  // foreign format). Log it so the server log explains the 401 instead of it
+  // looking like a wrong password.
+  let valid = false;
+  try {
+    valid = await verify(user.passwordHash, password);
+  } catch (error) {
+    console.error(
+      `[auth/login] password verification failed for user ${user.id}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
   if (!valid) {
     await db.loginActivity.create({
       data: { userId: user.id, email: user.email, success: false, ip, userAgent },

@@ -71,7 +71,7 @@
 
 ## 9a. Login page demo credentials
 
-The login page can show a collapsible **Demo logins by role** panel containing the seeded Super Admin and HR Admin credentials for initial setup and demos. It is controlled by `SHOW_DEMO_LOGIN` (default on) and should be disabled (`SHOW_DEMO_LOGIN=false`) in production once real passwords are issued. The panel never contains employee data, and credentials are rendered only for the two seeded staff accounts.
+The login page can show a collapsible **Demo logins by role** panel containing the seeded Super Admin and HR Admin credentials for initial setup and demos. It is **off by default** and appears only when `SHOW_DEMO_LOGIN=true` (for example on a local demo machine). Before rendering, each candidate password is verified against the stored Argon2 hash, so the panel can never advertise a password that fails with `401` (such as one left over after a production seed generated its own password). The panel never contains employee data, and credentials are rendered only for the two seeded staff accounts.
 
 ## 10. Verified security tests
 

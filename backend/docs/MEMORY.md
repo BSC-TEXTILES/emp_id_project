@@ -75,7 +75,8 @@ Migrations are plain `.sql` files in `backend/database/migrations/`, applied in 
 - If the `users` table is empty, it imports `database/seeds/seed-database.ts` and seeds roles, permissions, master data, catalogue and the two `SEED_*` accounts. `handler()` awaits the sync, so the first request waits for the schema and the seed instead of failing on missing tables.
 - Production seeding never uses the built-in demo passwords. A `SEED_*_PASSWORD` with 12+ characters is used when set; when it is missing and the account does not exist yet, a strong password is generated and printed once in the server log (`[seed] ... generated password: ...`). Sign in with it and change it in Settings.
 - Missing seed passwords only fail when `SEED_RESET_PASSWORDS=true` asks for an explicit reset of an existing account.
-- `SEED_RESET_PASSWORDS=true` resets the two seeded accounts to the `SEED_*` passwords (and clears lockouts) on the next seed run. Leave it unset/false otherwise. `SKIP_DB_SETUP=true` disables migrations and the startup seed entirely.
+- `SEED_RESET_PASSWORDS=true` resets the two seeded accounts to the `SEED_*` passwords (and clears lockouts) on every startup, so a locked-out deployment can be recovered by setting the env vars and restarting — no shell needed. Leave it unset/false otherwise. `SKIP_DB_SETUP=true` disables migrations and the startup seed entirely.
+- The login page's demo-credentials panel is opt-in via `SHOW_DEMO_LOGIN=true` and only lists passwords that still verify against the stored hash, so it cannot cause a `401`.
 
 ## Build
 

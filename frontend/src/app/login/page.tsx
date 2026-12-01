@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { verify } from "@node-rs/argon2";
 import { BadgeCheck, FileText, QrCode, ShieldCheck } from "lucide-react";
 import { getSessionUser } from "@bsc/backend/lib/auth";
+import { db } from "@bsc/backend/lib/db";
 import { getSettings } from "@bsc/backend/lib/settings";
 import { LoginForm, type DemoAccount } from "@/components/auth/login-form";
 import { getI18n } from "@bsc/backend/lib/i18n/server";
@@ -10,30 +12,54 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Returns only the demo accounts whose displayed password currently works, and
+ * nothing at all unless SHOW_DEMO_LOGIN=true.
+ */
+async function verifiedDemoAccounts(accounts: DemoAccount[]): Promise<DemoAccount[]> {
+  if (process.env.SHOW_DEMO_LOGIN !== "true") return [];
+  const checked = await Promise.all(
+    accounts.map(async (account) => {
+      try {
+        const user = await db.user.findFirst({
+          where: { email: account.email },
+          select: { passwordHash: true, status: true },
+        });
+        if (!user || user.status !== "ACTIVE") return null;
+        const matches = await verify(user.passwordHash, account.password).catch(() => false);
+        return matches ? account : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return checked.filter((account): account is DemoAccount => account !== null);
+}
+
 export default async function LoginPage() {
   const user = await getSessionUser();
   if (user) redirect("/dashboard");
   const [settings, { t }] = await Promise.all([getSettings(), getI18n()]);
 
-  // Seeded accounts shown with their roles. Set SHOW_DEMO_LOGIN=false to hide
-  // this panel in production once real passwords have been issued.
-  const demoAccounts: DemoAccount[] =
-    process.env.SHOW_DEMO_LOGIN === "false"
-      ? []
-      : [
-          {
-            role: t("login.roleSuperAdmin"),
-            access: t("login.demoSuperAdminAccess"),
-            email: process.env.SEED_ADMIN_EMAIL ?? "admin@bsctextiles.com",
-            password: process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345",
-          },
-          {
-            role: t("login.roleHrAdmin"),
-            access: t("login.demoHrAdminAccess"),
-            email: process.env.SEED_HR_EMAIL ?? "hr@bsctextiles.com",
-            password: process.env.SEED_HR_PASSWORD ?? "HrAdmin@12345",
-          },
-        ];
+  // The panel is opt-in (SHOW_DEMO_LOGIN=true) and every password is checked
+  // against the stored hash before it is rendered, so it can never advertise a
+  // password that would fail with 401 (for example after a production seed
+  // generated its own password instead of using SEED_ADMIN_PASSWORD).
+  const candidates: DemoAccount[] = [
+    {
+      role: t("login.roleSuperAdmin"),
+      access: t("login.demoSuperAdminAccess"),
+      email: process.env.SEED_ADMIN_EMAIL ?? "admin@bsctextiles.com",
+      password: process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345",
+    },
+    {
+      role: t("login.roleHrAdmin"),
+      access: t("login.demoHrAdminAccess"),
+      email: process.env.SEED_HR_EMAIL ?? "hr@bsctextiles.com",
+      password: process.env.SEED_HR_PASSWORD ?? "HrAdmin@12345",
+    },
+  ];
+  const demoAccounts = await verifiedDemoAccounts(candidates);
 
   return (
     <main className="relative flex min-h-screen flex-col lg:flex-row">

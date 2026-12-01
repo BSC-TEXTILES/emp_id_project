@@ -205,8 +205,16 @@ async function syncDatabase(): Promise<void> {
 
     // A deployment whose migrations ran but whose seed never completed has an
     // empty `users` table, so every login fails with 401. Seed once on startup.
-    if ((await db.user.count()) === 0 && process.env.SKIP_DB_SETUP !== "true") {
-      console.log("[db] No user accounts found; seeding base data...");
+    // SEED_RESET_PASSWORDS=true also runs the seed on every restart so the two
+    // admin accounts can be reset to known passwords without a shell.
+    const users = await db.user.count();
+    const resetRequested = process.env.SEED_RESET_PASSWORDS === "true";
+    if ((users === 0 || resetRequested) && process.env.SKIP_DB_SETUP !== "true") {
+      console.log(
+        users === 0
+          ? "[db] No user accounts found; seeding base data..."
+          : "[db] SEED_RESET_PASSWORDS=true; resetting the seeded accounts...",
+      );
       try {
         const { seedDatabase } = await import("../../database/seeds/seed-database");
         await seedDatabase();

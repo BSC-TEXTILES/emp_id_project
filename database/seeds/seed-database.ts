@@ -193,6 +193,10 @@ export async function seedDatabase() {
   // with master data but no accounts cannot be used at all. In that case a
   // strong random password is generated and logged once so the administrator
   // can sign in and change it.
+  const provided = (value: string | undefined): boolean => Boolean(value && value.length >= 12);
+  const adminPasswordProvided = provided(process.env.SEED_ADMIN_PASSWORD);
+  const hrPasswordProvided = provided(process.env.SEED_HR_PASSWORD);
+
   if (process.env.NODE_ENV === "production") {
     const resetting = process.env.SEED_RESET_PASSWORDS === "true";
     const accounts = [
@@ -214,14 +218,18 @@ export async function seedDatabase() {
       },
     ];
     for (const account of accounts) {
-      if (account.value && account.value.length >= 12) continue;
-      const exists = await db.user.findFirst({ where: { email: account.email }, select: { id: true } });
-      if (exists && !resetting) continue;
-      if (exists && resetting) {
-        throw new Error(
-          `${account.name} must be set (12+ characters) to reset ${account.email} with SEED_RESET_PASSWORDS=true.`,
+      if (provided(account.value)) continue;
+      if (resetting) {
+        // A reset was asked for without a replacement password: keep the current
+        // password instead of resetting the account to an unknown value. Accounts
+        // whose password was supplied are still reset.
+        console.warn(
+          `[seed] SEED_RESET_PASSWORDS=true but ${account.name} is not set (12+ characters); ${account.email} keeps its current password.`,
         );
+        continue;
       }
+      const exists = await db.user.findFirst({ where: { email: account.email }, select: { id: true } });
+      if (exists) continue;
       const generated = generateSeedPassword();
       account.set(generated);
       console.log(`[seed] ${account.name} is not set; created ${account.email} with a generated password: ${generated}`);
@@ -418,7 +426,15 @@ export async function seedDatabase() {
 
   const passwordCost = { memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 
-  async function ensureAccount(account: { name: string; email: string; password: string; roleId: number; locationId?: number | null }) {
+  async function ensureAccount(account: {
+    name: string;
+    email: string;
+    password: string;
+    roleId: number;
+    locationId?: number | null;
+    /** Only reset an existing account when its password was explicitly supplied. */
+    allowReset: boolean;
+  }) {
     const existing = await db.user.findFirst({ where: { email: account.email }, select: { id: true } });
     if (!existing) {
       const passwordHash = await hash(account.password, passwordCost);
@@ -435,7 +451,7 @@ export async function seedDatabase() {
       return;
     }
 
-    if (process.env.SEED_RESET_PASSWORDS === "true") {
+    if (account.allowReset && process.env.SEED_RESET_PASSWORDS === "true") {
       const passwordHash = await hash(account.password, passwordCost);
       await db.user.update({
         where: { id: existing.id },
@@ -454,6 +470,7 @@ export async function seedDatabase() {
     password: adminPassword,
     roleId: superRole.id,
     locationId: hq?.id,
+    allowReset: adminPasswordProvided,
   });
 
   await ensureAccount({
@@ -462,6 +479,7 @@ export async function seedDatabase() {
     password: hrPassword,
     roleId: hrRole.id,
     locationId: hq?.id,
+    allowReset: hrPasswordProvided,
   });
 
   console.log("Seed complete.");

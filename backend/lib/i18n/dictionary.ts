@@ -94,7 +94,7 @@ export const en = {
   "login.demoHint": "Choose a role to fill its credentials, then sign in.",
   "login.demoUse": "Use",
   "login.demoNote":
-    "Default seeded credentials. Change every password after the first sign-in, and set SHOW_DEMO_LOGIN=false in production.",
+    "Demo credentials, shown only when SHOW_DEMO_LOGIN=true. Change every password after the first sign-in.",
   "login.roleSuperAdmin": "Super Admin",
   "login.roleHrAdmin": "HR Admin",
   "login.demoSuperAdminAccess": "Full access: users, masters, audit logs and settings",
@@ -341,7 +341,7 @@ export const kn: Record<MessageKey, string> = {
   "login.demoHint": "ರುಜುವಾತುಗಳನ್ನು ತುಂಬಲು ಪಾತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ನಂತರ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
   "login.demoUse": "ಬಳಸಿ",
   "login.demoNote":
-    "ಡೀಫಾಲ್ಟ್ ಸೀಡ್ ರುಜುವಾತುಗಳು. ಮೊದಲ ಸೈನ್ ಇನ್ ನಂತರ ಪ್ರತಿ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಿ ಮತ್ತು ಉತ್ಪಾದನೆಯಲ್ಲಿ SHOW_DEMO_LOGIN=false ಇರಿಸಿ.",
+    "SHOW_DEMO_LOGIN=true ಇದ್ದಾಗ ಮಾತ್ರ ಕಾಣುವ ಡೆಮೊ ರುಜುವಾತುಗಳು. ಮೊದಲ ಸೈನ್ ಇನ್ ನಂತರ ಪ್ರತಿ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಿ.",
   "login.roleSuperAdmin": "ಸೂಪರ್ ಅಡ್ಮಿನ್",
   "login.roleHrAdmin": "ಎಚ್‌ಆರ್ ಅಡ್ಮಿನ್",
   "login.demoSuperAdminAccess": "ಪೂರ್ಣ ಪ್ರವೇಶ: ಬಳಕೆದಾರರು, ಮಾಸ್ಟರ್, ಆಡಿಟ್ ದಾಖಲೆಗಳು ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
