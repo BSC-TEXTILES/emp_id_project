@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "dev": "npm run dev -w frontend",
-    "build": "node database/scripts/setup-db.mjs && npm run build -w frontend && node frontend/scripts/publish-next-output.mjs",
+    "build": "cross-env SKIP_DB_SETUP=true npm run build -w frontend && node frontend/scripts/publish-next-output.mjs",
     "db:setup": "node database/scripts/setup-db.mjs",
     "start": "node .next/standalone/server.js",
     "lint": "npm run lint -w frontend",
@@ -57,6 +57,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "cross-env": "^10.1.0",
     "eslint": "^9.36.0",
     "eslint-config-next": "^15.5.4",
     "vitest": "^5.1.2"
