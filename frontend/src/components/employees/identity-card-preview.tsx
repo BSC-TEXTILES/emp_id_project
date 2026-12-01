@@ -38,6 +38,7 @@ export type CardEmployee = {
   emergencyContactPhone?: string | null;
   permanentAddress?: string | null;
   storePhone?: string | null;
+  storeAddress?: string | null;
   validity?: string | null;
 };
 

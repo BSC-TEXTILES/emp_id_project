@@ -495,6 +495,7 @@ export async function createEmployeeCardPdf(options: {
     location: string | null;
     locationCode?: string | null;
     storePhone?: string | null;
+    storeAddress?: string | null;
     bloodGroup: string | null;
     mobile: string;
     emergencyContactPhone?: string | null;
@@ -663,10 +664,44 @@ export async function createEmployeeCardPdf(options: {
     back.drawText("EMERGENCY CONTACT", { x: leftX, y: curY, size: 4.8, font: bold, color: muted });
     curY -= 7.5;
     back.drawText(options.employee.emergencyContactPhone || "-", { x: leftX, y: curY, size: 6.8, font: bold, color: red });
+    curY -= 10;
 
-    // 4. Small QR Code at the bottom
-    const qrSize = 36;
-    const qrY = 30;
+    // 4. Branch Address immediately before the QR Code
+    const locName = (options.employee.location || "Davangere").trim();
+    const locCode = (options.employee.locationCode || "").toUpperCase();
+    let branchTitle = `BSC Textiles – ${locName}`;
+    let branchAddr = options.employee.storeAddress || "";
+    if (!branchAddr) {
+      if (locCode === "BLG" || locCode === "BEL" || locName.toLowerCase().includes("belagavi") || locName.toLowerCase().includes("belgaum")) {
+        branchTitle = "BSC Textiles – Belagavi";
+        branchAddr = "1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.";
+      } else if (locCode === "SHV" || locCode === "SHI" || locName.toLowerCase().includes("shivamogga") || locName.toLowerCase().includes("shimoga")) {
+        branchTitle = "BSC Textiles – Shivamogga";
+        branchAddr = "Parekh Vinayak Mall area, BH Road, Shivamogga, Karnataka, India.";
+      } else {
+        branchTitle = "BSC Textiles – Davangere";
+        branchAddr = "Medical College Road, MCC B Block, Kuvempu Nagar, Davangere – 577004, Karnataka, India.";
+      }
+    }
+    back.drawText(branchTitle, { x: leftX, y: curY, size: 4.8, font: bold, color: navy });
+    curY -= 6;
+    const bWords = branchAddr.split(/\s+/);
+    let bLine = "";
+    const bLines: string[] = [];
+    for (const wItem of bWords) {
+      const test = bLine ? `${bLine} ${wItem}` : wItem;
+      if (font.widthOfTextAtSize(test, 4.4) <= maxTextW) bLine = test;
+      else { if (bLine) bLines.push(bLine); bLine = wItem; }
+    }
+    if (bLine) bLines.push(bLine);
+    for (const bl of bLines.slice(0, 2)) {
+      back.drawText(bl, { x: leftX, y: curY, size: 4.4, font, color: muted });
+      curY -= 5.5;
+    }
+
+    // 5. Small QR Code at the bottom
+    const qrSize = 34;
+    const qrY = 26;
     back.drawRectangle({
       x: (w - qrSize) / 2 - 2,
       y: qrY - 2,

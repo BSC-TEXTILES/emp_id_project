@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { handler, json, parseJson, clientIp, HttpError } from "../../lib/http";
 import { rateLimit, rateLimitKey } from "../../lib/rate-limit";
-import { autocompletePlaces, PlacesError, placesConfigured } from "../../lib/google/places";
+import { autocompleteFallback, autocompletePlaces, PlacesError, placesConfigured } from "../../lib/google/places";
 
 const schema = z.object({
   input: z.string().trim().max(160).default(""),
@@ -23,16 +23,13 @@ export const POST = handler(async (req: NextRequest) => {
   const body = await parseJson(req);
   const { input, sessionToken } = schema.parse(body);
 
-  if (!placesConfigured()) {
-    return json({
-      configured: false,
-      suggestions: [],
-      message: "Address lookup is not configured. Enter the address manually.",
-    });
-  }
-
   if (input.trim().length < 3) {
     return json({ configured: true, suggestions: [] });
+  }
+
+  if (!placesConfigured()) {
+    const suggestions = await autocompleteFallback(input);
+    return json({ configured: true, suggestions });
   }
 
   try {
@@ -40,10 +37,8 @@ export const POST = handler(async (req: NextRequest) => {
     return json({ configured: true, suggestions });
   } catch (error) {
     if (error instanceof PlacesError) {
-      return json(
-        { configured: true, suggestions: [], error: error.message, code: error.code },
-        { status: error.status },
-      );
+      const suggestions = await autocompleteFallback(input);
+      return json({ configured: true, suggestions });
     }
     throw error;
   }

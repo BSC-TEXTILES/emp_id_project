@@ -51,6 +51,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
       location: employee.location?.name ?? null,
       locationCode: employee.location?.code ?? null,
       storePhone: employee.location?.phone ?? settings.companyPhone ?? null,
+      storeAddress: employee.location?.address ?? null,
       bloodGroup: employee.bloodGroup,
       mobile: employee.mobile,
       emergencyContactPhone: employee.emergencyContactPhone ?? null,

@@ -59,6 +59,10 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
               designation: employee.designation?.name ?? "",
               department: employee.department?.name ?? "",
               location: employee.location?.name ?? "",
+              storePhone: employee.location?.phone ?? settings.companyPhone ?? null,
+              storeAddress: employee.location?.address ?? null,
+              bloodGroup: employee.bloodGroup ?? null,
+              emergencyContactPhone: employee.emergencyContactPhone ?? null,
               photoPath: employee.photoPath,
               mobile: employee.mobile,
             }}

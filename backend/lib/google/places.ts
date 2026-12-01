@@ -202,16 +202,17 @@ export function mapAddressComponents(
 
 /** Resolves a selected place into structured address fields. */
 export async function placeDetails(placeId: string, sessionToken?: unknown): Promise<PlaceDetails> {
-  if (!placesConfigured()) throw new PlacesError("Google Places is not configured", "not_configured", 503);
   const id = (placeId ?? "").trim();
-  if (!/^[A-Za-z0-9_-]{5,300}$/.test(id)) {
+  const cacheKey = `pd:${id}`;
+  const cached = cacheGet<PlaceDetails>(cacheKey);
+  if (cached) return cached;
+
+  if (!placesConfigured()) throw new PlacesError("Google Places is not configured", "not_configured", 503);
+  if (!/^[A-Za-z0-9_:-]{5,300}$/.test(id)) {
     throw new PlacesError("Invalid place id", "invalid_request", 400);
   }
 
   const token = sanitizeSessionToken(sessionToken);
-  const cacheKey = `pd:${id}`;
-  const cached = cacheGet<PlaceDetails>(cacheKey);
-  if (cached) return cached;
 
   const url = new URL(`${PLACES_BASE}/places/${encodeURIComponent(id)}`);
   url.searchParams.set("languageCode", "en");
@@ -242,4 +243,161 @@ export async function placeDetails(placeId: string, sessionToken?: unknown): Pro
 
   cacheSet(cacheKey, details);
   return details;
+}
+
+/**
+ * Fallback address autocomplete using:
+ * 1. India Post PIN Code API (https://api.postalpincode.in/pincode/{pin}) for 6-digit PINs
+ * 2. OpenStreetMap Nominatim (India-restricted) for text/locality/street/city queries
+ */
+export async function autocompleteFallback(input: string): Promise<PlaceSuggestion[]> {
+  const q = input.trim();
+  if (q.length < 3) return [];
+
+  const cacheKey = `fb:${q.toLowerCase()}`;
+  const cached = cacheGet<PlaceSuggestion[]>(cacheKey);
+  if (cached) return cached;
+
+  const suggestions: PlaceSuggestion[] = [];
+
+  // 1. If input is a 6-digit Indian PIN code, query India Post API
+  if (/^\d{6}$/.test(q)) {
+    try {
+      const res = await fetch(`https://api.postalpincode.in/pincode/${q}`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      const data = (await res.json()) as Array<{
+        Status?: string;
+        PostOffice?: Array<{
+          Name: string;
+          Block?: string;
+          District?: string;
+          State?: string;
+          Country?: string;
+          Pincode?: string;
+        }>;
+      }>;
+      const offices = data?.[0]?.Status === "Success" ? data[0].PostOffice ?? [] : [];
+      for (let i = 0; i < Math.min(8, offices.length); i++) {
+        const po = offices[i];
+        const placeId = `pin:${q}:${i}`;
+        const city = po.Block && po.Block !== "NA" ? po.Block : po.District ?? "";
+        const district = po.District ?? "";
+        const state = po.State ?? "";
+        const addr: AddressData = {
+          ...emptyAddress(),
+          area: po.Name,
+          village: po.Name,
+          city,
+          district,
+          state,
+          pincode: po.Pincode ?? q,
+          country: normalizedCountry(po.Country ?? "India"),
+          placeId,
+        };
+        const formatted = [po.Name, city, district, state, q, "India"].filter(Boolean).join(", ");
+        cacheSet(`pd:${placeId}`, {
+          placeId,
+          formattedAddress: formatted,
+          latitude: null,
+          longitude: null,
+          address: addr,
+        } satisfies PlaceDetails);
+        suggestions.push({
+          placeId,
+          main: `${po.Name} (${q})`,
+          secondary: [city, district, state].filter(Boolean).join(", "),
+          description: formatted,
+        });
+      }
+    } catch {
+      // ignore and fall through to Nominatim
+    }
+  }
+
+  // 2. Query OpenStreetMap Nominatim (India) if no PIN suggestions yet
+  if (suggestions.length === 0) {
+    try {
+      const url = new URL("https://nominatim.openstreetmap.org/search");
+      url.searchParams.set("q", q);
+      url.searchParams.set("countrycodes", "in");
+      url.searchParams.set("format", "json");
+      url.searchParams.set("addressdetails", "1");
+      url.searchParams.set("limit", "6");
+
+      const res = await fetch(url.toString(), {
+        headers: { "User-Agent": "BSC-Textiles-HRMS/1.0" },
+        signal: AbortSignal.timeout(6000),
+      });
+      const items = (await res.json()) as Array<{
+        place_id: number;
+        display_name: string;
+        lat?: string;
+        lon?: string;
+        address?: {
+          house_number?: string;
+          road?: string;
+          suburb?: string;
+          neighbourhood?: string;
+          village?: string;
+          town?: string;
+          city?: string;
+          state_district?: string;
+          district?: string;
+          state?: string;
+          postcode?: string;
+          country?: string;
+        };
+      }>;
+
+      for (const item of items ?? []) {
+        const a = item.address ?? {};
+        const placeId = `osm:${item.place_id}`;
+        const area = a.suburb || a.neighbourhood || "";
+        const village = a.village || a.town || "";
+        const city = a.city || a.town || a.village || a.state_district || "";
+        const district = (a.state_district || a.district || city).replace(/\s+District$/i, "");
+        const state = a.state || "";
+        const pincode = a.postcode || "";
+
+        const addr: AddressData = {
+          ...emptyAddress(),
+          house: a.house_number || "",
+          street: a.road || "",
+          area,
+          village,
+          city,
+          district,
+          state,
+          pincode,
+          country: normalizedCountry(a.country || "India"),
+          latitude: item.lat ?? "",
+          longitude: item.lon ?? "",
+          placeId,
+        };
+
+        cacheSet(`pd:${placeId}`, {
+          placeId,
+          formattedAddress: item.display_name,
+          latitude: item.lat ? Number(item.lat) : null,
+          longitude: item.lon ? Number(item.lon) : null,
+          address: addr,
+        } satisfies PlaceDetails);
+
+        const main = [a.road || area || village || city, pincode].filter(Boolean).join(" ") || item.display_name.split(",")[0];
+        const secondary = [area, city, district, state].filter(Boolean).join(", ");
+        suggestions.push({
+          placeId,
+          main,
+          secondary,
+          description: item.display_name,
+        });
+      }
+    } catch {
+      // return empty suggestions gracefully
+    }
+  }
+
+  cacheSet(cacheKey, suggestions);
+  return suggestions;
 }
