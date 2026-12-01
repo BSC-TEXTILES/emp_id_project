@@ -56,7 +56,10 @@
   },
   "RolePermission": {
     "table": "role_permissions",
-    "pk": "id",
+    "pk": [
+      "roleId",
+      "permissionId"
+    ],
     "fields": [
       "roleId",
       "permissionId"
@@ -340,7 +343,10 @@
   },
   "RoleModuleAccess": {
     "table": "role_module_access",
-    "pk": "id",
+    "pk": [
+      "roleId",
+      "grant"
+    ],
     "fields": [
       "roleId",
       "grant"
@@ -360,7 +366,10 @@
   },
   "TeamModuleAccess": {
     "table": "team_module_access",
-    "pk": "id",
+    "pk": [
+      "teamId",
+      "grant"
+    ],
     "fields": [
       "teamId",
       "grant"
@@ -380,7 +389,10 @@
   },
   "UserModuleAccess": {
     "table": "user_module_access",
-    "pk": "id",
+    "pk": [
+      "userId",
+      "grant"
+    ],
     "fields": [
       "userId",
       "grant",
@@ -406,7 +418,11 @@
   },
   "UserDataScope": {
     "table": "user_data_scopes",
-    "pk": "id",
+    "pk": [
+      "userId",
+      "kind",
+      "refId"
+    ],
     "fields": [
       "userId",
       "kind",
@@ -455,7 +471,8 @@
         "target": "RefreshToken",
         "kind": "hasMany"
       }
-    ]
+    ],
+    "generatedId": "uuid"
   },
   "RefreshToken": {
     "table": "refresh_tokens",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { execute, getPool, query, queryOne, withTransaction } from "./connection";
 import rawMetadata from "./metadata.json";
@@ -13,7 +14,10 @@ type RelationMeta = {
 
 type ModelMeta = {
   table: string;
-  pk: string;
+  /** Primary key column, or the columns of a composite primary key (e.g. ["teamId", "grant"]). */
+  pk: string | string[];
+  /** Set when the app (not MySQL) must generate the primary key value on insert. */
+  generatedId?: "uuid";
   fields: string[];
   jsonFields: string[];
   boolFields: string[];
@@ -29,6 +33,26 @@ for (const name of Object.keys(MODELS)) {
   const camel = name[0].toLowerCase() + name.slice(1);
   MODEL_BY_ACCESSOR.set(camel, name);
   MODEL_BY_ACCESSOR.set(name, name);
+}
+
+/** All primary key columns of a model (one entry unless the key is composite). */
+function pkCols(meta: ModelMeta): string[] {
+  return Array.isArray(meta.pk) ? meta.pk : [meta.pk];
+}
+
+/** The single primary key column; relation lookups by parent key need one. */
+function singlePk(meta: ModelMeta): string {
+  if (Array.isArray(meta.pk)) {
+    throw new Error(`Table ${meta.table} has a composite primary key (${meta.pk.join(", ")}); it cannot be the parent of a relation`);
+  }
+  return meta.pk;
+}
+
+/** A where clause that identifies `row` by its primary key column(s). */
+function pkWhere(meta: ModelMeta, row: Record<string, any>): Record<string, unknown> {
+  const where: Record<string, unknown> = {};
+  for (const col of pkCols(meta)) where[col] = row[col];
+  return where;
 }
 
 function escId(name: string): string {
@@ -114,22 +138,22 @@ function buildWhere(
         if ("some" in val) {
           const subSql = buildWhere(targetMeta, val.some, params);
           parts.push(
-            `${prefix}${escId(meta.pk)} IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${subSql})`,
+            `${prefix}${escId(singlePk(meta))} IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${subSql})`,
           );
         } else if ("none" in val) {
           const subSql = buildWhere(targetMeta, val.none, params);
           parts.push(
-            `${prefix}${escId(meta.pk)} NOT IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${subSql})`,
+            `${prefix}${escId(singlePk(meta))} NOT IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${subSql})`,
           );
         } else if ("is" in val) {
           if (val.is === null) {
             parts.push(
-              `${prefix}${escId(meta.pk)} NOT IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)})`,
+              `${prefix}${escId(singlePk(meta))} NOT IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)})`,
             );
           } else {
             const subSql = buildWhere(targetMeta, val.is, params);
             parts.push(
-              `${prefix}${escId(meta.pk)} IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${subSql})`,
+              `${prefix}${escId(singlePk(meta))} IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${subSql})`,
             );
           }
         }
@@ -272,7 +296,7 @@ export class ModelDelegate {
           const backRel = targetMeta?.relations.find((r) => r.target === this.modelName && r.fk);
           const fkCol = backRel?.fk;
           if (!targetMeta || !fkCol) continue;
-          const ids = rows.map((r) => r[this.meta.pk]).filter((v) => v !== null && v !== undefined);
+          const ids = rows.map((r) => r[singlePk(this.meta)]).filter((v) => v !== null && v !== undefined);
           if (ids.length === 0) {
             for (const row of rows) row._count[relKey] = 0;
             continue;
@@ -285,7 +309,7 @@ export class ModelDelegate {
           );
           const map = new Map(counts.map((c) => [c.k, Number(c.c)]));
           for (const row of rows) {
-            row._count[relKey] = map.get(row[this.meta.pk]) ?? 0;
+            row._count[relKey] = map.get(row[singlePk(this.meta)]) ?? 0;
           }
         }
         continue;
@@ -316,7 +340,7 @@ export class ModelDelegate {
         const backRel = targetMeta.relations.find((r) => r.target === this.modelName && r.fk);
         const fkCol = backRel?.fk;
         if (!fkCol) continue;
-        const pkVals = [...new Set(rows.map((r) => r[this.meta.pk]).filter((v) => v !== null && v !== undefined))];
+        const pkVals = [...new Set(rows.map((r) => r[singlePk(this.meta)]).filter((v) => v !== null && v !== undefined))];
         if (pkVals.length === 0) {
           for (const row of rows) row[key] = rel.kind === "hasMany" ? [] : null;
           continue;
@@ -332,7 +356,7 @@ export class ModelDelegate {
           grouped.set(item[fkCol], list);
         }
         for (const row of rows) {
-          const list = grouped.get(row[this.meta.pk]) ?? [];
+          const list = grouped.get(row[singlePk(this.meta)]) ?? [];
           row[key] = rel.kind === "hasMany" ? list : list[0] ?? null;
         }
       }
@@ -352,7 +376,17 @@ export class ModelDelegate {
         .filter(([k, v]) => v === true && this.meta.fields.includes(k))
         .map(([k]) => escId(k));
       if (selectedCols.length > 0) {
-        if (!selectedCols.includes(escId(this.meta.pk))) selectedCols.push(escId(this.meta.pk));
+        // Also fetch the key columns that selected relations are resolved through:
+        // the primary key (for has-many / _count) and each selected belongs-to foreign key.
+        const needed = [...pkCols(this.meta)];
+        for (const [k, v] of Object.entries(args.select)) {
+          if (!v) continue;
+          const rel = this.meta.relations.find((r) => r.field === k);
+          if (rel?.kind === "belongsTo" && rel.fk) needed.push(rel.fk);
+        }
+        for (const col of needed) {
+          if (this.meta.fields.includes(col) && !selectedCols.includes(escId(col))) selectedCols.push(escId(col));
+        }
         cols = selectedCols.join(", ");
       }
     }
@@ -469,8 +503,24 @@ export class ModelDelegate {
     return res;
   }
 
+  /**
+   * Fills the values the old ORM generated on the client: `updatedAt` (no column
+   * default in the schema) and app-generated string ids such as `sessions.id`.
+   */
+  private withInsertDefaults(data: Record<string, any>): Record<string, any> {
+    const out = { ...data };
+    if (this.meta.fields.includes("updatedAt") && (out.updatedAt === undefined || out.updatedAt === null)) {
+      out.updatedAt = new Date();
+    }
+    if (this.meta.generatedId === "uuid") {
+      const pk = singlePk(this.meta);
+      if (out[pk] === undefined || out[pk] === null) out[pk] = randomUUID();
+    }
+    return out;
+  }
+
   async create(args: Record<string, any>): Promise<any> {
-    const data = args.data ?? {};
+    const data = this.withInsertDefaults(args.data ?? {});
     const cols: string[] = [];
     const vals: unknown[] = [];
     const nestedCreates: Array<{ rel: RelationMeta; payload: any }> = [];
@@ -501,38 +551,57 @@ export class ModelDelegate {
       this.conn,
     );
 
-    const insertedId = data[this.meta.pk] ?? result.insertId;
+    // Identify the new row by its primary key. A single auto-increment key comes
+    // from insertId; a composite (or app-supplied) key comes from the inserted data.
+    const keyWhere: Record<string, unknown> = {};
+    for (const col of pkCols(this.meta)) keyWhere[col] = data[col] ?? (Array.isArray(this.meta.pk) ? undefined : result.insertId);
+    const missing = pkCols(this.meta).filter((col) => keyWhere[col] === undefined || keyWhere[col] === null);
+    if (missing.length > 0) {
+      throw new Error(`${this.modelName}.create: missing primary key value(s) for ${missing.join(", ")}`);
+    }
 
     for (const nc of nestedCreates) {
       const targetMeta = MODELS[nc.rel.target];
       const backRel = targetMeta?.relations.find((r) => r.target === this.modelName && r.fk);
       if (!targetMeta || !backRel?.fk) continue;
+      const refCol = backRel.ref ?? singlePk(this.meta);
+      const parentKey = keyWhere[refCol] ?? data[refCol];
       const targetDelegate = new ModelDelegate(nc.rel.target, this.conn);
       const items = Array.isArray(nc.payload) ? nc.payload : [nc.payload];
       for (const item of items) {
-        await targetDelegate.create({ data: { ...item, [backRel.fk]: insertedId } });
+        await targetDelegate.create({ data: { ...item, [backRel.fk]: parentKey } });
       }
     }
 
     return this.findFirst({
-      where: { [this.meta.pk]: insertedId },
+      where: keyWhere,
       include: args.include,
       select: args.select,
     });
   }
 
   async createMany(args: { data: Record<string, any>[]; skipDuplicates?: boolean }): Promise<{ count: number }> {
-    const items = args.data ?? [];
+    const items = (args.data ?? []).map((item) => this.withInsertDefaults(item));
     if (items.length === 0) return { count: 0 };
-    const cols = Object.keys(items[0]).filter((k) => this.meta.fields.includes(k));
+    // Union of keys across all rows, so a field present only on later rows is not dropped.
+    const cols = [...new Set(items.flatMap((item) => Object.keys(item)))].filter(
+      (k) => this.meta.fields.includes(k) && items.some((item) => item[k] !== undefined),
+    );
     const vals: unknown[] = [];
     const rowPlaceholders: string[] = [];
 
     for (const item of items) {
-      rowPlaceholders.push(`(${cols.map(() => "?").join(", ")})`);
+      const slots: string[] = [];
       for (const c of cols) {
-        vals.push(toSqlValue(item[c], this.meta.jsonFields.includes(c)));
+        // A value a row leaves out takes the column default, as it would in a single insert.
+        if (item[c] === undefined) {
+          slots.push("DEFAULT");
+        } else {
+          slots.push("?");
+          vals.push(toSqlValue(item[c], this.meta.jsonFields.includes(c)));
+        }
       }
+      rowPlaceholders.push(`(${slots.join(", ")})`);
     }
 
     const ignore = args.skipDuplicates ? "IGNORE " : "";
@@ -589,16 +658,23 @@ export class ModelDelegate {
     }
 
     if (setParts.length > 0) {
-      params.push(existing[this.meta.pk]);
+      const keySql = buildWhere(this.meta, pkWhere(this.meta, existing), params);
       await execute(
-        `UPDATE ${escId(this.meta.table)} SET ${setParts.join(", ")} WHERE ${escId(this.meta.pk)} = ?`,
+        `UPDATE ${escId(this.meta.table)} SET ${setParts.join(", ")} WHERE ${keySql}`,
         params,
         this.conn,
       );
     }
 
+    // Re-read by key, following any key column this update changed.
+    const keyAfter = pkWhere(this.meta, existing);
+    for (const col of pkCols(this.meta)) {
+      const v = data[col];
+      if (v !== undefined && (v === null || typeof v !== "object" || v instanceof Date)) keyAfter[col] = v;
+    }
+
     return this.findFirst({
-      where: { [this.meta.pk]: existing[this.meta.pk] },
+      where: keyAfter,
       include: args.include,
       select: args.select,
     });
@@ -629,7 +705,7 @@ export class ModelDelegate {
     const existing = await this.findFirst({ where: args.where });
     if (existing) {
       return this.update({
-        where: { [this.meta.pk]: existing[this.meta.pk] },
+        where: pkWhere(this.meta, existing),
         data: args.update,
         include: args.include,
         select: args.select,
@@ -645,11 +721,9 @@ export class ModelDelegate {
   async delete(args: Record<string, any>): Promise<any> {
     const existing = await this.findFirst({ where: args.where });
     if (!existing) throw new Error(`${this.modelName} record not found for delete`);
-    await execute(
-      `DELETE FROM ${escId(this.meta.table)} WHERE ${escId(this.meta.pk)} = ?`,
-      [existing[this.meta.pk]],
-      this.conn,
-    );
+    const params: unknown[] = [];
+    const keySql = buildWhere(this.meta, pkWhere(this.meta, existing), params);
+    await execute(`DELETE FROM ${escId(this.meta.table)} WHERE ${keySql}`, params, this.conn);
     return existing;
   }
 

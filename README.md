@@ -105,6 +105,10 @@ DB_NAME="bsc_hrms"
 APP_SECRET="your-32-character-secret-key-for-aes-256-gcm"
 APP_URL="http://localhost:3000"
 SHOW_DEMO_LOGIN="true"
+SEED_ADMIN_EMAIL="admin@example.com"
+SEED_ADMIN_PASSWORD="change-me-strong-password"
+SEED_HR_EMAIL="hr@example.com"
+SEED_HR_PASSWORD="change-me-strong-password"
 ```
 
 ### Build & Verification Commands
@@ -136,6 +140,10 @@ npm run db:migrate   # apply pending SQL migrations
 npm run db:seed      # roles, permissions, master data, admin accounts, textile catalogue, Kannada translations
 npm run db:setup     # both of the above (also runs automatically during `npm run build`)
 ```
+
+The application also seeds itself on startup when the `users` table is empty, so a deploy that could not reach MySQL during the build still gets working logins. Set `SKIP_DB_SETUP=true` to disable this. In production, `SEED_ADMIN_PASSWORD` and `SEED_HR_PASSWORD` must be set (12+ characters) or seeding refuses the well-known defaults and logs an error.
+
+To recover a deployment whose seeded passwords are unknown (or whose accounts are locked), set `SEED_RESET_PASSWORDS=true` for one restart, sign in with the `SEED_*` credentials, then set it back to `false`.
 
 `npm run db:catalog` can be run separately at any time to add the textile catalogue. It is idempotent: it never duplicates an existing department, section or subsection, and never changes existing IDs.
 
@@ -302,8 +310,8 @@ Results and limitations: [docs/TESTING.md](docs/TESTING.md). Performance measure
 ## 7. Production deployment
 
 1. Provision MySQL 8, create the databases and app user (section 2).
-2. On the server: `npm ci`, set `.env` with the production `APP_URL` (HTTPS) and a fresh `APP_SECRET`.
-3. `npm run db:migrate` then `npm run db:seed` (first deploy only; adds catalogue and translations).
+2. On the server: `npm ci`, set the environment variables with the production `APP_URL` (HTTPS), a fresh `APP_SECRET` and the `SEED_*` credentials.
+3. `npm run db:migrate` then `npm run db:seed` (first deploy only; adds catalogue and translations). The build also runs both automatically, and the app re-runs the seed on startup if the `users` table is empty.
 4. `npm run build`.
 5. Run `npm start` behind a reverse proxy (Nginx/Caddy) that terminates TLS.
    - Example systemd unit: `ExecStart=/usr/bin/npm start`, `WorkingDirectory=/srv/bsc-hrms`, `EnvironmentFile=/srv/bsc-hrms/.env`, `Restart=always`.

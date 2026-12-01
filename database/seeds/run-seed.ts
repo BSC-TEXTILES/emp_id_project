@@ -1,18 +1,21 @@
-// This file runs first and loads the environment, then runs the seed
-import dotenv from "dotenv";
-import path from "node:path";
+/**
+ * Compatibility helper for scripts that import the seed runner.
+ * Prefer `npm run db:seed` (database/seeds/seed.ts) for command-line use.
+ */
+import { seedDatabase } from "./seed-database";
+import { MysqlClient } from "../../backend/database/mysql-client";
 
-// Load environment variables from the project root
-dotenv.config({ path: path.resolve(process.cwd(), "../../.env") });
-dotenv.config();
+const db = new MysqlClient();
 
-// Now run the seed using require
 async function run() {
-  const { main } = await import("./seed.js");
-  await main();
+  await seedDatabase();
 }
 
-run().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+run()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await db.$disconnect();
+  });

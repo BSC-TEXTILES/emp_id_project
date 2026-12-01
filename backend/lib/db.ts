@@ -198,6 +198,23 @@ export async function ensureDbSynced(): Promise<void> {
         }
       }
     }
+
+    // A deployment whose migrations ran but whose seed never completed has an
+    // empty `users` table, so every login fails with 401. Seed once on startup.
+    if ((await db.user.count()) === 0 && process.env.SKIP_DB_SETUP !== "true") {
+      console.log("[db] No user accounts found; seeding base data...");
+      try {
+        const { seedDatabase } = await import("../../database/seeds/seed-database");
+        await seedDatabase();
+        console.log("[db] Base data seeded.");
+      } catch (seedError) {
+        const message = seedError instanceof Error ? seedError.message : String(seedError);
+        console.error(`[db] Auto-seed failed: ${message}`);
+        console.error(
+          "[db] Set SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_HR_EMAIL and SEED_HR_PASSWORD (12+ characters in production), then restart the app.",
+        );
+      }
+    }
   } catch (error) {
     // Database unreachable (e.g. during build); the next server start retries.
     syncStarted = false;

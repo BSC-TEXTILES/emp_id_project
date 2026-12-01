@@ -52,7 +52,7 @@ Migrations are plain `.sql` files in `backend/database/migrations/`, applied in 
 ## Application conventions
 
 - Every API route uses `handler()` from `src/lib/http.ts` (CSRF/origin, error mapping, no-store) and `requireApiUser(permission)`.
-- Permission keys are seeded in `database/seeds/seed.ts`; roles: `SUPER_ADMIN`, `HR_ADMIN`, `HR_EXECUTIVE`, `LOCATION_MANAGER`.
+- Permission keys are seeded in `database/seeds/seed-database.ts` (CLI wrapper: `database/seeds/seed.ts`); roles: `SUPER_ADMIN`, `HR_ADMIN`, `HR_EXECUTIVE`, `LOCATION_MANAGER`.
 - Master-data permission is `masters.manage`; the organisation module and its API use it.
 - Employee transfers use `POST /api/employees/:id/transfer` and require `employees.edit`.
 - Places proxy endpoints are public but rate limited (registration is public).
@@ -67,6 +67,14 @@ Migrations are plain `.sql` files in `backend/database/migrations/`, applied in 
 - Test data is created by the tests and removed in `afterAll`; tests use unique mobile numbers/names.
 - Current suite: 78 tests (8 + 12 unit, 41 + 17 integration). Last run: all passing.
 - Google live calls are not covered because no API keys are configured in this environment.
+
+## Startup self-healing
+
+- `ensureDbSynced()` in `backend/lib/db.ts` runs on module load and adds any missing auth columns/tables without dropping data.
+- If the `users` table is missing, it applies the numbered SQL migrations.
+- If the `users` table is empty, it imports `database/seeds/seed-database.ts` and seeds roles, permissions, master data, catalogue and the two `SEED_*` accounts. This is why an empty production database produces 401 responses on every login until the first successful request after deploy.
+- Production seeding requires `SEED_ADMIN_PASSWORD` and `SEED_HR_PASSWORD` with 12+ characters; otherwise it throws, logs an actionable error, and no accounts are created.
+- `SEED_RESET_PASSWORDS=true` resets the two seeded accounts to the `SEED_*` passwords (and clears lockouts) on the next seed run. Leave it unset/false otherwise. `SKIP_DB_SETUP=true` disables migrations and the startup seed entirely.
 
 ## Known gaps / cautions
 

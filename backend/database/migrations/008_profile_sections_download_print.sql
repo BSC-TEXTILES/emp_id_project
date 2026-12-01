@@ -3,6 +3,8 @@
 -- imply it is held (role, team and individual GRANT rows). Administrators can
 -- then remove sections per role or per user. Additive only.
 
+-- String literals take the connection collation, which can differ from the
+-- utf8mb4_unicode_ci tables, so the joins below pin the collation explicitly.
 CREATE TEMPORARY TABLE `_grant_map` AS
     SELECT 'employee_profile:view' AS `from`, 'profile_personal:view' AS `to`
     UNION ALL SELECT 'employee_profile:edit' AS `from`, 'profile_personal:edit' AS `to`
@@ -32,12 +34,12 @@ CREATE TEMPORARY TABLE `_grant_map` AS
     UNION ALL SELECT 'qr_cards:view' AS `from`, 'qr_cards:print' AS `to`;
 
 INSERT IGNORE INTO `role_module_access` (`roleId`, `grant`)
-SELECT a.`roleId`, m.`to` FROM `role_module_access` a JOIN `_grant_map` m ON m.`from` = a.`grant`;
+SELECT a.`roleId`, m.`to` FROM `role_module_access` a JOIN `_grant_map` m ON m.`from` COLLATE utf8mb4_unicode_ci = a.`grant`;
 
 INSERT IGNORE INTO `team_module_access` (`teamId`, `grant`)
-SELECT a.`teamId`, m.`to` FROM `team_module_access` a JOIN `_grant_map` m ON m.`from` = a.`grant`;
+SELECT a.`teamId`, m.`to` FROM `team_module_access` a JOIN `_grant_map` m ON m.`from` COLLATE utf8mb4_unicode_ci = a.`grant`;
 
 INSERT IGNORE INTO `user_module_access` (`userId`, `grant`, `effect`)
-SELECT a.`userId`, m.`to`, 'GRANT' FROM `user_module_access` a JOIN `_grant_map` m ON m.`from` = a.`grant` WHERE a.`effect` = 'GRANT';
+SELECT a.`userId`, m.`to`, 'GRANT' FROM `user_module_access` a JOIN `_grant_map` m ON m.`from` COLLATE utf8mb4_unicode_ci = a.`grant` WHERE a.`effect` = 'GRANT';
 
 DROP TEMPORARY TABLE `_grant_map`;
