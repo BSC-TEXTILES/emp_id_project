@@ -619,25 +619,25 @@ export async function createEmployeeCardPdf(options: {
   }
 
   // =========================================================================
-  // BACK PAGE: EMPLOYEE CONTACT, ADDRESS, EMERGENCY, SMALL QR & STORE CONTACT
+  // BACK PAGE: PHONE & ADDRESS ABOVE QR CODE (NO RED LINE ABOVE QR)
   // =========================================================================
   if (back) {
-    back.drawLine({ start: { x: 18, y: h - 46 }, end: { x: w - 18, y: h - 46 }, thickness: 0.75, color: red });
+    const leftX = 12;
+    const maxTextW = w - 24;
+    let curY = h - 48;
 
-    const leftX = 14;
-    const maxTextW = w - 28;
-    let curY = h - 58;
+    // 1. Employee Phone
+    centered(back, `Employee Phone: ${options.employee.mobile || "-"}`, curY, 5.5, bold, navy);
+    curY -= 8.5;
 
-    // 1. Employee Permanent Residential Address
-    back.drawText("PERMANENT ADDRESS", { x: leftX, y: curY, size: 4.8, font: bold, color: muted });
-    curY -= 7.5;
-    const addrText = (options.employee.permanentAddress || "-").trim();
+    // 2. Employee Address
+    const addrText = `Employee Address: ${(options.employee.permanentAddress || "-").trim()}`;
     const addrWords = addrText.split(/\s+/);
     const addrLines: string[] = [];
     let currentLine = "";
     for (const word of addrWords) {
       const test = currentLine ? `${currentLine} ${word}` : word;
-      if (font.widthOfTextAtSize(test, 5.4) <= maxTextW) {
+      if (font.widthOfTextAtSize(test, 5) <= maxTextW) {
         currentLine = test;
       } else {
         if (currentLine) addrLines.push(currentLine);
@@ -646,53 +646,23 @@ export async function createEmployeeCardPdf(options: {
     }
     if (currentLine) addrLines.push(currentLine);
 
-    for (const line of addrLines.slice(0, 4)) {
-      back.drawText(line, { x: leftX, y: curY, size: 5.4, font, color: navy });
-      curY -= 7;
-    }
-    curY -= 6;
-
-    // 3. Emergency Contact Number
-    back.drawText("EMERGENCY CONTACT", { x: leftX, y: curY, size: 4.8, font: bold, color: muted });
-    curY -= 7.5;
-    back.drawText(options.employee.emergencyContactPhone || "-", { x: leftX, y: curY, size: 6.8, font: bold, color: red });
-    curY -= 10;
-
-    // 4. Branch Address immediately before the QR Code
-    const locName = (options.employee.location || "Davangere").trim();
-    const locCode = (options.employee.locationCode || "").toUpperCase();
-    let branchTitle = `BSC Textiles – ${locName}`;
-    let branchAddr = options.employee.storeAddress || "";
-    if (!branchAddr) {
-      if (locCode === "BLG" || locCode === "BEL" || locName.toLowerCase().includes("belagavi") || locName.toLowerCase().includes("belgaum")) {
-        branchTitle = "BSC Textiles – Belagavi";
-        branchAddr = "1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.";
-      } else if (locCode === "SHV" || locCode === "SHI" || locName.toLowerCase().includes("shivamogga") || locName.toLowerCase().includes("shimoga")) {
-        branchTitle = "BSC Textiles – Shivamogga";
-        branchAddr = "Parekh Vinayak Mall area, BH Road, Shivamogga, Karnataka, India.";
-      } else {
-        branchTitle = "BSC Textiles – Davangere";
-        branchAddr = "Medical College Road, MCC B Block, Kuvempu Nagar, Davangere – 577004, Karnataka, India.";
-      }
-    }
-    back.drawText(branchTitle, { x: leftX, y: curY, size: 4.8, font: bold, color: navy });
-    curY -= 6;
-    const bWords = branchAddr.split(/\s+/);
-    let bLine = "";
-    const bLines: string[] = [];
-    for (const wItem of bWords) {
-      const test = bLine ? `${bLine} ${wItem}` : wItem;
-      if (font.widthOfTextAtSize(test, 4.4) <= maxTextW) bLine = test;
-      else { if (bLine) bLines.push(bLine); bLine = wItem; }
-    }
-    if (bLine) bLines.push(bLine);
-    for (const bl of bLines.slice(0, 2)) {
-      back.drawText(bl, { x: leftX, y: curY, size: 4.4, font, color: muted });
-      curY -= 5.5;
+    for (const line of addrLines.slice(0, 3)) {
+      centered(back, line, curY, 5, font, navy);
+      curY -= 6.5;
     }
 
-    // 5. Small QR Code at the bottom
-    const qrSize = 34;
+    if (options.employee.emergencyContactPhone) {
+      centered(back, `Emergency: ${options.employee.emergencyContactPhone}`, curY, 5.2, bold, red);
+      curY -= 8;
+    }
+
+    // 3. BSC + Locations
+    centered(back, "BSC", curY, 6, bold, navy);
+    curY -= 7;
+    centered(back, "Davanagere | Shivamogga | Belagavi", curY, 4.8, bold, muted);
+
+    // 4. Small QR Code below Phone & Address
+    const qrSize = 36;
     const qrY = 26;
     back.drawRectangle({
       x: (w - qrSize) / 2 - 2,
@@ -705,10 +675,8 @@ export async function createEmployeeCardPdf(options: {
     });
     back.drawImage(qr, { x: (w - qrSize) / 2, y: qrY, width: qrSize, height: qrSize });
 
-    // Store Contact Number at the bottom
-    if (options.employee.storePhone) {
-      centered(back, `Store Contact: ${options.employee.storePhone}`, 14, 5.2, bold, navy);
-    }
+    // Bottom Navy Footer
+    centered(back, "BSC The Complete Family Store Since 1938", 10, 4.8, bold, navy);
   }
 
   return doc.save();

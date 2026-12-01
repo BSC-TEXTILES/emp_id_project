@@ -272,30 +272,36 @@ export function IdentityCardPreview({
               </svg>
             </div>
 
-            {/* Top Logo Content */}
+            {/* Top Logo Content (No red line above QR) */}
             <div className="relative z-10 pt-1 text-center w-full">
               <div className="flex flex-col items-center">
                 <BrandLogo className="h-[9mm]" priority />
               </div>
-              <div className="mx-auto mt-1 h-[0.75px] w-32 bg-[#cc0404]" />
             </div>
 
-            {/* Permanent Address & Emergency Contact */}
-            <div className="relative z-10 w-full space-y-2 text-left px-1">
-              <div>
-                <p className="text-[5.5px] font-bold uppercase tracking-wider text-slate-400">Permanent Address</p>
-                <p className="text-[6.5px] leading-snug text-[#082c4c] line-clamp-3">
-                  {employee.permanentAddress || "-"}
+            {/* Phone & Address moved ABOVE QR code */}
+            <div className="relative z-10 w-full space-y-1 text-center px-1.5">
+              <p className="text-[6.5px] font-bold text-[#082c4c]">
+                Employee Phone: {employee.mobile || "-"}
+              </p>
+              <p className="text-[5.8px] leading-tight text-[#082c4c] line-clamp-2">
+                Employee Address: {employee.permanentAddress || "-"}
+              </p>
+              {employee.emergencyContactPhone ? (
+                <p className="text-[6px] font-bold text-[#cc0404]">
+                  Emergency: {employee.emergencyContactPhone}
+                </p>
+              ) : null}
+              <div className="pt-0.5">
+                <p className="text-[6.5px] font-black text-[#082c4c]">BSC</p>
+                <p className="text-[5.2px] font-semibold text-slate-600 flex items-center justify-center gap-0.5">
+                  <MapPin className="h-2 w-2 text-[#082c4c]" /> Davanagere | Shivamogga | Belagavi
                 </p>
               </div>
-              <div>
-                <p className="text-[5.5px] font-bold uppercase tracking-wider text-slate-400">Emergency Contact</p>
-                <p className="text-[8px] font-bold text-[#cc0404]">{employee.emergencyContactPhone || "-"}</p>
-              </div>
             </div>
 
-            {/* Small Compact QR Code & Store Contact at Bottom */}
-            <div className="relative z-10 flex flex-col items-center pb-0.5">
+            {/* Small Compact QR Code below Phone & Address */}
+            <div className="relative z-10 flex flex-col items-center pb-1">
               <div className="rounded-md border border-slate-200 bg-white p-1 shadow-xs">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -304,11 +310,9 @@ export function IdentityCardPreview({
                   className="h-[11mm] w-[11mm] object-contain"
                 />
               </div>
-              {employee.storePhone ? (
-                <p className="mt-1 text-[6px] font-bold text-[#082c4c]">
-                  Store Contact: {employee.storePhone}
-                </p>
-              ) : null}
+              <p className="mt-1 text-[5.5px] font-bold text-[#082c4c]">
+                BSC The Complete Family Store Since 1938
+              </p>
             </div>
           </div>
         </div>
