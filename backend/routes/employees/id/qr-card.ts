@@ -8,6 +8,7 @@ import { generateQrPng, qrVerifyUrl, createQrToken } from "../../../lib/qr";
 import { getSettings } from "../../../lib/settings";
 import { tryReadLocal } from "../../../lib/storage";
 import { can } from "../../../lib/auth";
+import { composeAddress, readAddress } from "../../../lib/address";
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await requireApiUser("qr.view");
@@ -49,8 +50,11 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
       role: employee.employmentType?.name ?? null,
       location: employee.location?.name ?? null,
       locationCode: employee.location?.code ?? null,
+      storePhone: employee.location?.phone ?? settings.companyPhone ?? null,
       bloodGroup: employee.bloodGroup,
       mobile: employee.mobile,
+      emergencyContactPhone: employee.emergencyContactPhone ?? null,
+      permanentAddress: composeAddress(readAddress(employee as unknown as Record<string, unknown>, "permanent")) || employee.currentAddress || null,
     },
     qrPng,
     photo,

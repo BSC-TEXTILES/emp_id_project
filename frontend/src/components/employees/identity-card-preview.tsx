@@ -30,10 +30,15 @@ export type CardEmployee = {
   employeeCode: string;
   fullName: string;
   designation: string;
-  department: string;
+  department?: string;
   location: string;
   photoPath: string | null;
   mobile?: string;
+  bloodGroup?: string | null;
+  emergencyContactPhone?: string | null;
+  permanentAddress?: string | null;
+  storePhone?: string | null;
+  validity?: string | null;
 };
 
 const LANYARD_OPTIONS = [
@@ -185,11 +190,6 @@ export function IdentityCardPreview({
               <div className="flex flex-col items-center">
                 <BrandLogo className="h-[13mm]" priority />
               </div>
-
-              {/* Department Header */}
-              <div className="mt-1 text-[8px] font-extrabold uppercase tracking-widest text-[#082c4c]">
-                {employee.department || "TECH TEAM"}
-              </div>
             </div>
 
             {/* Employee Portrait Photo */}
@@ -204,46 +204,42 @@ export function IdentityCardPreview({
               </div>
             </div>
 
-            {/* Employee Name & Designation */}
+            {/* Employee Name & Official Designation */}
             <div className="relative z-10 w-full px-3 text-center">
               <h1 className="truncate text-xs font-black tracking-tight text-[#082c4c]">
                 {employee.fullName}
               </h1>
-              <p className="truncate text-[8px] font-medium text-slate-600">
+              <p className="truncate text-[8.5px] font-bold text-slate-600">
                 {employee.designation || "Staff Member"}
               </p>
-
-              {/* Department Tag Pill (Under Name) */}
-              <div className="mx-auto mt-1 inline-block max-w-[90%] rounded-md bg-[#082c4c] px-2.5 py-0.5 text-[7px] font-bold uppercase tracking-wider text-white shadow-sm">
-                {selectedTag}
-              </div>
 
               {/* Red Divider Accent */}
               <div className="mx-auto mt-1.5 h-[1.5px] w-16 bg-[#cc0404]" />
             </div>
 
-            {/* Bottom Metadata & Slogan */}
-            <div className="relative z-10 w-full px-3 text-[7.5px] text-slate-700">
-              <div className="space-y-0.5 mb-2">
+            {/* Bottom Metadata */}
+            <div className="relative z-10 w-full px-3 pb-3 text-[7.5px] text-slate-700">
+              <div className="space-y-0.5">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-[#082c4c] w-12 shrink-0">ID</span>
+                  <span className="font-bold text-[#082c4c] w-14 shrink-0">ID</span>
                   <span className="font-bold text-[#082c4c]">: {employee.employeeCode}</span>
                 </div>
                 <div className="flex items-center gap-1.5 truncate">
-                  <span className="font-semibold text-slate-500 w-12 shrink-0">Team</span>
-                  <span className="font-medium text-slate-800 truncate">: {employee.department || "Tech Team"}</span>
+                  <span className="font-semibold text-slate-500 w-14 shrink-0">Mobile</span>
+                  <span className="font-medium text-slate-800 truncate">: {employee.mobile || "-"}</span>
                 </div>
-                <div className="flex items-center gap-1.5 truncate">
-                  <span className="font-semibold text-slate-500 w-12 shrink-0">Location</span>
-                  <span className="font-medium text-slate-800 truncate">: {employee.location || "Davanagere"}</span>
-                </div>
-              </div>
-
-              {/* Slogan prominently displayed at the bottom */}
-              <div className="w-full rounded-md bg-[#082c4c] py-1 text-center shadow-sm border-t border-[#cc0404]">
-                <p className="text-[6.5px] font-black uppercase tracking-wider text-white">
-                  INNOVATE | SUPPORT | OPTIMIZE | GROW
-                </p>
+                {employee.bloodGroup ? (
+                  <div className="flex items-center gap-1.5 truncate">
+                    <span className="font-semibold text-slate-500 w-14 shrink-0">Blood Group</span>
+                    <span className="font-bold text-[#cc0404] truncate">: {employee.bloodGroup}</span>
+                  </div>
+                ) : null}
+                {employee.validity ? (
+                  <div className="flex items-center gap-1.5 truncate">
+                    <span className="font-semibold text-slate-500 w-14 shrink-0">Valid Thru</span>
+                    <span className="font-medium text-slate-800 truncate">: {employee.validity}</span>
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>
@@ -262,7 +258,7 @@ export function IdentityCardPreview({
               minWidth: "54mm",
               minHeight: "85.6mm",
             }}
-            className="relative flex flex-col items-center justify-between overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xl print:border-none print:shadow-none p-2"
+            className="relative flex flex-col items-center justify-between overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xl print:border-none print:shadow-none p-2.5"
           >
             {/* Top-left curved geometric accent (Navy & Red) */}
             <div className="pointer-events-none absolute left-0 top-0 h-16 w-20">
@@ -281,75 +277,46 @@ export function IdentityCardPreview({
             </div>
 
             {/* Top Logo Content */}
-            <div className="relative z-10 pt-1 text-center">
+            <div className="relative z-10 pt-1 text-center w-full">
               <div className="flex flex-col items-center">
                 <BrandLogo className="h-[9mm]" priority />
               </div>
-              <p className="mt-0.5 text-[6px] font-black uppercase tracking-wider text-[#082c4c]">
-                INNOVATE · SUPPORT · OPTIMIZE · GROW
-              </p>
-              <div className="mx-auto mt-0.5 h-[0.75px] w-32 bg-[#cc0404]" />
+              <div className="mx-auto mt-1 h-[0.75px] w-32 bg-[#cc0404]" />
             </div>
 
-            {/* Small Compact QR Code with Whitespace */}
-            <div className="relative z-10 flex flex-col items-center">
-              <div className="rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+            {/* Employee Contact, Permanent Address & Emergency Contact */}
+            <div className="relative z-10 w-full space-y-2 text-left px-1">
+              <div>
+                <p className="text-[5.5px] font-bold uppercase tracking-wider text-slate-400">Employee Mobile</p>
+                <p className="text-[8px] font-bold text-[#082c4c]">{employee.mobile || "-"}</p>
+              </div>
+              <div>
+                <p className="text-[5.5px] font-bold uppercase tracking-wider text-slate-400">Permanent Address</p>
+                <p className="text-[6.5px] leading-snug text-[#082c4c] line-clamp-3">
+                  {employee.permanentAddress || "-"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[5.5px] font-bold uppercase tracking-wider text-slate-400">Emergency Contact</p>
+                <p className="text-[8px] font-bold text-[#cc0404]">{employee.emergencyContactPhone || "-"}</p>
+              </div>
+            </div>
+
+            {/* Small Compact QR Code & Store Contact at Bottom */}
+            <div className="relative z-10 flex flex-col items-center pb-0.5">
+              <div className="rounded-md border border-slate-200 bg-white p-1 shadow-xs">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qr}
                   alt={`Verification QR for ${employee.employeeCode}`}
-                  className="h-[14mm] w-[14mm] object-contain"
+                  className="h-[11mm] w-[11mm] object-contain"
                 />
               </div>
-              <div className="mt-0.5 text-[6.5px] font-black tracking-wide text-[#082c4c]">
-                Employee ID: {employee.employeeCode}
-              </div>
-            </div>
-
-            {/* Company Contact Details */}
-            <div className="relative z-10 w-full text-center border-t border-b border-slate-200 py-1 text-[5.8px]">
-              <p className="font-bold text-[#082c4c]">
-                Phone: +91 90715 55508  ·  Email: bscdvgtechteam@gmail.com
-              </p>
-              <p className="font-extrabold text-[#cc0404]">
-                Website: https://www.bsctextiles.in
-              </p>
-            </div>
-
-            {/* Complete 3 Store Addresses */}
-            <div className="relative z-10 w-full space-y-1 text-[5.2px] leading-tight">
-              {/* Belagavi */}
-              <div className={`rounded p-1 ${employee.location?.toLowerCase().includes("belagavi") ? "bg-blue-50/80 border border-blue-200" : ""}`}>
-                <div className="font-bold text-[#082c4c] flex items-center justify-between">
-                  <span>● BELAGAVI</span>
-                  {employee.location?.toLowerCase().includes("belagavi") && (
-                    <span className="text-[4.8px] font-black text-[#cc0404]">★ ASSIGNED STORE</span>
-                  )}
-                </div>
-                <p className="text-slate-700">BSC Textiles, 1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.</p>
-              </div>
-
-              {/* Davangere */}
-              <div className={`rounded p-1 ${!employee.location || employee.location?.toLowerCase().includes("davangere") || employee.location?.toLowerCase().includes("davanagere") ? "bg-blue-50/80 border border-blue-200" : ""}`}>
-                <div className="font-bold text-[#082c4c] flex items-center justify-between">
-                  <span>● DAVANGERE</span>
-                  {(!employee.location || employee.location?.toLowerCase().includes("davangere") || employee.location?.toLowerCase().includes("davanagere")) && (
-                    <span className="text-[4.8px] font-black text-[#cc0404]">★ ASSIGNED STORE</span>
-                  )}
-                </div>
-                <p className="text-slate-700">BSC Textiles, Medical College Road, MCC B Block, Kuvempu Nagar, Davangere – 577004, Karnataka, India.</p>
-              </div>
-
-              {/* Shivamogga */}
-              <div className={`rounded p-1 ${employee.location?.toLowerCase().includes("shivamogga") || employee.location?.toLowerCase().includes("shimoga") ? "bg-blue-50/80 border border-blue-200" : ""}`}>
-                <div className="font-bold text-[#082c4c] flex items-center justify-between">
-                  <span>● SHIVAMOGGA</span>
-                  {(employee.location?.toLowerCase().includes("shivamogga") || employee.location?.toLowerCase().includes("shimoga")) && (
-                    <span className="text-[4.8px] font-black text-[#cc0404]">★ ASSIGNED STORE</span>
-                  )}
-                </div>
-                <p className="text-slate-700">BSC Textiles, Parekh Vinayak Mall, BH Road, Shivamogga, Karnataka, India.</p>
-              </div>
+              {employee.storePhone ? (
+                <p className="mt-1 text-[6px] font-bold text-[#082c4c]">
+                  Store Contact: {employee.storePhone}
+                </p>
+              ) : null}
             </div>
           </div>
         </div>

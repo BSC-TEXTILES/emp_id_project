@@ -489,13 +489,17 @@ export async function createEmployeeCardPdf(options: {
     employeeCode: string;
     fullName: string;
     designation: string | null;
-    department: string | null;
+    department?: string | null;
     section?: string | null;
     role?: string | null;
     location: string | null;
     locationCode?: string | null;
+    storePhone?: string | null;
     bloodGroup: string | null;
     mobile: string;
+    emergencyContactPhone?: string | null;
+    permanentAddress?: string | null;
+    validity?: string | null;
   };
   qrPng: Buffer;
   photo?: Buffer | null;
@@ -553,18 +557,13 @@ export async function createEmployeeCardPdf(options: {
   const qr = await doc.embedPng(options.qrPng);
 
   // =========================================================================
-  // FRONT PAGE: EMPLOYEE INFORMATION
+  // FRONT PAGE: EMPLOYEE INFORMATION (NO DEPARTMENT, NO SLOGANS)
   // =========================================================================
   if (front) {
-    // Subtitle under logo
-    const deptHeader = (options.employee.department || "TECH TEAM").toUpperCase();
-    centered(front, deptHeader, h - 45, 5.2, bold, navy);
-
-    // Photo frame
+    // Photo frame positioned cleanly below logo & 'SINCE 1938' without overlap
     const photoW = 64, photoH = 74;
     const photoX = (w - photoW) / 2;
-    const photoY = h - 52 - photoH;
-    // Border card around photo with soft rounded rectangle styling
+    const photoY = h - 49 - photoH;
     front.drawRectangle({
       x: photoX - 1.5,
       y: photoY - 1.5,
@@ -583,69 +582,91 @@ export async function createEmployeeCardPdf(options: {
         // Fallback initials
       }
     } else {
-      // Elegant fallback initials inside photo box
       const initials = options.employee.fullName.split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("") || "BSC";
       centered(front, initials, photoY + (photoH / 2) - 8, 20, bold, rgb(0.5, 0.6, 0.7));
     }
 
-    // Name & Designation below photo
-    const nameY = photoY - 11;
+    // Name & Official Designation below photo
+    const nameY = photoY - 12;
     centered(front, options.employee.fullName, nameY, 10, bold, navy);
-    centered(front, options.employee.designation ?? "Staff Member", nameY - 8.5, 6.5, font, muted);
-
-    // Department pill badge (Under Name)
-    const deptTag = `BSC ${(options.employee.department ?? "TECH TEAM").toUpperCase()}`;
-    const pillW = Math.min(w - 24, Math.max(76, bold.widthOfTextAtSize(deptTag, 5.8) + 16));
-    const pillY = nameY - 21.5;
-    front.drawRectangle({ x: (w - pillW) / 2, y: pillY, width: pillW, height: 10.5, color: navy });
-    centered(front, deptTag, pillY + 2.8, 5.6, bold, rgb(1, 1, 1));
+    centered(front, options.employee.designation ?? options.employee.role ?? "Staff Member", nameY - 9, 6.8, bold, muted);
 
     // Red accent divider line
-    front.drawLine({ start: { x: (w - 44) / 2, y: pillY - 4.5 }, end: { x: (w + 44) / 2, y: pillY - 4.5 }, thickness: 0.85, color: red });
+    front.drawLine({ start: { x: (w - 44) / 2, y: nameY - 14.5 }, end: { x: (w + 44) / 2, y: nameY - 14.5 }, thickness: 0.85, color: red });
 
-    // Key-Value Information
-    const metaY = pillY - 14;
-    const labelX = 18, valX = 54;
+    // Key-Value Information: ID, Mobile, Blood Group (if available), Validity (if configured)
+    let metaY = nameY - 24;
+    const labelX = 18, valX = 62;
+    const rowStep = 10;
 
-    // Row 1: ID
     front.drawText("ID", { x: labelX, y: metaY, size: 6.5, font: bold, color: navy });
     front.drawText(": " + options.employee.employeeCode, { x: valX, y: metaY, size: 6.5, font: bold, color: navy });
+    metaY -= rowStep;
 
-    // Row 2: Team / Department
-    const teamText = options.employee.department || "Tech Team";
-    front.drawText("Team", { x: labelX, y: metaY - 9.5, size: 6, font: bold, color: muted });
-    front.drawText(": " + truncate(teamText, font, 6, 70), { x: valX, y: metaY - 9.5, size: 6, font, color: navy });
+    front.drawText("Mobile", { x: labelX, y: metaY, size: 6, font: bold, color: muted });
+    front.drawText(": " + (options.employee.mobile || "-"), { x: valX, y: metaY, size: 6, font, color: navy });
+    metaY -= rowStep;
 
-    // Row 3: Location / Store
-    const locText = options.employee.location || "Davanagere";
-    front.drawText("Location", { x: labelX, y: metaY - 19, size: 6, font: bold, color: muted });
-    front.drawText(": " + truncate(locText, font, 6, 70), { x: valX, y: metaY - 19, size: 6, font, color: navy });
+    if (options.employee.bloodGroup) {
+      front.drawText("Blood Group", { x: labelX, y: metaY, size: 6, font: bold, color: muted });
+      front.drawText(": " + options.employee.bloodGroup, { x: valX, y: metaY, size: 6, font: bold, color: red });
+      metaY -= rowStep;
+    }
 
-    // Prominent Slogan at the Bottom: INNOVATE | SUPPORT | OPTIMIZE | GROW
-    const sloganBannerY = 9.5;
-    const bannerW = w - 16;
-    front.drawRectangle({
-      x: 8,
-      y: sloganBannerY,
-      width: bannerW,
-      height: 11.5,
-      color: navy,
-    });
-    front.drawLine({ start: { x: 8, y: sloganBannerY + 11.5 }, end: { x: 8 + bannerW, y: sloganBannerY + 11.5 }, thickness: 1, color: red });
-    centered(front, "INNOVATE   |   SUPPORT   |   OPTIMIZE   |   GROW", sloganBannerY + 3.2, 4.8, bold, rgb(1, 1, 1));
+    if (options.employee.validity) {
+      front.drawText("Valid Thru", { x: labelX, y: metaY, size: 6, font: bold, color: muted });
+      front.drawText(": " + options.employee.validity, { x: valX, y: metaY, size: 6, font, color: navy });
+    }
   }
 
   // =========================================================================
-  // BACK PAGE: COMPANY CONTACT & 3 STORE ADDRESSES + SMALL QR CODE
+  // BACK PAGE: EMPLOYEE CONTACT, ADDRESS, EMERGENCY, SMALL QR & STORE CONTACT
   // =========================================================================
   if (back) {
-    // 4 Company Values below logo
-    centered(back, "INNOVATE   |   SUPPORT   |   OPTIMIZE   |   GROW", h - 43, 4.8, bold, navy);
-    back.drawLine({ start: { x: 16, y: h - 46.5 }, end: { x: w - 16, y: h - 46.5 }, thickness: 0.75, color: red });
+    back.drawLine({ start: { x: 18, y: h - 46 }, end: { x: w - 18, y: h - 46 }, thickness: 0.75, color: red });
 
-    // Small Scannable Centered QR Code (neatly sized to allow full address and return notice details)
-    const qrSize = 40;
-    const qrY = h - 51 - qrSize;
+    const leftX = 14;
+    const maxTextW = w - 28;
+    let curY = h - 58;
+
+    // 1. Employee Mobile Number
+    back.drawText("EMPLOYEE MOBILE", { x: leftX, y: curY, size: 4.8, font: bold, color: muted });
+    curY -= 7.5;
+    back.drawText(options.employee.mobile || "-", { x: leftX, y: curY, size: 6.8, font: bold, color: navy });
+    curY -= 12;
+
+    // 2. Employee Permanent Residential Address
+    back.drawText("PERMANENT ADDRESS", { x: leftX, y: curY, size: 4.8, font: bold, color: muted });
+    curY -= 7.5;
+    const addrText = (options.employee.permanentAddress || "-").trim();
+    const addrWords = addrText.split(/\s+/);
+    const addrLines: string[] = [];
+    let currentLine = "";
+    for (const word of addrWords) {
+      const test = currentLine ? `${currentLine} ${word}` : word;
+      if (font.widthOfTextAtSize(test, 5.4) <= maxTextW) {
+        currentLine = test;
+      } else {
+        if (currentLine) addrLines.push(currentLine);
+        currentLine = word;
+      }
+    }
+    if (currentLine) addrLines.push(currentLine);
+
+    for (const line of addrLines.slice(0, 4)) {
+      back.drawText(line, { x: leftX, y: curY, size: 5.4, font, color: navy });
+      curY -= 7;
+    }
+    curY -= 6;
+
+    // 3. Emergency Contact Number
+    back.drawText("EMERGENCY CONTACT", { x: leftX, y: curY, size: 4.8, font: bold, color: muted });
+    curY -= 7.5;
+    back.drawText(options.employee.emergencyContactPhone || "-", { x: leftX, y: curY, size: 6.8, font: bold, color: red });
+
+    // 4. Small QR Code at the bottom
+    const qrSize = 36;
+    const qrY = 30;
     back.drawRectangle({
       x: (w - qrSize) / 2 - 2,
       y: qrY - 2,
@@ -657,106 +678,10 @@ export async function createEmployeeCardPdf(options: {
     });
     back.drawImage(qr, { x: (w - qrSize) / 2, y: qrY, width: qrSize, height: qrSize });
 
-    // Unique Employee ID under QR
-    centered(back, "Employee ID: " + options.employee.employeeCode, qrY - 8, 5.8, bold, navy);
-    back.drawLine({ start: { x: 24, y: qrY - 11 }, end: { x: w - 24, y: qrY - 11 }, thickness: 0.5, color: borderLight });
-
-    // Company Contact Details
-    const contactY = qrY - 17.5;
-    centered(back, "Phone: +91 90715 55508  |  Email: bscdvgtechteam@gmail.com", contactY, 4.2, bold, navy);
-    centered(back, "Website: https://www.bsctextiles.in", contactY - 6.5, 4.4, bold, red);
-    back.drawLine({ start: { x: 14, y: contactY - 9.5 }, end: { x: w - 14, y: contactY - 9.5 }, thickness: 0.75, color: red });
-
-    // 3 Complete Physical Store Addresses (Belagavi, Davangere, Shivamogga)
-    const stores = [
-      {
-        title: "BSC Textiles – Belagavi",
-        city: "BELAGAVI",
-        code: "BLG",
-        address: "1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.",
-      },
-      {
-        title: "BSC Textiles – Davangere",
-        city: "DAVANGERE",
-        code: "DVG",
-        address: "Old PB Road, Davangere – 577002, Karnataka, India.",
-      },
-      {
-        title: "BSC Textiles – Shivamogga",
-        city: "SHIVAMOGGA",
-        code: "SHV",
-        address: "Nehru Road, Durgigudi, Shivamogga – 577201, Karnataka, India.",
-      },
-    ];
-
-    const empLoc = (options.employee.location || "").toUpperCase();
-    const empLocCode = (options.employee.locationCode || "").toUpperCase();
-
-    let curY = contactY - 14.5;
-    const cardMargin = 8;
-    const cardWidth = w - cardMargin * 2;
-
-    for (const store of stores) {
-      const isAssigned = empLoc.includes(store.city) || empLocCode === store.code || (store.city === "DAVANGERE" && empLoc.includes("DAVANAGERE"));
-      const boxH = 18;
-
-      if (isAssigned) {
-        // Highlight employee's assigned store location
-        back.drawRectangle({
-          x: cardMargin,
-          y: curY - boxH + 3.5,
-          width: cardWidth,
-          height: boxH,
-          color: rgb(0.93, 0.96, 1),
-          borderColor: rgb(0.72, 0.83, 0.95),
-          borderWidth: 0.75,
-        });
-      }
-
-      // City Bullet & Header
-      back.drawCircle({
-        x: cardMargin + 5,
-        y: curY + 1.2,
-        size: 1.4,
-        color: isAssigned ? red : navy,
-      });
-      back.drawText(isAssigned ? `${store.title}  [ASSIGNED]` : store.title, {
-        x: cardMargin + 10,
-        y: curY,
-        size: 4.5,
-        font: bold,
-        color: isAssigned ? red : navy,
-      });
-
-      // Address line
-      back.drawText(store.address, {
-        x: cardMargin + 5,
-        y: curY - 5.8,
-        size: 3.8,
-        font,
-        color: navy,
-      });
-
-      curY -= (boxH + 1.5);
+    // Store Contact Number at the bottom
+    if (options.employee.storePhone) {
+      centered(back, `Store Contact: ${options.employee.storePhone}`, 14, 5.2, bold, navy);
     }
-
-    // Prominent Return Notice Banner at bottom
-    const returnY = 7;
-    const returnH = 12;
-    back.drawRectangle({
-      x: 6,
-      y: returnY,
-      width: w - 12,
-      height: returnH,
-      color: navy,
-    });
-    back.drawLine({
-      start: { x: 6, y: returnY + returnH },
-      end: { x: w - 6, y: returnY + returnH },
-      thickness: 0.8,
-      color: red,
-    });
-    centered(back, "If found, please return to any BSC Textiles store or contact the numbers above.", returnY + 3.2, 3.6, bold, rgb(1, 1, 1));
   }
 
   return doc.save();
