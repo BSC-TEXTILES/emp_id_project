@@ -46,14 +46,16 @@ SQL migrations live in `backend/database/migrations/` and are applied by `backen
 
 ## 2. Default Login Credentials
 
-The following roles are pre-configured in the MySQL database:
+The seed creates two accounts. Their email addresses and passwords come from environment variables, so the values on a live deployment are the ones configured there:
 
-| Role | Username / Email | Password | Access Scope |
+| Role | Email variable | Password variable | Fallback (development only) |
 | --- | --- | --- | --- |
-| **Super Admin** | `admin@bsctextiles.com` (or `admin`) | `Admin@12345` | Full system access across all stores, configurations, RBAC, and sensitive data |
-| **HR Admin** | `hr@bsctextiles.com` (or `hr`) | `HrAdmin@12345` | Employee lifecycle, document verification, PF/ESI management, bank approvals |
+| **Super Admin** | `SEED_ADMIN_EMAIL` | `SEED_ADMIN_PASSWORD` | `admin@bsctextiles.com` / `Admin@12345` |
+| **HR Admin** | `SEED_HR_EMAIL` | `SEED_HR_PASSWORD` | `hr@bsctextiles.com` / `HrAdmin@12345` |
 
-*Note: The login screen accepts either the full email address or username (`admin` / `hr`).*
+In production the two `SEED_*_PASSWORD` variables are required and must be at least 12 characters; seeding refuses the fallback passwords. If logins fail with 401 on a fresh deployment, set these variables, redeploy, and sign in with the configured values.
+
+*Note: The login screen accepts either the full email address or the username part (`admin` / `hr`).*
 
 ---
 

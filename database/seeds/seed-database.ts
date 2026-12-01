@@ -169,6 +169,22 @@ const ROLES: {
 ];
 
 export async function seedDatabase() {
+  const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@bsctextiles.com";
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345";
+  const hrEmail = process.env.SEED_HR_EMAIL ?? "hr@bsctextiles.com";
+  const hrPassword = process.env.SEED_HR_PASSWORD ?? "HrAdmin@12345";
+
+  // Never create production admins with the well-known fallback passwords.
+  // Validate before writing anything so a bad configuration cannot leave a
+  // half-seeded database (master data but no login accounts).
+  if (process.env.NODE_ENV === "production") {
+    for (const [name, value] of [["SEED_ADMIN_PASSWORD", process.env.SEED_ADMIN_PASSWORD], ["SEED_HR_PASSWORD", process.env.SEED_HR_PASSWORD]] as const) {
+      if (!value || value.length < 12) {
+        throw new Error(`${name} must be set (12+ characters) when seeding in production`);
+      }
+    }
+  }
+
   // Permissions
   for (const p of PERMISSIONS) {
     await db.permission.upsert({
@@ -353,20 +369,6 @@ export async function seedDatabase() {
   const superRole = await db.role.findUniqueOrThrow({ where: { code: "SUPER_ADMIN" } });
   const hrRole = await db.role.findUniqueOrThrow({ where: { code: "HR_ADMIN" } });
   const hq = await db.location.findUnique({ where: { code: "HUB" } });
-
-  const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@bsctextiles.com";
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345";
-  const hrEmail = process.env.SEED_HR_EMAIL ?? "hr@bsctextiles.com";
-  const hrPassword = process.env.SEED_HR_PASSWORD ?? "HrAdmin@12345";
-
-  // Never create production admins with the well-known fallback passwords.
-  if (process.env.NODE_ENV === "production") {
-    for (const [name, value] of [["SEED_ADMIN_PASSWORD", process.env.SEED_ADMIN_PASSWORD], ["SEED_HR_PASSWORD", process.env.SEED_HR_PASSWORD]] as const) {
-      if (!value || value.length < 12) {
-        throw new Error(`${name} must be set (12+ characters) when seeding in production`);
-      }
-    }
-  }
 
   const passwordCost = { memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 
