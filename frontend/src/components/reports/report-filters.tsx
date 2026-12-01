@@ -9,11 +9,13 @@ import { Input, Select } from "@/components/ui/input";
 export function ReportFilters({
   departments,
   locations,
+  teams = [],
   employees,
   filters,
 }: {
   departments: { id: number; name: string }[];
   locations: { id: number; name: string }[];
+  teams?: { id: number; name: string }[];
   employees: { id: number; employeeCode: string; fullName: string }[];
   filters: Record<string, string>;
 }) {
@@ -22,6 +24,7 @@ export function ReportFilters({
     q: filters.q ?? "",
     departmentId: filters.departmentId ?? "",
     locationId: filters.locationId ?? "",
+    teamId: filters.teamId ?? "",
     statusCode: filters.statusCode ?? "",
     from: filters.from ?? "",
     to: filters.to ?? "",
@@ -44,7 +47,7 @@ export function ReportFilters({
           size="sm"
           variant="ghost"
           onClick={() => {
-            setLocal({ q: "", departmentId: "", locationId: "", statusCode: "", from: "", to: "" });
+            setLocal({ q: "", departmentId: "", locationId: "", teamId: "", statusCode: "", from: "", to: "" });
             router.push("/dashboard/reports");
           }}
         >
@@ -63,6 +66,12 @@ export function ReportFilters({
           <option value="">All locations</option>
           {locations.map((l) => (
             <option key={l.id} value={l.id}>{l.name}</option>
+          ))}
+        </Select>
+        <Select value={local.teamId} onChange={(e) => setLocal({ ...local, teamId: e.target.value })}>
+          <option value="">All teams</option>
+          {teams.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
           ))}
         </Select>
         <Select value={local.statusCode} onChange={(e) => setLocal({ ...local, statusCode: e.target.value })}>

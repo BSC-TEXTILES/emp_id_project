@@ -19,7 +19,7 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
 
   const employee = await db.employee.findUnique({
     where: { id: employeeId },
-    include: { department: true, designation: true, location: true },
+    include: { department: true, section: true, designation: true, location: true, user: { include: { team: true } } },
   }).catch(() => null);
 
   if (!employee) notFound();
@@ -58,9 +58,12 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
               fullName: employee.fullName,
               designation: employee.designation?.name ?? "",
               department: employee.department?.name ?? "",
+              team: employee.user?.team?.name ?? employee.department?.name ?? "",
+              section: employee.section?.name ?? "",
               location: employee.location?.name ?? "",
               storePhone: employee.location?.phone ?? settings.companyPhone ?? null,
               storeAddress: employee.location?.address ?? null,
+              permanentAddress: employee.permanentAddress ?? employee.currentAddress ?? null,
               bloodGroup: employee.bloodGroup ?? null,
               emergencyContactPhone: employee.emergencyContactPhone ?? null,
               photoPath: employee.photoPath,

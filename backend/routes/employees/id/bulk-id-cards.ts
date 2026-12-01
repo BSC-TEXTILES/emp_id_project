@@ -39,6 +39,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
       department: true,
       designation: true,
       location: true,
+      user: { include: { team: true } },
       qrTokens: { where: { isActive: true }, take: 1 },
     },
     orderBy: { employeeCode: "asc" },
@@ -69,9 +70,15 @@ async function bulkIdCardsAsZip(
     fullName: string;
     designation: { name: string } | null;
     department: { name: string } | null;
+    section: { name: string } | null;
+    employmentType: { name: string } | null;
     location: { name: string } | null;
+    user?: { team: { name: string } | null } | null;
     bloodGroup: string | null;
     mobile: string;
+    emergencyContactPhone?: string | null;
+    permanentAddress?: string | null;
+    currentAddress?: string | null;
     qrTokens: Array<{ token: string }>;
     photoPath: string | null;
   }>,
@@ -113,9 +120,14 @@ async function bulkIdCardsAsZip(
           fullName: emp.fullName,
           designation: emp.designation?.name ?? null,
           department: emp.department?.name ?? null,
+          team: emp.user?.team?.name ?? emp.department?.name ?? null,
+          section: emp.section?.name ?? null,
+          role: emp.employmentType?.name ?? null,
           location: emp.location?.name ?? null,
           bloodGroup: emp.bloodGroup,
           mobile: emp.mobile,
+          emergencyContactPhone: emp.emergencyContactPhone ?? null,
+          permanentAddress: emp.permanentAddress || emp.currentAddress || null,
         },
         qrPng,
         photo,

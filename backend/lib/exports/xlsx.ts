@@ -157,7 +157,8 @@ export async function createWorkbook(
         rowCopy[sheetSpec.photoColumnKey] = hasPhoto ? "" : "Not Available";
       }
       if (qrColumnIdx >= 0 && sheetSpec.qrColumnKey) {
-        rowCopy[sheetSpec.qrColumnKey] = "";
+        const hasQr = Boolean(sheetSpec.qrData?.get(rowIndex)?.length);
+        rowCopy[sheetSpec.qrColumnKey] = hasQr ? "" : "QR Unavailable";
       }
 
       const addedRow = sheet.addRow(rowCopy);
@@ -185,7 +186,7 @@ export async function createWorkbook(
               drawWidth = Math.max(1, Math.round(width * scale));
               drawHeight = Math.max(1, Math.round(height * scale));
             }
-            const columnWidthPx = Math.max(60, (sheetSpec.columns[photoColumnIdx]?.width ?? 14) * 7);
+            const columnWidthPx = Math.max(60, (sheetSpec.columns[photoColumnIdx]?.width ?? 16) * 7);
             const leftInset = Math.max(0, (columnWidthPx - drawWidth) / 2) / columnWidthPx;
 
             sheet.addImage(imageId, {
@@ -195,6 +196,7 @@ export async function createWorkbook(
             });
           } catch (err) {
             console.warn(`[createWorkbook] Failed to embed photo for row ${rowIndex}:`, err);
+            addedRow.getCell(photoColumnIdx + 1).value = "Not Available";
           }
         }
       }
@@ -209,14 +211,19 @@ export async function createWorkbook(
               extension: "png",
             });
 
+            const qrSize = 56;
+            const columnWidthPx = Math.max(60, (sheetSpec.columns[qrColumnIdx]?.width ?? 16) * 7);
+            const leftInset = Math.max(0, (columnWidthPx - qrSize) / 2) / columnWidthPx;
+
             // Position QR code neatly centered inside the cell
             sheet.addImage(imageId, {
-              tl: { col: qrColumnIdx + 0.1, row: rowNum - 1 + 0.08 },
-              ext: { width: 58, height: 58 },
+              tl: { col: qrColumnIdx + Math.min(0.22, leftInset), row: rowNum - 1 + 0.06 },
+              ext: { width: qrSize, height: qrSize },
               editAs: "oneCell",
             });
           } catch (err) {
             console.warn(`[createWorkbook] Failed to embed QR code for row ${rowIndex}:`, err);
+            addedRow.getCell(qrColumnIdx + 1).value = "QR Unavailable";
           }
         }
       }

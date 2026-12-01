@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import type { DbTypes } from "../database/types";
 import { db } from "../lib/db";
-import { requireApiUser, handler, HttpError } from "../lib/http";
+import { requireApiUser, handler, HttpError, clientIp } from "../lib/http";
+import { writeAudit } from "../lib/audit";
 import { employeeWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
 import { createCsv, csvResponse } from "../lib/exports/csv";
 import { createWorkbook, xlsxResponse, loadEmployeePhotos } from "../lib/exports/xlsx";
@@ -53,31 +54,42 @@ function employeeAddress(employee: Record<string, unknown>): string {
   return present || permanent || legacy || NOT_AVAILABLE;
 }
 
-/** Shared Excel identity block: real photo, ID, name, mobile, full address and branch. */
+/** Shared Excel identity block: real photo, QR code, ID, name, mobile, full address and branch. */
 const identityColumns: Column[] = [
-  { header: "Employee Photo", key: "photo", width: 14 },
+  { header: "Employee Photo", key: "photo", width: 16 },
+  { header: "Employee QR Code", key: "qrCode", width: 16 },
   { header: "Employee ID", key: "employeeCode", width: 18 },
   { header: "Employee Name", key: "fullName", width: 24 },
   { header: "Mobile Number", key: "mobile", width: 16, numFmt: "@" },
   { header: "Complete Address", key: "fullAddress", width: 42 },
   { header: "Branch / Location", key: "location", width: 20 },
 ];
-const identityKeys = new Set(["employeeCode", "fullName", "mobile", "location", "photo", "fullAddress"]);
+const identityKeys = new Set(["employeeCode", "fullName", "mobile", "location", "photo", "qrCode", "fullAddress"]);
 
 function buildEmployeeWhere(user: SessionUser, p: URLSearchParams): DbTypes.EmployeeWhereInput {
   const where: DbTypes.EmployeeWhereInput = { ...employeeWhereFor(user) };
+  const idsParam = p.get("ids")?.trim();
   const q = p.get("q")?.trim();
   const departmentId = p.get("departmentId");
   const sectionId = p.get("sectionId");
   const designationId = p.get("designationId");
   const locationId = p.get("locationId");
+  const teamId = p.get("teamId");
   const statusCode = p.get("statusCode");
   const from = p.get("from");
   const to = p.get("to");
+  if (idsParam) {
+    const ids = idsParam
+      .split(",")
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > 0) where.id = { in: ids };
+  }
   if (departmentId) where.departmentId = Number(departmentId);
   if (sectionId) where.sectionId = Number(sectionId);
   if (designationId) where.designationId = Number(designationId);
   if (locationId) where.locationId = Number(locationId);
+  if (teamId) where.user = { teamId: Number(teamId) };
   narrow(where, employeeWhereFor(user));
   if (statusCode) where.statusCode = statusCode;
   if (from || to) {
@@ -97,6 +109,39 @@ function buildEmployeeWhere(user: SessionUser, p: URLSearchParams): DbTypes.Empl
   return where;
 }
 
+async function generateEmployeeQrMap(
+  rows: Awaited<ReturnType<typeof loadFullEmployees>>,
+  actorUserId: number,
+): Promise<Map<number, Uint8Array>> {
+  const qrData = new Map<number, Uint8Array>();
+  const batchSize = 25;
+  for (let i = 0; i < rows.length; i += batchSize) {
+    const batch = rows.slice(i, i + batchSize);
+    await Promise.all(
+      batch.map(async (r, offset) => {
+        const rowIndex = i + offset + 1;
+        let token = r.qrTokens[0];
+        if (!token) {
+          try {
+            token = await createQrToken(r.id, actorUserId);
+          } catch {
+            return;
+          }
+        }
+        if (token) {
+          try {
+            const qrPng = await generateQrPng(qrVerifyUrl(token.token), 240);
+            qrData.set(rowIndex, new Uint8Array(qrPng));
+          } catch (err) {
+            console.warn(`[export xlsx] Failed to generate QR for ${r.employeeCode}:`, err);
+          }
+        }
+      }),
+    );
+  }
+  return qrData;
+}
+
 export async function loadFullEmployees(user: SessionUser, p: URLSearchParams) {
   return db.employee.findMany({
     where: buildEmployeeWhere(user, p),
@@ -112,6 +157,7 @@ export async function loadFullEmployees(user: SessionUser, p: URLSearchParams) {
       status: true,
       employmentType: true,
       reportingManager: true,
+      user: { include: { team: true } },
       pfDetail: { include: { verifiedBy: true } },
       esiDetail: { include: { verifiedBy: true } },
       bankDetail: { include: { verifiedBy: true } },
@@ -904,34 +950,75 @@ export const GET = handler(async (req: NextRequest) => {
       if (buf) photoData.set(idx + 1, buf);
     });
 
-    // Generate unique QR codes for each employee in parallel
-    const qrData = new Map<number, Uint8Array>();
-    await Promise.all(
-      rows.map(async (r, idx) => {
-        let token = r.qrTokens[0];
-        if (!token) {
-          try {
-            token = await createQrToken(r.id, user.id);
-          } catch {
-            // continue
-          }
-        }
-        if (token) {
-          try {
-            const qrPng = await generateQrPng(qrVerifyUrl(token.token), 300);
-            qrData.set(idx + 1, new Uint8Array(qrPng));
-          } catch (err) {
-            console.warn(`[export xlsx] Failed to generate QR for ${r.employeeCode}:`, err);
-          }
-        }
-      })
-    );
+    // Generate unique QR codes for each employee in bounded parallel batches
+    const qrData = await generateEmployeeQrMap(rows, user.id);
+
+    await writeAudit({
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: user.roleCode,
+      action: "EXPORT_GENERATED",
+      entity: "export",
+      details: `Exported ${report} (xlsx) — ${rows.length} employee record(s)`,
+      ip: clientIp(req),
+    });
 
     if (report === "master" || report === "employees") {
-      // 4 Comprehensive Worksheets for Master Report
+      // Comprehensive Multi-Sheet Workbook for Master / Employee Export
       const categoriesCount = await db.documentCategory.count({ where: { isActive: true } });
 
-      // Sheet 1: Master Report (with embedded photos AND embedded QR codes)
+      // Sheet 1: 18-Column Employee Directory with Embedded Photographs & QR Codes
+      const sheetDirectory = {
+        name: "Employee Directory",
+        columns: [
+          { header: "Employee ID", key: "employeeCode", width: 16 },
+          { header: "Employee Photograph", key: "photo", width: 16 },
+          { header: "Employee QR Code", key: "qrCode", width: 16 },
+          { header: "Employee Name", key: "fullName", width: 24 },
+          { header: "Father's / Husband's Name", key: "guardianDisplay", width: 26 },
+          { header: "Date of Birth", key: "dateOfBirth", width: 16, numFmt: "@" },
+          { header: "Gender", key: "gender", width: 12 },
+          { header: "Mobile Number", key: "mobile", width: 16, numFmt: "@" },
+          { header: "Email Address", key: "email", width: 26 },
+          { header: "Department", key: "department", width: 20 },
+          { header: "Team", key: "team", width: 18 },
+          { header: "Section", key: "section", width: 18 },
+          { header: "Designation", key: "designation", width: 22 },
+          { header: "Store Location", key: "location", width: 20 },
+          { header: "Permanent Address", key: "permanentAddress", width: 34 },
+          { header: "Present Address", key: "presentAddress", width: 34 },
+          { header: "Date of Joining", key: "joiningDate", width: 16, numFmt: "@" },
+          { header: "Employment Status", key: "status", width: 18 },
+        ],
+        rows: rows.map((r) => ({
+          employeeCode: r.employeeCode,
+          photo: "",
+          qrCode: "",
+          fullName: r.fullName,
+          guardianDisplay: `${r.guardianRelation === "HUSBAND" ? "Husband" : "Father"}: ${r.fatherName}`,
+          dateOfBirth: formatDate(r.dateOfBirth),
+          gender: r.gender ?? "—",
+          mobile: r.mobile,
+          email: r.email ?? "—",
+          department: r.department?.name ?? "—",
+          team: r.user?.team?.name ?? "—",
+          section: r.section?.name ?? "—",
+          designation: r.designation?.name ?? "—",
+          location: r.location?.name ?? "—",
+          permanentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "permanent")) || r.permanentAddress || NOT_AVAILABLE,
+          presentAddress: composeAddress(readAddress(r as unknown as Record<string, unknown>, "present")) || r.currentAddress || NOT_AVAILABLE,
+          joiningDate: formatDate(r.joiningDate),
+          status: r.status.name,
+        })),
+        photoColumnKey: "photo",
+        photoData,
+        qrColumnKey: "qrCode",
+        qrData,
+        rowHeight: 65,
+        freezeCols: 4,
+      };
+
+      // Sheet 2: Full Master Report (all DB fields, embedded photos & QR codes)
       const sheet1 = {
         name: "Employee Master Report",
         columns: table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width, numFmt: c.numFmt })),
@@ -1078,7 +1165,7 @@ export const GET = handler(async (req: NextRequest) => {
         freezeCols: 3,
       };
 
-      const buffer = await createWorkbook([sheet1, sheet2, sheet3, sheet4], {
+      const buffer = await createWorkbook([sheetDirectory, sheet1, sheet2, sheet3, sheet4], {
         title: "Employee Master Management Workbook",
         company: settings.companyName,
       });
@@ -1086,7 +1173,7 @@ export const GET = handler(async (req: NextRequest) => {
     }
 
     // Single-sheet report for other sections. Employee reports get the real photograph,
-    // Employee ID, name, mobile, complete saved address and branch before their own fields.
+    // unique QR code, Employee ID, name, mobile, complete saved address and branch before their own fields.
     const withIdentity = EMPLOYEE_REPORTS.has(report);
     const columns = withIdentity
       ? [...identityColumns, ...table.columns.filter((c) => !identityKeys.has(c.key))]
@@ -1096,6 +1183,7 @@ export const GET = handler(async (req: NextRequest) => {
           const employee = rows[idx];
           return {
             photo: photosById.has(employee.id) ? "" : NOT_AVAILABLE,
+            qrCode: qrData.has(idx + 1) ? "" : "QR Unavailable",
             employeeCode: employee.employeeCode,
             fullName: employee.fullName,
             mobile: employee.mobile || NOT_AVAILABLE,
@@ -1114,8 +1202,10 @@ export const GET = handler(async (req: NextRequest) => {
           rows: data,
           photoColumnKey: withIdentity ? "photo" : undefined,
           photoData: withIdentity ? photoData : undefined,
-          rowHeight: withIdentity ? 62 : 24,
-          freezeCols: withIdentity ? 3 : undefined,
+          qrColumnKey: withIdentity ? "qrCode" : undefined,
+          qrData: withIdentity ? qrData : undefined,
+          rowHeight: withIdentity ? 65 : 24,
+          freezeCols: withIdentity ? 4 : undefined,
         },
       ],
       { title, company: settings.companyName },

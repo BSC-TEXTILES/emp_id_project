@@ -62,4 +62,8 @@ export interface TypedModels {
   readonly loanAuditEvent: ModelDelegate;
   readonly loanDocument: ModelDelegate;
   readonly loanDocumentVersion: ModelDelegate;
+  readonly loanCategory: ModelDelegate;
+  readonly loanSetting: ModelDelegate;
+  readonly loanImportBatch: ModelDelegate;
+  readonly loanImportRow: ModelDelegate;
 }

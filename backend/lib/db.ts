@@ -107,6 +107,81 @@ async function syncDatabase(): Promise<void> {
         PRIMARY KEY (\`id\`)
       ) ${CHARSET}`);
 
+    // Loan enhancements tables
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`loan_categories\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`code\` VARCHAR(40) NOT NULL,
+        \`name\` VARCHAR(80) NOT NULL,
+        \`nameKn\` VARCHAR(120) NULL,
+        \`description\` VARCHAR(255) NULL,
+        \`defaultInterestRate\` DECIMAL(5,2) NULL DEFAULT 0.00,
+        \`defaultInterestMethod\` VARCHAR(20) NULL DEFAULT 'ZERO_INTEREST',
+        \`maxTenure\` INTEGER NULL DEFAULT 600,
+        \`maxAmount\` BIGINT NULL DEFAULT 100000000000,
+        \`isActive\` BOOLEAN NOT NULL DEFAULT true,
+        \`sortOrder\` INTEGER NOT NULL DEFAULT 0,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE INDEX \`loan_categories_code_key\`(\`code\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`loan_settings\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`key\` VARCHAR(80) NOT NULL,
+        \`value\` TEXT NULL,
+        \`description\` VARCHAR(255) NULL,
+        \`dataType\` VARCHAR(20) NOT NULL DEFAULT 'string',
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE INDEX \`loan_settings_key_key\`(\`key\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`loan_import_batches\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`batchName\` VARCHAR(100) NOT NULL,
+        \`fileName\` VARCHAR(255) NOT NULL,
+        \`fileSize\` INTEGER NOT NULL,
+        \`importType\` VARCHAR(40) NOT NULL,
+        \`status\` VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+        \`totalRows\` INTEGER NOT NULL DEFAULT 0,
+        \`validRows\` INTEGER NOT NULL DEFAULT 0,
+        \`invalidRows\` INTEGER NOT NULL DEFAULT 0,
+        \`duplicateRows\` INTEGER NOT NULL DEFAULT 0,
+        \`cycleYear\` INTEGER NULL,
+        \`uploadedById\` INTEGER NOT NULL,
+        \`uploadedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`completedAt\` DATETIME(3) NULL,
+        \`errorSummary\` TEXT NULL,
+        INDEX \`loan_import_batches_uploadedAt_idx\`(\`uploadedAt\`),
+        INDEX \`loan_import_batches_status_idx\`(\`status\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`loan_import_rows\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`batchId\` INTEGER NOT NULL,
+        \`rowNumber\` INTEGER NOT NULL,
+        \`employeeCode\` VARCHAR(30) NULL,
+        \`employeeName\` VARCHAR(120) NULL,
+        \`loanReference\` VARCHAR(40) NULL,
+        \`loanAmount\` BIGINT NULL,
+        \`isValid\` BOOLEAN NOT NULL DEFAULT FALSE,
+        \`isDuplicate\` BOOLEAN NOT NULL DEFAULT FALSE,
+        \`errorMessage\` TEXT NULL,
+        \`savedLoanId\` INTEGER NULL,
+        \`savedRepaymentId\` INTEGER NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        INDEX \`loan_import_rows_batchId_idx\`(\`batchId\`),
+        INDEX \`loan_import_rows_employeeCode_idx\`(\`employeeCode\`),
+        UNIQUE INDEX \`loan_import_rows_batchId_rowNumber_key\`(\`batchId\`, \`rowNumber\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+
     // Role, team and individual module access (migration 20261202000000).
     await addColumn("roles", "isSystem", "BOOLEAN NOT NULL DEFAULT false");
     await addColumn("users", "teamId", "INTEGER NULL");

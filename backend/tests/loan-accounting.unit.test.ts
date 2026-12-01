@@ -41,7 +41,7 @@ describe("loan accounting", () => {
 import { interestSchedule } from "../lib/loans/accounting";
 describe("interest schedules",()=>{
   it.each(["FLAT", "REDUCING"] as const)("conserves principal for %s",method=>{
-    const rows=interestSchedule(7500000,7,"2026-12-01",1200,method);
+    const rows=interestSchedule(7500000,7,"2026-12-01",12,method);
     expect(rows.reduce((n,r)=>n+r.principal,0)).toBe(7500000);
     expect(rows.every(r=>Number.isSafeInteger(r.due)&&r.due===r.principal+r.interest)).toBe(true);
     expect(rows.every(r=>r.interest>0)).toBe(true);

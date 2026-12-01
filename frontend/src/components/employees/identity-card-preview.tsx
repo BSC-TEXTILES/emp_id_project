@@ -9,6 +9,7 @@ import {
   Download,
   Headset,
   IdCard,
+  Layers,
   LifeBuoy,
   Lightbulb,
   MapPin,
@@ -31,6 +32,8 @@ export type CardEmployee = {
   fullName: string;
   designation: string;
   department?: string;
+  team?: string | null;
+  section?: string | null;
   location: string;
   photoPath: string | null;
   mobile?: string;
@@ -194,46 +197,53 @@ export function IdentityCardPreview({
             </div>
 
             {/* Employee Portrait Photo */}
-            <div className="relative z-10 my-1">
-              <div className="relative h-[28mm] w-[24mm] overflow-hidden rounded-xl border-2 border-[#082c4c] bg-slate-100 shadow-sm">
+            <div className="relative z-10 my-0.5">
+              <div className="relative h-[26mm] w-[22.5mm] overflow-hidden rounded-xl border-2 border-[#082c4c] bg-slate-100 shadow-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/api/employees/${employee.id}/photo?t=${photoTime}`}
                   alt={employee.fullName}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover object-top"
                 />
               </div>
             </div>
 
-            {/* Employee Name & Official Designation */}
+            {/* Employee Name (Navy Pill) & Official Designation */}
             <div className="relative z-10 w-full px-3 text-center">
-              <h1 className="truncate text-xs font-black tracking-tight text-[#082c4c]">
-                {employee.fullName}
-              </h1>
-              <p className="truncate text-[8.5px] font-bold text-slate-600">
+              <div className="mx-auto rounded-md bg-[#082c4c] px-2.5 py-1 shadow-xs">
+                <h1 className="truncate text-[10.5px] font-bold tracking-tight text-white">
+                  {employee.fullName}
+                </h1>
+              </div>
+              <p className="mt-1 truncate text-[8px] font-bold text-slate-600">
                 {employee.designation || "Staff Member"}
               </p>
 
               {/* Red Divider Accent */}
-              <div className="mx-auto mt-1.5 h-[1.5px] w-16 bg-[#cc0404]" />
+              <div className="mx-auto mt-1 h-[1.5px] w-14 bg-[#cc0404]" />
             </div>
 
-            {/* Bottom Metadata */}
-            <div className="relative z-10 w-full px-3 pb-3 text-[7.5px] text-slate-700">
-              <div className="space-y-1">
+            {/* Bottom Metadata: ID, Team, Section, Location (kept separate) */}
+            <div className="relative z-10 w-full px-3 pb-2.5 text-[7.2px] text-slate-700">
+              <div className="space-y-0.5">
                 <div className="flex items-center gap-1.5">
-                  <IdCard className="h-3 w-3 shrink-0 text-[#082c4c]" />
-                  <span className="font-bold text-[#082c4c] w-12 shrink-0">ID</span>
+                  <IdCard className="h-2.5 w-2.5 shrink-0 text-[#082c4c]" />
+                  <span className="font-bold text-[#082c4c] w-11 shrink-0">ID</span>
                   <span className="font-bold text-[#082c4c]">: {employee.employeeCode}</span>
                 </div>
                 <div className="flex items-center gap-1.5 truncate">
-                  <Users className="h-3 w-3 shrink-0 text-[#082c4c]" />
-                  <span className="font-semibold text-[#082c4c] w-12 shrink-0">Team</span>
-                  <span className="font-medium text-slate-800 truncate">: {employee.department || "—"}</span>
+                  <Users className="h-2.5 w-2.5 shrink-0 text-[#082c4c]" />
+                  <span className="font-semibold text-[#082c4c] w-11 shrink-0">Team</span>
+                  <span className="font-medium text-slate-800 truncate">: {employee.team || employee.department || "—"}</span>
                 </div>
                 <div className="flex items-center gap-1.5 truncate">
-                  <MapPin className="h-3 w-3 shrink-0 text-[#082c4c]" />
-                  <span className="font-semibold text-[#082c4c] w-12 shrink-0">Location</span>
+                  <Layers className="h-2.5 w-2.5 shrink-0 text-[#082c4c]" />
+                  <span className="font-semibold text-[#082c4c] w-11 shrink-0">Section</span>
+                  <span className="font-medium text-slate-800 truncate">: {employee.section || "—"}</span>
+                </div>
+                <div className="flex items-center gap-1.5 truncate">
+                  <MapPin className="h-2.5 w-2.5 shrink-0 text-[#082c4c]" />
+                  <span className="font-semibold text-[#082c4c] w-11 shrink-0">Location</span>
                   <span className="font-medium text-slate-800 truncate">: {employee.location || "Davanagere"}</span>
                 </div>
               </div>
@@ -254,7 +264,7 @@ export function IdentityCardPreview({
               minWidth: "54mm",
               minHeight: "85.6mm",
             }}
-            className="relative flex flex-col items-center justify-between overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xl print:border-none print:shadow-none p-2.5"
+            className="relative flex flex-col items-center justify-between overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xl print:border-none print:shadow-none"
           >
             {/* Top-left curved geometric accent (Navy & Red) */}
             <div className="pointer-events-none absolute left-0 top-0 h-16 w-20">
@@ -264,23 +274,15 @@ export function IdentityCardPreview({
               </svg>
             </div>
 
-            {/* Bottom-right curved geometric accent (Navy & Red) */}
-            <div className="pointer-events-none absolute bottom-0 right-0 h-14 w-16">
-              <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="none">
-                <path d="M 100 100 L 20 100 L 100 20 Z" fill="#082c4c" />
-                <path d="M 100 48 L 48 100 L 38 100 L 100 38 Z" fill="#cc0404" />
-              </svg>
-            </div>
-
-            {/* Top Logo Content (No red line above QR) */}
-            <div className="relative z-10 pt-1 text-center w-full">
+            {/* Top Logo Content */}
+            <div className="relative z-10 pt-2.5 text-center w-full">
               <div className="flex flex-col items-center">
-                <BrandLogo className="h-[9mm]" priority />
+                <BrandLogo className="h-[10mm]" priority />
               </div>
             </div>
 
-            {/* Phone & Address moved ABOVE QR code */}
-            <div className="relative z-10 w-full space-y-1 text-center px-1.5">
+            {/* Phone & Address ABOVE QR code (no horizontal red line) */}
+            <div className="relative z-10 w-full space-y-0.5 text-center px-3">
               <p className="text-[6.5px] font-bold text-[#082c4c]">
                 Employee Phone: {employee.mobile || "-"}
               </p>
@@ -288,11 +290,23 @@ export function IdentityCardPreview({
                 Employee Address: {employee.permanentAddress || "-"}
               </p>
               {employee.emergencyContactPhone ? (
-                <p className="text-[6px] font-bold text-[#cc0404]">
+                <p className="text-[5.8px] font-bold text-[#cc0404]">
                   Emergency: {employee.emergencyContactPhone}
                 </p>
               ) : null}
-              <div className="pt-0.5">
+            </div>
+
+            {/* QR Code + BSC Store Locations */}
+            <div className="relative z-10 flex flex-col items-center gap-1">
+              <div className="rounded-md border border-slate-200 bg-white p-1 shadow-xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qr}
+                  alt={`Verification QR for ${employee.employeeCode}`}
+                  className="h-[13mm] w-[13mm] object-contain"
+                />
+              </div>
+              <div className="text-center">
                 <p className="text-[6.5px] font-black text-[#082c4c]">BSC</p>
                 <p className="text-[5.2px] font-semibold text-slate-600 flex items-center justify-center gap-0.5">
                   <MapPin className="h-2 w-2 text-[#082c4c]" /> Davanagere | Shivamogga | Belagavi
@@ -300,18 +314,18 @@ export function IdentityCardPreview({
               </div>
             </div>
 
-            {/* Small Compact QR Code below Phone & Address */}
-            <div className="relative z-10 flex flex-col items-center pb-1">
-              <div className="rounded-md border border-slate-200 bg-white p-1 shadow-xs">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={qr}
-                  alt={`Verification QR for ${employee.employeeCode}`}
-                  className="h-[11mm] w-[11mm] object-contain"
-                />
+            {/* Bottom Navy Blue Banner with Red Diagonal Corner Accent */}
+            <div className="relative z-10 w-full bg-[#082c4c] px-2 py-2 text-center text-white">
+              <div className="pointer-events-none absolute -top-2 right-0 h-3 w-5">
+                <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="none">
+                  <path d="M 100 100 L 0 100 L 100 0 Z" fill="#cc0404" />
+                </svg>
               </div>
-              <p className="mt-1 text-[5.5px] font-bold text-[#082c4c]">
-                BSC The Complete Family Store Since 1938
+              <p className="text-[6px] font-bold leading-tight">
+                BSC The Complete Family Store
+              </p>
+              <p className="text-[5.5px] font-semibold text-slate-200">
+                Since 1938
               </p>
             </div>
           </div>

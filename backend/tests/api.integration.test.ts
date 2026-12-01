@@ -5,7 +5,7 @@ const BASE = process.env.BSC_TEST_BASE_URL || "http://127.0.0.1:3000";
 
 // 1x1 transparent PNG
 const PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAIAAACRXR/mAAAARklEQVR4nO3OMQ0AIBAAsdeEJsQiCwPs3NCkAjpnr6D5PtDS0tLS0mrQ0tIq0NLSKtDS0irQ0tIq0NLSKtDS0iqY74Nn6wIQm1q8kBL8zwAAAABJRU5ErkJggg==",
   "base64",
 );
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<<>>\n%%EOF\n");
@@ -213,7 +213,7 @@ describe("employee self-registration", () => {
     });
     const data = await res.json();
     expect(res.status).toBe(200);
-    expect(data.employeeCode).toMatch(/^BSC\d+$/);
+    expect(data.employeeCode).toMatch(/^BSC-[A-Z]+-\d+$/);
     expect(data.qrToken).toBeTruthy();
     employeeId = data.employeeId;
     employeeCode = data.employeeCode;

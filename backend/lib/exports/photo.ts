@@ -30,6 +30,35 @@ export async function exportPhoto(
   }
 }
 
+/**
+ * Smart ID-card portrait framing: auto-orients EXIF, centers on the face/upper body
+ * using Sharp's attention saliency strategy (falling back to top-center crop if
+ * unavailable), and outputs crisp PNG bytes at consistent dimensions without distortion.
+ */
+export async function smartCropIdPhoto(
+  photo: Uint8Array,
+  targetW = 320,
+  targetH = 370,
+): Promise<{ buffer: Buffer; extension: "png" | "jpeg" }> {
+  const buffer = Buffer.from(photo);
+  try {
+    const { default: sharp } = await import("sharp");
+    const cropped = await sharp(buffer)
+      .rotate()
+      .resize(targetW, targetH, {
+        fit: "cover",
+        position: sharp.strategy.attention,
+      })
+      .png({ quality: 95, compressionLevel: 6 })
+      .toBuffer();
+    return { buffer: cropped, extension: "png" };
+  } catch {
+    // Fallback if Sharp native addon is unavailable in restricted environments
+    const exported = await exportPhoto(photo);
+    return { buffer: exported.buffer, extension: exported.extension };
+  }
+}
+
 /** Reads the stored image dimensions so Excel can fit it without distortion. */
 async function imageDimensions(buffer: Buffer): Promise<{ width?: number; height?: number }> {
   try {

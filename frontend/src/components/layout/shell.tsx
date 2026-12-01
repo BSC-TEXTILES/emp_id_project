@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -23,6 +23,8 @@ import {
   X,
   KeyRound,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Briefcase,
   Landmark,
   FileText,
@@ -38,6 +40,7 @@ import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { RealtimeListener } from "@/components/realtime/realtime-listener";
+import { SidebarSearch } from "./sidebar-search";
 
 type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string; alternatePermission?: string };
 
@@ -83,8 +86,31 @@ export function Shell({
   const router = useRouter();
   const { t } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("bsc_sidebar_collapsed") === "true") {
+        setCollapsed(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("bsc_sidebar_collapsed", String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   const items = NAV.filter((item) => !item.permission || user.permissions.includes(item.permission) || (!!item.alternatePermission && user.permissions.includes(item.alternatePermission)));
 
@@ -102,14 +128,29 @@ export function Shell({
     router.refresh();
   }
 
-  const sidebar = (
+  const renderSidebar = (isMobile = false) => {
+    const isCollapsed = !isMobile && collapsed;
+    return (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5">
+      <div className={cn("flex h-16 items-center border-b border-slate-200", isCollapsed ? "justify-center px-2" : "gap-2.5 px-4")}>
         <BrandLogo className="h-9 shrink-0" priority />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-900">{companyName}</p>
-          <p className="text-[11px] uppercase tracking-wide text-slate-400">HRMS</p>
-        </div>
+        {!isCollapsed ? (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-900">{companyName}</p>
+            <p className="text-[11px] uppercase tracking-wide text-slate-400">HRMS</p>
+          </div>
+        ) : null}
+        {!isMobile ? (
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="hidden rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 lg:inline-flex"
+          >
+            {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
+        ) : null}
         <button
           className="ml-auto rounded p-1 text-slate-400 hover:bg-slate-100 lg:hidden"
           onClick={() => setMobileOpen(false)}
@@ -118,46 +159,76 @@ export function Shell({
           <X className="h-4 w-4" />
         </button>
       </div>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
+
+      <SidebarSearch
+        collapsed={isCollapsed}
+        navItems={items.map((item) => ({ href: item.href, label: t(item.labelKey), icon: item.icon }))}
+        onExpandRequest={() => {
+          setCollapsed(false);
+          try {
+            localStorage.setItem("bsc_sidebar_collapsed", "false");
+          } catch {
+            // ignore
+          }
+        }}
+        onNavigate={() => setMobileOpen(false)}
+      />
+
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
         {items.map((item) => {
           const active = isActive(item.href);
+          const label = t(item.labelKey);
           return (
             <Link
               key={item.href}
               href={item.href}
+              title={isCollapsed ? label : undefined}
               onClick={() => setMobileOpen(false)}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                "flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
+                isCollapsed ? "justify-center px-2" : "gap-3 px-3",
                 active ? "bg-brand-50 text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
               )}
             >
               <item.icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-brand-700" : "text-slate-400")} />
-              <span className="truncate">{t(item.labelKey)}</span>
+              {!isCollapsed ? <span className="truncate">{label}</span> : null}
             </Link>
           );
         })}
       </nav>
       <div className="border-t border-slate-200 px-3 py-3">
-        <p className="px-2 text-[11px] uppercase tracking-wide text-slate-400">{user.roleName}</p>
-        <p className="truncate px-2 text-sm font-medium text-slate-700">{user.name}</p>
+        {!isCollapsed ? (
+          <>
+            <p className="px-2 text-[11px] uppercase tracking-wide text-slate-400">{user.roleName}</p>
+            <p className="truncate px-2 text-sm font-medium text-slate-700">{user.name}</p>
+          </>
+        ) : (
+          <div
+            title={`${user.name} (${user.roleName})`}
+            className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800"
+          >
+            {user.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
+          </div>
+        )}
       </div>
     </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white lg:block">
-        {sidebar}
+      <aside className={cn("fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 bg-white transition-all duration-200 lg:block", collapsed ? "w-[72px]" : "w-64")}>
+        {renderSidebar(false)}
       </aside>
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">{sidebar}</aside>
+          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">{renderSidebar(true)}</aside>
         </div>
       ) : null}
 
-      <div className="lg:pl-64">
+      <div className={cn("transition-all duration-200", collapsed ? "lg:pl-[72px]" : "lg:pl-64")}>
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
           <button
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"

@@ -53,6 +53,7 @@ export function EmployeeDirectory({
   sections = [],
   designations = [],
   locations,
+  teams = [],
   statuses,
   filters,
   total,
@@ -65,6 +66,7 @@ export function EmployeeDirectory({
   sections?: { id: number; name: string; departmentId: number | null }[];
   designations?: { id: number; name: string }[];
   locations: { id: number; name: string }[];
+  teams?: { id: number; name: string }[];
   statuses: { code: string; name: string }[];
   filters: Record<string, string>;
   total: number;
@@ -81,6 +83,19 @@ export function EmployeeDirectory({
   const [newStatus, setNewStatus] = useState("");
   const [remarks, setRemarks] = useState("");
   const [saving, setSaving] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+
+  function toggleSelect(id: number) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  function toggleSelectAll() {
+    if (rows.length > 0 && rows.every((r) => selectedIds.includes(r.id))) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(rows.map((r) => r.id));
+    }
+  }
 
   function apply(next: Record<string, string>) {
     const params = new URLSearchParams();
@@ -115,7 +130,7 @@ export function EmployeeDirectory({
   }
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const activeFilters = ["departmentId", "sectionId", "designationId", "locationId", "statusCode", "from", "to"].filter((k) => filters[k]).length;
+  const activeFilters = ["departmentId", "sectionId", "designationId", "locationId", "teamId", "statusCode", "from", "to"].filter((k) => filters[k]).length;
   const filteredSections = filters.departmentId
     ? sections.filter((s) => String(s.departmentId) === filters.departmentId)
     : sections;
@@ -156,10 +171,19 @@ export function EmployeeDirectory({
               <a
                 href={`/api/exports?report=master&format=xlsx${Object.entries(filters).filter(([_, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-green-800 shadow-sm"
-                title="Export Master Workbook with embedded photos as Excel"
+                title="Export Master Workbook with embedded photos and QR codes as Excel"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-green-700" /> Excel
               </a>
+              {selectedIds.length > 0 ? (
+                <a
+                  href={`/api/exports?report=master&format=xlsx&ids=${selectedIds.join(",")}`}
+                  className="inline-flex items-center gap-1 rounded-lg border border-green-300 bg-green-50 px-2.5 py-2 text-xs font-semibold text-green-800 hover:bg-green-100 shadow-sm"
+                  title="Download Excel workbook with photos and QR codes for selected employees"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-green-700" /> Selected ({selectedIds.length})
+                </a>
+              ) : null}
               <a
                 href={`/api/exports?report=master&format=zip${Object.entries(filters).filter(([_, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 shadow-sm"
@@ -215,6 +239,12 @@ export function EmployeeDirectory({
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}
             </Select>
+            <Select value={filters.teamId ?? ""} onChange={(e) => apply({ teamId: e.target.value })}>
+              <option value="">All teams</option>
+              {teams.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </Select>
             <Select value={filters.statusCode ?? ""} onChange={(e) => apply({ statusCode: e.target.value })}>
               <option value="">All statuses</option>
               {statuses.map((s) => (
@@ -260,6 +290,17 @@ export function EmployeeDirectory({
             <table className="w-full">
               <thead className="table-head">
                 <tr>
+                  {permissions.export ? (
+                    <th className="w-10 px-3 py-3 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all employees"
+                        checked={rows.length > 0 && rows.every((r) => selectedIds.includes(r.id))}
+                        onChange={toggleSelectAll}
+                        className="h-4 w-4 rounded border-slate-300 text-brand-700"
+                      />
+                    </th>
+                  ) : null}
                   <th className="px-4 py-3">Employee</th>
                   <th className="px-4 py-3">ID</th>
                   <th className="px-4 py-3">Department / Section</th>
@@ -275,6 +316,17 @@ export function EmployeeDirectory({
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/70">
+                    {permissions.export ? (
+                      <td className="px-3 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${row.fullName}`}
+                          checked={selectedIds.includes(row.id)}
+                          onChange={() => toggleSelect(row.id)}
+                          className="h-4 w-4 rounded border-slate-300 text-brand-700"
+                        />
+                      </td>
+                    ) : null}
                     <td className="table-cell">
                       <div className="flex items-center gap-3">
                         <PhotoThumb row={row} />

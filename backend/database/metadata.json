@@ -2471,17 +2471,40 @@
       "approvedAt",
       "remarks",
       "createdAt",
-      "updatedAt"
+      "updatedAt",
+      "interestRate",
+      "interestMethod",
+      "totalInterest",
+      "totalRepayment",
+      "expectedCompletionDate",
+      "actualCompletionDate",
+      "guarantorEmployeeId",
+      "guarantorName",
+      "guarantorMobile",
+      "guarantorRelationship",
+      "guarantorDepartment",
+      "guarantorDesignation",
+      "guarantorLocation",
+      "guarantorPhotoPath",
+      "guarantorDocuments",
+      "guarantorConfirmed"
     ],
-    "jsonFields": [],
-    "boolFields": [],
-    "decimalFields": [],
+    "jsonFields": ["guarantorDocuments"],
+    "boolFields": ["guarantorConfirmed"],
+    "decimalFields": ["interestRate", "principal", "monthlyInstallment", "totalInterest", "totalRepayment"],
     "relations": [
       {
         "field": "employee",
         "target": "Employee",
         "kind": "belongsTo",
         "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "guarantor",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "guarantorEmployeeId",
         "ref": "id"
       },
       {
@@ -2678,6 +2701,128 @@
         "target": "LoanDocument",
         "kind": "belongsTo",
         "fk": "documentId",
+        "ref": "id"
+      }
+    ]
+  },
+  "LoanCategory": {
+    "table": "loan_categories",
+    "pk": "id",
+    "fields": [
+      "id",
+      "code",
+      "name",
+      "nameKn",
+      "description",
+      "defaultInterestRate",
+      "defaultInterestMethod",
+      "maxTenure",
+      "maxAmount",
+      "isActive",
+      "sortOrder",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": ["isActive"],
+    "decimalFields": ["defaultInterestRate", "maxAmount"],
+    "relations": []
+  },
+  "LoanSetting": {
+    "table": "loan_settings",
+    "pk": "id",
+    "fields": [
+      "id",
+      "key",
+      "value",
+      "description",
+      "dataType",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": []
+  },
+  "LoanImportBatch": {
+    "table": "loan_import_batches",
+    "pk": "id",
+    "fields": [
+      "id",
+      "batchName",
+      "fileName",
+      "fileSize",
+      "importType",
+      "status",
+      "totalRows",
+      "validRows",
+      "invalidRows",
+      "duplicateRows",
+      "cycleYear",
+      "uploadedById",
+      "uploadedAt",
+      "completedAt",
+      "errorSummary"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "uploadedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "uploadedById",
+        "ref": "id"
+      },
+      {
+        "field": "rows",
+        "target": "LoanImportRow",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "LoanImportRow": {
+    "table": "loan_import_rows",
+    "pk": "id",
+    "fields": [
+      "id",
+      "batchId",
+      "rowNumber",
+      "employeeCode",
+      "employeeName",
+      "loanReference",
+      "loanAmount",
+      "isValid",
+      "isDuplicate",
+      "errorMessage",
+      "savedLoanId",
+      "savedRepaymentId",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": ["isValid", "isDuplicate"],
+    "decimalFields": ["loanAmount"],
+    "relations": [
+      {
+        "field": "batch",
+        "target": "LoanImportBatch",
+        "kind": "belongsTo",
+        "fk": "batchId",
+        "ref": "id"
+      },
+      {
+        "field": "savedLoan",
+        "target": "Loan",
+        "kind": "belongsTo",
+        "fk": "savedLoanId",
+        "ref": "id"
+      },
+      {
+        "field": "savedRepayment",
+        "target": "LoanRepayment",
+        "kind": "belongsTo",
+        "fk": "savedRepaymentId",
         "ref": "id"
       }
     ]

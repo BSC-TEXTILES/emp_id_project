@@ -120,4 +120,135 @@ describe("employee Excel photos and addresses", () => {
     expect(byRow.get(3)?.equals(photoA)).toBe(true);
     expect(byRow.get(4)?.equals(photoB)).toBe(true);
   });
+
+  it("embeds both employee photographs and unique QR codes in the 18-column directory across BEL, DAV, and SHI", async () => {
+    const { generateQrPng, qrVerifyUrl } = await import("../lib/qr");
+    const qr1 = await generateQrPng(qrVerifyUrl("token-bel-001"), 240);
+    const qr2 = await generateQrPng(qrVerifyUrl("token-dav-002"), 240);
+    const qr3 = await generateQrPng(qrVerifyUrl("token-shi-003"), 240);
+
+    const buffer = await createWorkbook(
+      [
+        {
+          name: "Employee Directory",
+          columns: [
+            { header: "Employee ID", key: "employeeCode", width: 16 },
+            { header: "Employee Photograph", key: "photo", width: 16 },
+            { header: "Employee QR Code", key: "qrCode", width: 16 },
+            { header: "Employee Name", key: "fullName", width: 24 },
+            { header: "Father's / Husband's Name", key: "guardianDisplay", width: 26 },
+            { header: "Date of Birth", key: "dateOfBirth", width: 16, numFmt: "@" },
+            { header: "Gender", key: "gender", width: 12 },
+            { header: "Mobile Number", key: "mobile", width: 16, numFmt: "@" },
+            { header: "Email Address", key: "email", width: 26 },
+            { header: "Department", key: "department", width: 20 },
+            { header: "Team", key: "team", width: 18 },
+            { header: "Section", key: "section", width: 18 },
+            { header: "Designation", key: "designation", width: 22 },
+            { header: "Store Location", key: "location", width: 20 },
+            { header: "Permanent Address", key: "permanentAddress", width: 34 },
+            { header: "Present Address", key: "presentAddress", width: 34 },
+            { header: "Date of Joining", key: "joiningDate", width: 16, numFmt: "@" },
+            { header: "Employment Status", key: "status", width: 18 },
+          ],
+          rows: [
+            {
+              employeeCode: "BSC-BEL-0001",
+              photo: "",
+              qrCode: "",
+              fullName: "Asha Kulkarni",
+              guardianDisplay: "Husband: Rajesh Kulkarni",
+              dateOfBirth: "1994-03-12",
+              gender: "FEMALE",
+              mobile: "9845001001",
+              email: "asha@bsctextiles.com",
+              department: "Sarees",
+              team: "Showroom A",
+              section: "Silk",
+              designation: "Sales Executive",
+              location: "Belagavi",
+              permanentAddress: "Belagavi, Karnataka",
+              presentAddress: "Belagavi, Karnataka",
+              joiningDate: "2024-01-10",
+              status: "Active",
+            },
+            {
+              employeeCode: "BSC-DAV-0002",
+              photo: "",
+              qrCode: "",
+              fullName: "Ravi Kumar",
+              guardianDisplay: "Father: Suresh Kumar",
+              dateOfBirth: "1992-07-22",
+              gender: "MALE",
+              mobile: "9845002002",
+              email: "ravi@bsctextiles.com",
+              department: "Men's Wear",
+              team: "Floor 2",
+              section: "Formal",
+              designation: "Assistant Manager",
+              location: "Davangere",
+              permanentAddress: "Davangere, Karnataka",
+              presentAddress: "Davangere, Karnataka",
+              joiningDate: "2023-06-15",
+              status: "Active",
+            },
+            {
+              employeeCode: "BSC-SHI-0003",
+              photo: "",
+              qrCode: "",
+              fullName: "Kiran Shetty",
+              guardianDisplay: "Father: Mohan Shetty",
+              dateOfBirth: "1996-11-05",
+              gender: "MALE",
+              mobile: "9845003003",
+              email: "kiran@bsctextiles.com",
+              department: "Billing",
+              team: "Cashier Desk",
+              section: "Counter 1",
+              designation: "Cashier",
+              location: "Shivamogga",
+              permanentAddress: "Shivamogga, Karnataka",
+              presentAddress: "Shivamogga, Karnataka",
+              joiningDate: "2025-02-01",
+              status: "Active",
+            },
+          ],
+          photoColumnKey: "photo",
+          photoData: new Map<number, Uint8Array>([
+            [1, new Uint8Array(photoA)],
+            [2, new Uint8Array(photoB)],
+          ]),
+          qrColumnKey: "qrCode",
+          qrData: new Map<number, Uint8Array>([
+            [1, new Uint8Array(qr1)],
+            [2, new Uint8Array(qr2)],
+            [3, new Uint8Array(qr3)],
+          ]),
+          rowHeight: 65,
+          freezeCols: 4,
+        },
+      ],
+      { title: "Employee Master Management Workbook", company: "BSC Textiles" },
+    );
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as never);
+    const sheet = workbook.worksheets[0];
+
+    expect(sheet.name).toBe("Employee Directory");
+    expect(sheet.getCell("A4").value).toBe("BSC-BEL-0001");
+    expect(sheet.getCell("E4").value).toBe("Husband: Rajesh Kulkarni");
+    expect(sheet.getCell("K4").value).toBe("Showroom A");
+    expect(sheet.getCell("N4").value).toBe("Belagavi");
+    expect(sheet.getCell("N5").value).toBe("Davangere");
+    expect(sheet.getCell("N6").value).toBe("Shivamogga");
+    // Row 6 has no photo -> graceful placeholder; still has QR code
+    expect(sheet.getCell("B6").value).toBe("Not Available");
+
+    // 2 photos (rows 3, 4 in 0-indexed) + 3 QR codes (rows 3, 4, 5 in 0-indexed) = 5 embedded images
+    const images = sheet.getImages();
+    expect(images).toHaveLength(5);
+    const qrImages = images.filter((img) => Math.floor((img.range.tl as { nativeCol: number }).nativeCol) === 2);
+    expect(qrImages).toHaveLength(3);
+  });
 });

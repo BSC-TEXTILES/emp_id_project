@@ -22,6 +22,7 @@ export default async function EmployeesPage({
   const designationId = get("designationId");
   const employmentTypeId = get("employmentTypeId");
   const locationId = get("locationId");
+  const teamId = get("teamId");
   const statusCode = get("statusCode");
   const from = get("from");
   const to = get("to");
@@ -41,6 +42,7 @@ export default async function EmployeesPage({
     if (employmentTypeId) where.employmentTypeId = Number(employmentTypeId);
   }
   narrow(where, employeeWhereFor(user));
+  if (teamId) where.user = { teamId: Number(teamId) };
   if (statusCode) where.statusCode = statusCode;
   if ((from || to) && filters.employment) {
     where.joiningDate = {
@@ -50,7 +52,7 @@ export default async function EmployeesPage({
   }
   if (q) where.OR = employeeSearchOr(q, access);
 
-  const [rows, total, departments, sections, designations, locations, statuses] = await Promise.all([
+  const [rows, total, departments, sections, designations, locations, teams, statuses] = await Promise.all([
     db.employee.findMany({
       where,
       orderBy: { employeeCode: "asc" },
@@ -81,6 +83,7 @@ export default async function EmployeesPage({
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    db.team.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.employeeStatus.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
 
@@ -99,8 +102,9 @@ export default async function EmployeesPage({
         sections={sections}
         designations={designations}
         locations={locations}
+        teams={teams}
         statuses={statuses}
-        filters={{ q, departmentId, sectionId, designationId, employmentTypeId, locationId, statusCode, from, to }}
+        filters={{ q, departmentId, sectionId, designationId, employmentTypeId, locationId, teamId, statusCode, from, to }}
         total={total}
         page={page}
         pageSize={pageSize}

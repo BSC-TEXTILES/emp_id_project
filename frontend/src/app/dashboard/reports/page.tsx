@@ -36,22 +36,24 @@ export default async function ReportsPage({
     q: get("q"),
     departmentId: get("departmentId"),
     locationId: get("locationId"),
+    teamId: get("teamId"),
     statusCode: get("statusCode"),
     from: get("from"),
     to: get("to"),
     employeeId: get("employeeId"),
   };
-  const allowed = ["q", "departmentId", "locationId", "statusCode", "from", "to"] as const;
+  const allowed = ["q", "departmentId", "locationId", "teamId", "statusCode", "from", "to"] as const;
   const base = new URLSearchParams();
   for (const key of allowed) if (filters[key]) base.set(key, filters[key]);
 
-  const [departments, locations, employees, categories] = await Promise.all([
+  const [departments, locations, teams, employees, categories] = await Promise.all([
     db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.location.findMany({
       where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    db.team.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.employee.findMany({
       where: employeeWhereFor(user),
       orderBy: { employeeCode: "asc" },
@@ -184,6 +186,7 @@ export default async function ReportsPage({
       <ReportFilters
         departments={departments}
         locations={locations}
+        teams={teams}
         employees={employees}
         filters={filters}
       />

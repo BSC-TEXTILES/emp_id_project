@@ -14,6 +14,7 @@
     "@node-rs/argon2": "^2.0.2",
     "@types/archiver": "^8.0.0",
     "@types/node": "^22.15.0",
+    "@types/pdfkit": "^0.17.7",
     "@types/qrcode": "^1.5.5",
     "archiver": "^4.0.2",
     "clsx": "^2.1.1",
@@ -22,12 +23,12 @@
     "mysql2": "^3.26.0",
     "next": "16.4.6",
     "pdf-lib": "^1.17.1",
+    "pdfkit": "^0.21.0",
     "qrcode": "^1.5.4",
     "sharp": "^0.35.6",
     "tailwind-merge": "^3.3.1",
     "typescript": "^5.9.2",
     "vitest": "5.1.2",
     "zod": "^4.6.7"
-  },
-  "devDependencies": {}
+  }
 }

@@ -8,9 +8,26 @@ import { EmployeePicker, type PickedEmployee } from "@/components/employees/empl
 import { toast } from "sonner";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from "@/components/ui/form";
+import { z } from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
-type Employee = { id: number; fullName: string; employeeCode: string; mobile: string };
+type Employee = { id: number; fullName: string; employeeCode: string; mobile: string; photoPath?: string; location?: { name: string }; department?: { name: string }; designation?: { name: string } };
 type AuditEvent = { id: number; action: string; details: string; createdAt: string; actorId: number };
+type Installment = {
+  number: number;
+  dueDate: string;
+  due: number;
+  paid: number;
+  remaining: number;
+  status: string;
+  principal?: number;
+  interest?: number;
+};
 type Loan = {
   id: number;
   reference: string;
@@ -24,6 +41,21 @@ type Loan = {
   firstRepaymentDate: string;
   remarks: string | null;
   employee: Employee;
+  interestRate?: number | string;
+  interestMethod?: string;
+  totalInterest?: number | string;
+  totalRepayment?: number | string;
+  expectedCompletionDate?: string | null;
+  actualCompletionDate?: string | null;
+  guarantorEmployeeId?: number | null;
+  guarantorName?: string | null;
+  guarantorMobile?: string | null;
+  guarantorRelationship?: string | null;
+  guarantorDepartment?: string | null;
+  guarantorDesignation?: string | null;
+  guarantorLocation?: string | null;
+  guarantorPhotoPath?: string | null;
+  guarantorConfirmed?: boolean;
   events?: AuditEvent[];
   summary: {
     outstanding: number;
@@ -31,17 +63,72 @@ type Loan = {
     pendingInstallments: number;
     overdueInstallments: number;
     nextRepaymentDate: string | null;
-    installments: { number: number; dueDate: string; due: number; paid: number; remaining: number; status: string }[];
+    installments: Installment[];
   };
   repayments: { id: number; amount: string; paymentDate: string; reference: string; reversedAt: string | null; remarks?: string }[];
 };
 
+type Location = { id: number; code: string; name: string };
+
 const money = (value: number | string) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value) / 100);
+
 const today = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(
     new Date(),
   );
+
+const LOAN_CATEGORIES = [
+  "PERSONAL",
+  "MEDICAL",
+  "EMERGENCY",
+  "EDUCATION",
+  "HOUSE_REPAIR",
+  "FESTIVAL_ADVANCE",
+  "SALARY_ADVANCE",
+  "VEHICLE",
+  "OTHER",
+] as const;
+
+const INTEREST_METHODS = ["ZERO_INTEREST", "FLAT", "REDUCING"] as const;
+
+const loanFormSchema = z.object({
+  category: z.enum(LOAN_CATEGORIES),
+  purpose: z.string().min(3).max(2000),
+  amount: z.number().positive().max(1000000000, "Amount must be between 1 and 10,000,000"),
+  tenure: z.number().int().min(1).max(600),
+  applicationDate: z.string().min(1, "Required"),
+  firstDate: z.string().min(1, "Required"),
+  interestRate: z.number().min(0).max(100).optional().default(0),
+  interestMethod: z.enum(INTEREST_METHODS).optional().default("ZERO_INTEREST"),
+  guarantorEmployeeId: z.number().int().positive().optional(),
+  guarantorName: z.string().max(120).optional(),
+  guarantorMobile: z.string().max(20).optional(),
+  guarantorRelationship: z.string().max(80).optional(),
+  guarantorDepartment: z.string().max(80).optional(),
+  guarantorDesignation: z.string().max(80).optional(),
+  guarantorLocation: z.string().max(80).optional(),
+  remarks: z.string().max(2000).optional(),
+});
+
+type LoanFormData = {
+  category: "PERSONAL" | "MEDICAL" | "EMERGENCY" | "EDUCATION" | "HOUSE_REPAIR" | "FESTIVAL_ADVANCE" | "SALARY_ADVANCE" | "VEHICLE" | "OTHER";
+  purpose: string;
+  amount: number;
+  tenure: number;
+  applicationDate: string;
+  firstDate: string;
+  interestRate: number;
+  interestMethod: "ZERO_INTEREST" | "FLAT" | "REDUCING";
+  guarantorEmployeeId?: number;
+  guarantorName?: string;
+  guarantorMobile?: string;
+  guarantorRelationship?: string;
+  guarantorDepartment?: string;
+  guarantorDesignation?: string;
+  guarantorLocation?: string;
+  remarks?: string;
+};
 
 export function LoanManager({ permissions }: { permissions: string[] }) {
   const [revision, setRevision] = useState(0);
@@ -50,10 +137,12 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
   const [selected, setSelected] = useState<Loan | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [locations, setLocations] = useState<Location[]>([]);
 
   // Edit modals state
   const [editAppOpen, setEditAppOpen] = useState(false);
@@ -61,20 +150,43 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
   const [editScheduleOpen, setEditScheduleOpen] = useState(false);
   const [adjustPaymentOpen, setAdjustPaymentOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<{ id: number; amount: string; paymentDate: string; reference: string } | null>(null);
-  const [selectedInstallment, setSelectedInstallment] = useState<{ number: number; dueDate: string; due: number; paid: number; remaining: number; status: string } | null>(null);
+  const [selectedInstallment, setSelectedInstallment] = useState<Installment | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const [employee, setEmployee] = useState<PickedEmployee | null>(null);
-  const [newLoanAmount, setNewLoanAmount] = useState<string>("");
-  const [newLoanTenure, setNewLoanTenure] = useState<string>("8");
   const [repayRef, setRepayRef] = useState<string>("");
+
+  // Loan form
+  const loanForm = useForm<LoanFormData>({
+    resolver: zodResolver(loanFormSchema) as any,
+    defaultValues: {
+      category: "PERSONAL",
+      purpose: "",
+      amount: 0,
+      tenure: 12,
+      applicationDate: today(),
+      firstDate: today(),
+      interestRate: 0,
+      interestMethod: "ZERO_INTEREST",
+      guarantorEmployeeId: undefined,
+      guarantorName: "",
+      guarantorMobile: "",
+      guarantorRelationship: "",
+      guarantorDepartment: "",
+      guarantorDesignation: "",
+      guarantorLocation: "",
+      remarks: "",
+    },
+  });
 
   const allowed = (key: string) => permissions.includes(key);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`/api/loans?${new URLSearchParams({ q, status, page: String(page) })}`);
+      const params = new URLSearchParams({ q, status, page: String(page) });
+      if (locationFilter) params.set("locationId", locationFilter);
+      const r = await fetch(`/api/loans?${params.toString()}`);
       const data = await r.json();
       if (!r.ok) throw Error(data.error);
       setRows(data.loans);
@@ -86,11 +198,19 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
     } finally {
       setLoading(false);
     }
-  }, [q, status, page]);
+  }, [q, status, page, locationFilter]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Load locations for filter
+  useEffect(() => {
+    fetch("/api/locations?active=true")
+      .then(r => r.json())
+      .then(data => setLocations(data.locations || []))
+      .catch(() => {});
+  }, []);
 
   async function send(body: Record<string, unknown>) {
     setBusy(true);
@@ -114,7 +234,39 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
     }
   }
 
-
+  async function onCreateLoan(data: LoanFormData) {
+    if (!employee) {
+      toast.error("Please select an employee first");
+      return;
+    }
+    const body = {
+      ...data,
+      action: "CREATE",
+      employeeId: employee.id,
+    };
+    const ok = await send(body);
+    if (ok) {
+      loanForm.reset({
+        category: "PERSONAL",
+        purpose: "",
+        amount: 0,
+        tenure: 12,
+        applicationDate: today(),
+        firstDate: today(),
+        interestRate: 0,
+        interestMethod: "ZERO_INTEREST",
+        guarantorEmployeeId: undefined,
+        guarantorName: "",
+        guarantorMobile: "",
+        guarantorRelationship: "",
+        guarantorDepartment: "",
+        guarantorDesignation: "",
+        guarantorLocation: "",
+        remarks: "",
+      });
+      setEmployee(null);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -125,7 +277,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
         </p>
       </header>
 
-      <LoanAnalyticsPanel query={new URLSearchParams({ q, status }).toString()} revision={revision} />
+      <LoanAnalyticsPanel query={new URLSearchParams({ q, status, locationId: locationFilter }).toString()} revision={revision} />
 
       {error && (
         <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-red-700">
@@ -133,34 +285,43 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
         </p>
       )}
 
+      {/* Filters */}
       <div className="card flex flex-wrap gap-3 p-4">
         <input
           aria-label="Search loans"
           placeholder="Employee ID, name or mobile"
-          className="rounded border p-2"
+          className="rounded border p-2 flex-1 min-w-[200px]"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
             setPage(1);
           }}
         />
-        <select
-          aria-label="Loan status"
-          className="rounded border p-2"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All statuses</option>
-          {["PENDING", "APPROVED", "ACTIVE", "CLOSED", "REJECTED"].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        <button className="rounded border px-3 hover:bg-slate-50" onClick={() => void load()}>
+        <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]">
+            <SelectValue placeholder="All statuses" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All statuses</SelectItem>
+            {["PENDING", "APPROVED", "ACTIVE", "CLOSED", "REJECTED"].map((s) => (
+              <SelectItem key={s} value={s}>{s}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={locationFilter} onValueChange={(v) => { setLocationFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[160px]">
+            <SelectValue placeholder="All Locations" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All Locations</SelectItem>
+            {locations.map((loc) => (
+              <SelectItem key={loc.id} value={String(loc.id)}>{loc.name} ({loc.code})</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button variant="outline" onClick={() => void load()}>
           Refresh
-        </button>
+        </Button>
       </div>
 
       {(allowed("loans.export") || allowed("loans.repay")) && (
@@ -183,173 +344,398 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
         />
       )}
 
+      {/* Add New Loan Application */}
       {allowed("loans.create") && (
-        <details className="card p-5 border border-brand-200 shadow-xs">
-          <summary className="cursor-pointer font-bold text-brand-900 text-base">
-            + Add New Loan Application
-          </summary>
-          <div className="mt-4 space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Select Employee <span className="text-rose-500">*</span>
-              </label>
-              <EmployeePicker
-                selectedId={employee?.id ?? null}
-                selectedDisplay={employee ? `${employee.fullName} (${employee.employeeCode})` : null}
-                onSelect={setEmployee}
-                label=""
-                placeholder="Search employee by name, ID (e.g. BSC-DVG-0001), or mobile..."
-              />
+        <Form {...loanForm}>
+          <form onSubmit={loanForm.handleSubmit(onCreateLoan)} className="card p-5 border border-brand-200 shadow-xs space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-brand-900 text-base">+ Add New Loan Application</h2>
             </div>
 
-            <form
-              className="grid gap-3 sm:grid-cols-2 pt-2 border-t"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!employee) {
-                  toast.error("Please select an employee first");
-                  return;
-                }
-                const form = e.currentTarget;
-                const f = new FormData(form);
-                const body = {
-                  ...Object.fromEntries(f),
-                  action: "CREATE",
-                  employeeId: employee.id,
-                  tenure: Number(f.get("tenure")),
-                };
-                if (await send(body)) {
-                  form.reset();
-                  setEmployee(null);
-                  setNewLoanAmount("");
-                  setNewLoanTenure("8");
-                }
-              }}
-            >
-              <label className="text-xs font-semibold text-slate-700">
-                Loan Category <span className="text-rose-500">*</span>
-                <select name="category" className="block w-full rounded border p-2 mt-1 font-medium">
-                  {[
-                    "PERSONAL",
-                    "EMERGENCY",
-                    "MEDICAL",
-                    "SALARY_ADVANCE",
-                    "FESTIVAL_ADVANCE",
-                    "EDUCATION",
-                    "HOME",
-                    "VEHICLE",
-                    "OTHER",
-                  ].map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
+            {/* Step 1: Employee Details */}
+            <fieldset className="border-t pt-6 space-y-4">
+              <legend className="font-semibold text-slate-800">Step 1: Employee Details</legend>
+              <FormField
+                control={loanForm.control as any}
+                name="category"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Employee <span className="text-rose-500">*</span></FormLabel>
+                    <FormControl>
+                      <EmployeePicker
+                        selectedId={employee?.id ?? null}
+                        selectedDisplay={employee ? `${employee.fullName} (${employee.employeeCode})` : null}
+                        onSelect={setEmployee}
+                        label=""
+                        placeholder="Search employee by name, ID (e.g. BSC-DVG-0001), or mobile..."
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </fieldset>
 
-              <label className="text-xs font-semibold text-slate-700">
-                Purpose of Loan <span className="text-rose-500">*</span>
-                <input
-                  required
-                  minLength={3}
-                  maxLength={2000}
+            {/* Step 2: Loan Details */}
+            <fieldset className="border-t pt-6 space-y-4">
+              <legend className="font-semibold text-slate-800">Step 2: Loan Details</legend>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <FormField
+                  control={loanForm.control as any}
+                  name="category"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Loan Category <span className="text-rose-500">*</span></FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select category" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {LOAN_CATEGORIES.map((c) => (
+                            <SelectItem key={c} value={c}>{c.replace(/_/g, " ")}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
                   name="purpose"
-                  placeholder="e.g. Medical emergency or household repair"
-                  className="block w-full rounded border p-2 mt-1"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Purpose of Loan <span className="text-rose-500">*</span></FormLabel>
+                      <FormControl>
+                        <textarea {...field} className="block w-full rounded border p-2 mt-1" rows={2} placeholder="e.g. Medical emergency or household repair" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </label>
-
-              <label className="text-xs font-semibold text-slate-700">
-                Loan Amount (₹) <span className="text-rose-500">*</span>
-                <input
-                  required
+                <FormField
+                  control={loanForm.control as any}
                   name="amount"
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  value={newLoanAmount}
-                  onChange={(e) => setNewLoanAmount(e.target.value)}
-                  placeholder="e.g. 50000"
-                  className="block w-full rounded border p-2 mt-1 font-semibold"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Loan Amount (₹) <span className="text-rose-500">*</span></FormLabel>
+                      <FormControl>
+                        <Input {...field} type="number" step="0.01" min="1" placeholder="e.g. 50000" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </label>
-
-              <label className="text-xs font-semibold text-slate-700">
-                Tenure in Months <span className="text-rose-500">*</span>
-                <input
-                  required
+                <FormField
+                  control={loanForm.control as any}
                   name="tenure"
-                  type="number"
-                  min="1"
-                  max="600"
-                  value={newLoanTenure}
-                  onChange={(e) => setNewLoanTenure(e.target.value)}
-                  className="block w-full rounded border p-2 mt-1 font-semibold"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Tenure in Months <span className="text-rose-500">*</span></FormLabel>
+                      <FormControl>
+                        <Input {...field} type="number" min="1" max="600" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </label>
-
-              {/* Automatic Installment Calculation Preview */}
-              <div className="rounded-lg bg-blue-50/70 border border-blue-200 p-3 text-xs text-blue-900 flex flex-wrap justify-between items-center sm:col-span-2">
-                <span className="font-semibold">Automatic Equal Installment Calculation:</span>
-                <span className="font-bold text-sm text-blue-800">
-                  {Number(newLoanAmount) > 0 && Number(newLoanTenure) > 0
-                    ? `~ ${money(Math.round((Number(newLoanAmount) * 100) / Number(newLoanTenure)))} / month (${newLoanTenure} months, final month absorbs rounding)`
-                    : "Enter loan amount and tenure to view calculated installment"}
-                </span>
+                <FormField
+                  control={loanForm.control as any}
+                  name="interestRate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Interest Rate (% per annum)</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="number" step="0.01" min="0" max="100" placeholder="0" />
+                      </FormControl>
+                      <FormDescription>Enter 0 for zero-interest loans</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="interestMethod"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Interest Calculation Method</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select method" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="ZERO_INTEREST">Zero Interest (Equal Principal)</SelectItem>
+                          <SelectItem value="FLAT">Flat Rate</SelectItem>
+                          <SelectItem value="REDUCING">Reducing Balance</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
 
-              <label className="text-xs font-semibold text-slate-700">
-                Application Date <span className="text-rose-500">*</span>
-                <input
-                  required
+              {/* EMI Calculation Preview */}
+              <div className="rounded-lg bg-blue-50/70 border border-blue-200 p-4 text-sm">
+                <div className="font-semibold text-blue-900 mb-2">Automatic EMI Calculation Preview:</div>
+                <div className="grid gap-2 sm:grid-cols-4 text-xs">
+                  <div>
+                    <span className="text-blue-700">Monthly EMI:</span>
+                    <span className="font-bold ml-2">
+                      {(() => {
+                        const amt = Number(loanForm.watch("amount")) || 0;
+                        const rate = Number(loanForm.watch("interestRate")) || 0;
+                        const tenure = Number(loanForm.watch("tenure")) || 0;
+                        const method = loanForm.watch("interestMethod") as "ZERO_INTEREST" | "FLAT" | "REDUCING" || "ZERO_INTEREST";
+                        if (amt > 0 && tenure > 0) {
+                          if (method === "ZERO_INTEREST" || rate === 0) {
+                            return money(Math.round((amt * 100) / tenure));
+                          }
+                          if (method === "FLAT") {
+                            const monthlyInterest = Math.round((amt * 100 * rate) / 1200);
+                            return money(Math.round((amt * 100) / tenure) + monthlyInterest);
+                          }
+                          const monthlyRate = rate / 1200;
+                          const emi = Math.round(amt * 100 * monthlyRate / (1 - Math.pow(1 + monthlyRate, -tenure)));
+                          return money(emi);
+                        }
+                        return "Enter loan details";
+                      })()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">Total Interest:</span>
+                    <span className="font-bold ml-2">
+                      {(() => {
+                        const amt = Number(loanForm.watch("amount")) || 0;
+                        const rate = Number(loanForm.watch("interestRate")) || 0;
+                        const tenure = Number(loanForm.watch("tenure")) || 0;
+                        const method = loanForm.watch("interestMethod") as "ZERO_INTEREST" | "FLAT" | "REDUCING" || "ZERO_INTEREST";
+                        if (amt > 0 && tenure > 0 && rate > 0) {
+                          if (method === "FLAT") {
+                            return money(Math.round((amt * 100 * rate * tenure) / 1200));
+                          }
+                          const monthlyRate = rate / 1200;
+                          const emi = Math.round(amt * 100 * monthlyRate / (1 - Math.pow(1 + monthlyRate, -tenure)));
+                          return money(emi * tenure - amt * 100);
+                        }
+                        return "₹0";
+                      })()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">Total Repayment:</span>
+                    <span className="font-bold ml-2">
+                      {(() => {
+                        const amt = Number(loanForm.watch("amount")) || 0;
+                        const rate = Number(loanForm.watch("interestRate")) || 0;
+                        const tenure = Number(loanForm.watch("tenure")) || 0;
+                        const method = loanForm.watch("interestMethod") as "ZERO_INTEREST" | "FLAT" | "REDUCING" || "ZERO_INTEREST";
+                        if (amt > 0 && tenure > 0) {
+                          if (method === "ZERO_INTEREST" || rate === 0) {
+                            return money(amt * 100);
+                          }
+                          if (method === "FLAT") {
+                            const interest = Math.round((amt * 100 * rate * tenure) / 1200);
+                            return money(amt * 100 + interest);
+                          }
+                          const monthlyRate = rate / 1200;
+                          const emi = Math.round(amt * 100 * monthlyRate / (1 - Math.pow(1 + monthlyRate, -tenure)));
+                          return money(emi * tenure);
+                        }
+                        return "₹0";
+                      })()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-blue-700">Expected Completion:</span>
+                    <span className="font-bold ml-2">
+                      {(() => {
+                        const firstDate = loanForm.watch("firstDate");
+                        const tenure = Number(loanForm.watch("tenure")) || 0;
+                        if (firstDate && tenure > 0) {
+                          const date = new Date(firstDate + "T00:00:00.000Z");
+                          date.setMonth(date.getMonth() + tenure - 1);
+                          return date.toISOString().slice(0, 10);
+                        }
+                        return "—";
+                      })()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  control={loanForm.control as any}
                   name="applicationDate"
-                  type="date"
-                  defaultValue={today()}
-                  className="block w-full rounded border p-2 mt-1"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Application Date <span className="text-rose-500">*</span></FormLabel>
+                      <FormControl>
+                        <Input {...field} type="date" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </label>
-
-              <label className="text-xs font-semibold text-slate-700">
-                First Repayment Date <span className="text-rose-500">*</span>
-                <input
-                  required
+                <FormField
+                  control={loanForm.control as any}
                   name="firstDate"
-                  type="date"
-                  defaultValue={today()}
-                  className="block w-full rounded border p-2 mt-1"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>First Repayment Date <span className="text-rose-500">*</span></FormLabel>
+                      <FormControl>
+                        <Input {...field} type="date" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </label>
-
-              <label className="sm:col-span-2 text-xs font-semibold text-slate-700">
-                Remarks / Notes
-                <textarea
-                  name="remarks"
-                  maxLength={2000}
-                  placeholder="Additional context or sanction conditions..."
-                  className="block w-full rounded border p-2 mt-1"
-                  rows={2}
-                />
-              </label>
-
-              <div className="sm:col-span-2 flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="rounded-lg bg-brand-700 px-6 py-2.5 text-white font-semibold hover:bg-brand-800 shadow-sm transition disabled:opacity-50"
-                >
-                  Submit Application (Pending Approval)
-                </button>
               </div>
-            </form>
-          </div>
-        </details>
+            </fieldset>
+
+            {/* Step 3: Guarantor Details */}
+            <fieldset className="border-t pt-6 space-y-4">
+              <legend className="font-semibold text-slate-800">Step 3: Guarantor / Surety Details (Optional)</legend>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <FormField
+                  control={loanForm.control as any}
+                  name="guarantorEmployeeId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Guarantor Employee ID</FormLabel>
+                      <FormControl>
+                        <EmployeePicker
+                          selectedId={field.value ?? null}
+                          selectedDisplay={field.value ? undefined : null}
+                          onSelect={(emp) => field.onChange(emp?.id ?? undefined)}
+                          label=""
+                          placeholder="Search guarantor employee..."
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="guarantorName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Guarantor Name</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Guarantor full name" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="guarantorMobile"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Guarantor Mobile</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Mobile number" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="guarantorRelationship"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Relationship with Borrower</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="e.g. Spouse, Father, Colleague" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="guarantorDepartment"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Guarantor Department</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Department" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="guarantorDesignation"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Guarantor Designation</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Designation" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="guarantorLocation"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Guarantor Location</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Location" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </fieldset>
+
+            {/* Step 4: Remarks */}
+            <fieldset className="border-t pt-6 space-y-4">
+              <legend className="font-semibold text-slate-800">Step 4: Remarks / Notes</legend>
+              <FormField
+                control={loanForm.control as any}
+                name="remarks"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <textarea {...field} className="block w-full rounded border p-2 mt-1" rows={3} placeholder="Additional context, sanction conditions, or special instructions..." />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </fieldset>
+
+            <div className="flex justify-end border-t pt-4">
+              <Button type="submit" disabled={busy} className="rounded-lg bg-brand-700 px-6 py-2.5 text-white font-semibold hover:bg-brand-800 shadow-sm transition disabled:opacity-50">
+                Submit Application (Pending Approval)
+              </Button>
+            </div>
+          </form>
+        </Form>
       )}
 
-      {/* Loans Table - Exact 9 Specified Columns */}
+      {/* Loans Table */}
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="bg-slate-50 border-b">
               {[
-                "Employee Name",
+                "Employee",
                 "Employee ID",
                 "Category",
                 "Principal ₹",
@@ -369,7 +755,12 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
             {rows.map((l) => (
               <tr key={l.id} className="border-t hover:bg-slate-50/50">
                 <td className="p-3 font-semibold text-slate-900 whitespace-nowrap">
-                  {l.employee.fullName}
+                  <div className="flex items-center gap-2">
+                    {l.employee.photoPath && (
+                      <img src={l.employee.photoPath} alt="" className="h-8 w-8 rounded-full object-cover" />
+                    )}
+                    <span>{l.employee.fullName}</span>
+                  </div>
                 </td>
                 <td className="p-3 font-mono font-bold text-brand-900 whitespace-nowrap">
                   {l.employee.employeeCode}
@@ -408,15 +799,16 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                 </td>
                 <td className="p-3 whitespace-nowrap">
                   <div className="flex items-center gap-2">
-                    <button
-                      className="rounded border border-brand-200 bg-brand-50/60 px-2.5 py-1 text-xs font-semibold text-brand-800 hover:bg-brand-100 transition"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => {
                         setSelected(l);
                         setRepayRef(`PAY-${today().replace(/-/g, "")}-${String(Math.floor(Math.random() * 9000 + 1000))}`);
                       }}
                     >
                       Manage
-                    </button>
+                    </Button>
                     <Link
                       href={`/dashboard/loan-documents?employeeId=${l.employee.id}&loanId=${l.id}`}
                       className="rounded border border-indigo-200 bg-indigo-50/60 px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 transition"
@@ -425,9 +817,10 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                     </Link>
                     {l.status === "PENDING" && allowed("loans.approve") && (
                       <>
-                        <button
-                          type="button"
-                          className="rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-emerald-700 border-emerald-300 hover:bg-emerald-50"
                           onClick={() => {
                             if (window.confirm(`Approve loan for ${l.employee.fullName}?`)) {
                               void send({
@@ -440,10 +833,11 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                           }}
                         >
                           Approve
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded bg-rose-600 px-2 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-rose-700 border-rose-300 hover:bg-rose-50"
                           onClick={() => {
                             const rem = window.prompt(`Enter rejection remarks for ${l.employee.fullName}:`);
                             if (rem?.trim()) {
@@ -457,7 +851,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                           }}
                         >
                           Reject
-                        </button>
+                        </Button>
                       </>
                     )}
                   </div>
@@ -474,18 +868,18 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
       </div>
 
       <div className="flex items-center justify-between">
-        <button disabled={page === 1 || loading} className="rounded border px-3 py-1.5 hover:bg-slate-50 disabled:opacity-50" onClick={() => setPage((p) => p - 1)}>
+        <Button variant="outline" size="sm" disabled={page === 1 || loading} onClick={() => setPage((p) => p - 1)}>
           Previous
-        </button>
+        </Button>
         <span className="text-xs text-slate-600 font-medium">
           Page {page} · {total} total loans
         </span>
-        <button disabled={page * 25 >= total || loading} className="rounded border px-3 py-1.5 hover:bg-slate-50 disabled:opacity-50" onClick={() => setPage((p) => p + 1)}>
+        <Button variant="outline" size="sm" disabled={page * 25 >= total || loading} onClick={() => setPage((p) => p + 1)}>
           Next
-        </button>
+        </Button>
       </div>
 
-      {/* Selected Loan Detailed Management & Editing */}
+      {/* Selected Loan Detailed Management */}
       {selected && (
         <section className="card space-y-5 p-6 border-2 border-brand-100">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
@@ -498,19 +892,16 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {/* Full Edit Application Button */}
               {allowed("loans.edit") && ["PENDING", "APPROVED"].includes(selected.status) && (
                 <Button size="sm" variant="outline" onClick={() => setEditAppOpen(true)}>
                   Edit Application
                 </Button>
               )}
-              {/* Full Edit Disbursement Button */}
               {allowed("loans.approve") && ["APPROVED", "ACTIVE"].includes(selected.status) && (
                 <Button size="sm" variant="outline" onClick={() => setEditDisburseOpen(true)}>
                   Edit Disbursement
                 </Button>
               )}
-              {/* Audit History Button */}
               <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
                 Audit History
               </Button>
@@ -536,7 +927,36 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
             </div>
           </div>
 
-          {/* Workflow Transitions (Approve / Reject / Disburse) */}
+          {/* Interest & Guarantor Info */}
+          {selected.interestRate !== undefined && selected.interestRate !== "0" && (
+            <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-4 text-sm">
+              <div className="flex flex-wrap gap-4 text-xs font-medium">
+                <span className="text-amber-900">Interest Rate: <b>{Number(selected.interestRate).toFixed(2)}%</b></span>
+                <span className="text-amber-900">Method: <b>{selected.interestMethod}</b></span>
+                <span className="text-amber-900">Total Interest: <b>{money(selected.totalInterest || 0)}</b></span>
+                <span className="text-amber-900">Total Repayment: <b>{money(selected.totalRepayment || 0)}</b></span>
+                <span className="text-amber-900">Expected Completion: <b>{selected.expectedCompletionDate || "—"}</b></span>
+              </div>
+            </div>
+          )}
+
+          {selected.guarantorName && (
+            <div className="bg-blue-50/70 border border-blue-200 rounded-lg p-4 text-sm">
+              <div className="font-semibold text-blue-900 mb-2">Guarantor Details</div>
+              <div className="flex flex-wrap gap-4 text-xs">
+                <span>Name: <b>{selected.guarantorName}</b></span>
+                {selected.guarantorEmployeeId && <span>Emp ID: <b>{selected.guarantorEmployeeId}</b></span>}
+                {selected.guarantorMobile && <span>Mobile: <b>{selected.guarantorMobile}</b></span>}
+                {selected.guarantorRelationship && <span>Relation: <b>{selected.guarantorRelationship}</b></span>}
+                {selected.guarantorDepartment && <span>Dept: <b>{selected.guarantorDepartment}</b></span>}
+                {selected.guarantorDesignation && <span>Desig: <b>{selected.guarantorDesignation}</b></span>}
+                {selected.guarantorLocation && <span>Location: <b>{selected.guarantorLocation}</b></span>}
+                <span>Confirmed: <b>{selected.guarantorConfirmed ? "Yes" : "No"}</b></span>
+              </div>
+            </div>
+          )}
+
+          {/* Workflow Transitions */}
           {allowed("loans.approve") && ["PENDING", "APPROVED"].includes(selected.status) && (
             <form
               className="flex flex-wrap items-center gap-3 bg-blue-50/50 p-4 rounded-lg border border-blue-100"
@@ -547,16 +967,21 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
               }}
             >
               <span className="text-xs font-bold uppercase text-slate-600">Workflow Action:</span>
-              <select name="action" className="rounded border bg-white p-2 text-sm font-semibold">
-                {(selected.status === "PENDING" ? ["APPROVE", "REJECT"] : ["DISBURSE"]).map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
-              <input name="date" aria-label="Action date" required type="date" defaultValue={today()} className="rounded border p-2 text-sm" />
-              <input name="remarks" required placeholder="Mandatory approval / disbursement remarks" className="rounded border p-2 text-sm flex-1" />
-              <button disabled={busy} className="rounded bg-brand-800 px-4 py-2 text-white font-medium hover:bg-brand-900 text-sm">
+              <Select name="action" defaultValue={selected.status === "PENDING" ? "APPROVE" : "DISBURSE"}>
+                <SelectTrigger className="w-auto">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(selected.status === "PENDING" ? ["APPROVE", "REJECT"] : ["DISBURSE"]).map((a) => (
+                    <SelectItem key={a} value={a}>{a}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input name="date" type="date" required defaultValue={today()} className="w-auto" />
+              <Input name="remarks" required placeholder="Mandatory approval / disbursement remarks" className="flex-1 min-w-[200px]" />
+              <Button type="submit" disabled={busy} className="rounded bg-brand-800 px-4 py-2 text-white font-medium hover:bg-brand-900 text-sm">
                 Confirm Action
-              </button>
+              </Button>
             </form>
           )}
 
@@ -589,8 +1014,8 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                 }}
               >
                 <div>
-                  <label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">Amount (₹)</label>
-                  <input
+                  <Label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">Amount (₹)</Label>
+                  <Input
                     required
                     name="amount"
                     type="number"
@@ -602,12 +1027,12 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">Payment Date</label>
-                  <input required name="date" type="date" defaultValue={today()} className="rounded border border-emerald-300 p-2 text-sm" />
+                  <Label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">Payment Date</Label>
+                  <Input required name="date" type="date" defaultValue={today()} className="rounded border border-emerald-300 p-2 text-sm" />
                 </div>
                 <div className="flex-1 min-w-[200px]">
-                  <label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">Payment Reference</label>
-                  <input
+                  <Label className="block text-[11px] font-semibold text-emerald-900 mb-0.5">Payment Reference</Label>
+                  <Input
                     required
                     name="reference"
                     maxLength={100}
@@ -618,18 +1043,15 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   />
                 </div>
                 <div className="pt-4">
-                  <button
-                    disabled={busy}
-                    className="rounded-lg bg-emerald-700 px-5 py-2 text-white font-semibold hover:bg-emerald-800 text-sm shadow-xs transition"
-                  >
+                  <Button type="submit" disabled={busy} className="rounded-lg bg-emerald-700 px-5 py-2 text-white font-semibold hover:bg-emerald-800 text-sm shadow-xs transition">
                     Save Repayment
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
           )}
 
-          {/* Repayment Schedule with Installment Edit option */}
+          {/* Repayment Schedule */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <h3 className="font-bold text-slate-800 text-sm">Repayment Schedule ({selected.summary.installments.length} installments)</h3>
@@ -638,7 +1060,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-slate-100 border-b">
-                    {["#", "Due Date", "Due (₹)", "Paid (₹)", "Remaining (₹)", "Status", "Action"].map((h) => (
+                    {["#", "Due Date", "Principal (₹)", "Interest (₹)", "EMI Due (₹)", "Paid (₹)", "Remaining (₹)", "Status", "Action"].map((h) => (
                       <th className="p-2.5 font-semibold text-slate-700" key={h}>
                         {h}
                       </th>
@@ -650,6 +1072,8 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                     <tr key={i.number} className="border-t hover:bg-slate-50/50">
                       <td className="p-2.5 font-mono">{i.number}</td>
                       <td className="p-2.5 font-medium">{i.dueDate}</td>
+                      <td className="p-2.5">{money(i.principal || 0)}</td>
+                      <td className="p-2.5">{money(i.interest || 0)}</td>
                       <td className="p-2.5">{money(i.due)}</td>
                       <td className="p-2.5 text-emerald-700">{money(i.paid)}</td>
                       <td className="p-2.5 font-bold">{money(i.remaining)}</td>
@@ -660,16 +1084,18 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                       </td>
                       <td className="p-2.5">
                         {allowed("loans.edit") && i.paid === 0 && (
-                          <button
+                          <Button
                             type="button"
-                            className="text-brand-700 hover:underline font-semibold"
+                            variant="ghost"
+                            size="sm"
+                            className="text-brand-700 hover:underline font-semibold p-0"
                             onClick={() => {
                               setSelectedInstallment(i);
                               setEditScheduleOpen(true);
                             }}
                           >
                             Edit Date
-                          </button>
+                          </Button>
                         )}
                       </td>
                     </tr>
@@ -679,7 +1105,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
             </div>
           </div>
 
-          {/* Repayments History with Correction & Reversal options */}
+          {/* Repayments History */}
           <div>
             <h3 className="font-bold text-slate-800 text-sm mb-2">Repayment Transactions History</h3>
             {selected.repayments.length === 0 ? (
@@ -698,20 +1124,24 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                       <div className="flex items-center gap-2">
                         {allowed("loans.reverse") && (
                           <>
-                            <button
+                            <Button
                               type="button"
-                              className="text-amber-800 hover:underline font-medium"
+                              variant="ghost"
+                              size="sm"
+                              className="text-amber-800 hover:underline font-medium p-0"
                               onClick={() => {
                                 setSelectedPayment(p);
                                 setAdjustPaymentOpen(true);
                               }}
                             >
                               Correct / Adjust
-                            </button>
-                            <button
-                              disabled={busy}
+                            </Button>
+                            <Button
                               type="button"
-                              className="text-rose-700 hover:underline font-medium"
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              className="text-rose-700 hover:underline font-medium p-0"
                               onClick={() => {
                                 const reason = window.prompt("Reason for repayment reversal:");
                                 if (reason?.trim() && window.confirm("Reverse this repayment? Transaction will be recorded in audit log.")) {
@@ -720,7 +1150,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                               }}
                             >
                               Reverse
-                            </button>
+                            </Button>
                           </>
                         )}
                       </div>
@@ -736,66 +1166,153 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
       {/* Modal: Edit Loan Application */}
       {selected && (
         <Dialog open={editAppOpen} onOpenChange={setEditAppOpen}>
-          <DialogContent title={`Edit Application — ${selected.reference}`} className="max-w-xl">
-            <form
-              className="space-y-4"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                const ok = await send({
-                  action: "EDIT_APPLICATION",
-                  loanId: selected.id,
-                  category: f.get("category"),
-                  purpose: f.get("purpose"),
-                  amount: Number(f.get("amount")),
-                  tenure: Number(f.get("tenure")),
-                  applicationDate: f.get("applicationDate"),
-                  firstDate: f.get("firstDate"),
-                  remarks: f.get("remarks"),
-                });
-                if (ok) setEditAppOpen(false);
-              }}
-            >
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-xs font-semibold">
-                  Category
-                  <select name="category" defaultValue={selected.category} className="block w-full rounded border p-2 mt-1">
-                    {["PERSONAL", "EMERGENCY", "MEDICAL", "SALARY_ADVANCE", "FESTIVAL_ADVANCE", "OTHER"].map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-xs font-semibold">
-                  Principal Amount (₹)
-                  <input
-                    required
-                    name="amount"
-                    type="number"
-                    step="0.01"
-                    defaultValue={Number(selected.principal) / 100}
-                    className="block w-full rounded border p-2 mt-1"
-                  />
-                </label>
-                <label className="text-xs font-semibold">
-                  Tenure (Months)
-                  <input required name="tenure" type="number" min="1" max="600" defaultValue={selected.tenure} className="block w-full rounded border p-2 mt-1" />
-                </label>
-                <label className="text-xs font-semibold">
-                  Application Date
-                  <input required name="applicationDate" type="date" defaultValue={selected.applicationDate.slice(0, 10)} className="block w-full rounded border p-2 mt-1" />
-                </label>
-                <label className="text-xs font-semibold sm:col-span-2">
-                  First Repayment Date
-                  <input required name="firstDate" type="date" defaultValue={selected.firstRepaymentDate.slice(0, 10)} className="block w-full rounded border p-2 mt-1" />
-                </label>
-                <label className="text-xs font-semibold sm:col-span-2">
-                  Purpose
-                  <textarea required name="purpose" defaultValue={selected.purpose} className="block w-full rounded border p-2 mt-1" rows={2} />
-                </label>
-                <label className="text-xs font-semibold sm:col-span-2">
-                  Remarks / Revision Reason
-                  <textarea name="remarks" defaultValue={selected.remarks ?? ""} placeholder="Reason for editing application details..." className="block w-full rounded border p-2 mt-1" rows={2} />
-                </label>
+          <DialogContent title={`Edit Application — ${selected.reference}`} className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              const data = loanForm.getValues();
+              const ok = await send({
+                action: "EDIT_APPLICATION",
+                loanId: selected.id,
+                ...data,
+              });
+              if (ok) setEditAppOpen(false);
+            }} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  control={loanForm.control as any}
+                  name="category"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Category</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {LOAN_CATEGORIES.map((c) => (
+                            <SelectItem key={c} value={c}>{c.replace(/_/g, " ")}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="amount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Principal Amount (₹)</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="number" step="0.01" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="tenure"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Tenure (Months)</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="number" min="1" max="600" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="applicationDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Application Date</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="date" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="firstDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>First Repayment Date</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="date" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="interestRate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Interest Rate (% per annum)</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="number" step="0.01" min="0" max="100" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="interestMethod"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Interest Calculation Method</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="ZERO_INTEREST">Zero Interest (Equal Principal)</SelectItem>
+                          <SelectItem value="FLAT">Flat Rate</SelectItem>
+                          <SelectItem value="REDUCING">Reducing Balance</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="purpose"
+                  render={({ field }) => (
+                    <FormItem className="sm:col-span-2">
+                      <FormLabel>Purpose</FormLabel>
+                      <FormControl>
+                        <textarea {...field} className="block w-full rounded border p-2 mt-1" rows={2} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loanForm.control as any}
+                  name="remarks"
+                  render={({ field }) => (
+                    <FormItem className="sm:col-span-2">
+                      <FormLabel>Remarks / Revision Reason</FormLabel>
+                      <FormControl>
+                        <textarea {...field} placeholder="Reason for editing application details..." className="block w-full rounded border p-2 mt-1" rows={2} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
               <div className="flex justify-end gap-2 border-t pt-3">
                 <Button variant="outline" type="button" onClick={() => setEditAppOpen(false)}>
@@ -828,20 +1345,18 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                 if (ok) setEditDisburseOpen(false);
               }}
             >
-              <label className="block text-xs font-semibold">
-                Disbursement Date
-                <input
-                  required
-                  name="disbursementDate"
-                  type="date"
-                  defaultValue={selected.disbursementDate ? selected.disbursementDate.slice(0, 10) : today()}
-                  className="block w-full rounded border p-2 mt-1"
-                />
-              </label>
-              <label className="block text-xs font-semibold">
-                Remarks
-                <textarea name="remarks" defaultValue={selected.remarks ?? ""} placeholder="Disbursement notes or reference..." className="block w-full rounded border p-2 mt-1" rows={3} />
-              </label>
+              <FormItem>
+                <FormLabel>Disbursement Date</FormLabel>
+                <FormControl>
+                  <Input name="disbursementDate" type="date" defaultValue={selected.disbursementDate ? selected.disbursementDate.slice(0, 10) : today()} required />
+                </FormControl>
+              </FormItem>
+              <FormItem>
+                <FormLabel>Remarks</FormLabel>
+                <FormControl>
+                  <textarea name="remarks" defaultValue={selected.remarks ?? ""} placeholder="Disbursement notes or reference..." className="block w-full rounded border p-2 mt-1" rows={3} />
+                </FormControl>
+              </FormItem>
               <div className="flex justify-end gap-2 border-t pt-3">
                 <Button variant="outline" type="button" onClick={() => setEditDisburseOpen(false)}>
                   Cancel
@@ -867,25 +1382,24 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                 const ok = await send({
                   action: "UPDATE_SCHEDULE",
                   loanId: selected.id,
-                  installments: [
-                    {
-                      number: selectedInstallment.number,
-                      dueDate: f.get("dueDate"),
-                    },
-                  ],
+                  installments: [{ number: selectedInstallment.number, dueDate: f.get("dueDate") }],
                   remarks: f.get("remarks"),
                 });
                 if (ok) setEditScheduleOpen(false);
               }}
             >
-              <label className="block text-xs font-semibold">
-                New Due Date
-                <input required name="dueDate" type="date" defaultValue={selectedInstallment.dueDate} className="block w-full rounded border p-2 mt-1" />
-              </label>
-              <label className="block text-xs font-semibold">
-                Remarks / Reschedule Reason
-                <input name="remarks" placeholder="Reason for moving due date" className="block w-full rounded border p-2 mt-1" />
-              </label>
+              <FormItem>
+                <FormLabel>New Due Date</FormLabel>
+                <FormControl>
+                  <Input name="dueDate" type="date" defaultValue={selectedInstallment.dueDate} required />
+                </FormControl>
+              </FormItem>
+              <FormItem>
+                <FormLabel>Remarks / Reschedule Reason</FormLabel>
+                <FormControl>
+                  <Input name="remarks" placeholder="Reason for moving due date" />
+                </FormControl>
+              </FormItem>
               <div className="flex justify-end gap-2 border-t pt-3">
                 <Button variant="outline" type="button" onClick={() => setEditScheduleOpen(false)}>
                   Cancel
@@ -922,25 +1436,24 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
               <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 p-2.5 rounded">
                 This operation reverses original transaction <b>{selectedPayment.reference}</b> and posts a new corrected entry in the immutable audit trail.
               </p>
-              <label className="block text-xs font-semibold">
-                Corrected Amount (₹)
-                <input
-                  required
-                  name="newAmount"
-                  type="number"
-                  step="0.01"
-                  defaultValue={Number(selectedPayment.amount) / 100}
-                  className="block w-full rounded border p-2 mt-1"
-                />
-              </label>
-              <label className="block text-xs font-semibold">
-                Corrected Date
-                <input required name="newDate" type="date" defaultValue={selectedPayment.paymentDate.slice(0, 10)} className="block w-full rounded border p-2 mt-1" />
-              </label>
-              <label className="block text-xs font-semibold">
-                Mandatory Correction Reason
-                <textarea required name="reason" placeholder="Audit justification for financial adjustment..." className="block w-full rounded border p-2 mt-1" rows={3} />
-              </label>
+              <FormItem>
+                <FormLabel>Corrected Amount (₹)</FormLabel>
+                <FormControl>
+                  <Input name="newAmount" type="number" step="0.01" defaultValue={Number(selectedPayment.amount) / 100} required />
+                </FormControl>
+              </FormItem>
+              <FormItem>
+                <FormLabel>Corrected Date</FormLabel>
+                <FormControl>
+                  <Input name="newDate" type="date" defaultValue={selectedPayment.paymentDate.slice(0, 10)} required />
+                </FormControl>
+              </FormItem>
+              <FormItem>
+                <FormLabel>Mandatory Correction Reason</FormLabel>
+                <FormControl>
+                  <textarea name="reason" required placeholder="Audit justification for financial adjustment..." className="block w-full rounded border p-2 mt-1" rows={3} />
+                </FormControl>
+              </FormItem>
               <div className="flex justify-end gap-2 border-t pt-3">
                 <Button variant="outline" type="button" onClick={() => setAdjustPaymentOpen(false)}>
                   Cancel

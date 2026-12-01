@@ -18,7 +18,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   const employeeId = Number(id);
   const employee = await db.employee.findUnique({
     where: { id: employeeId },
-    include: { department: true, section: true, designation: true, location: true, employmentType: true },
+    include: { department: true, section: true, designation: true, location: true, employmentType: true, user: { include: { team: true } } },
   });
   if (!employee) throw new HttpError(404, "Employee not found");
   await assertEmployeeIdInScope(user, employee.id);
@@ -46,6 +46,7 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
       fullName: employee.fullName,
       designation: employee.designation?.name ?? null,
       department: employee.department?.name ?? null,
+      team: employee.user?.team?.name ?? employee.department?.name ?? null,
       section: employee.section?.name ?? null,
       role: employee.employmentType?.name ?? null,
       location: employee.location?.name ?? null,

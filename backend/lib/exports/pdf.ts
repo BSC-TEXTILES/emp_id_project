@@ -1,6 +1,6 @@
 import { BRAND as BRAND_ASSETS } from "../brand";
 import { loadLogoPng } from "../brand-server";
-import { exportPhoto } from "./photo";
+import { exportPhoto, smartCropIdPhoto } from "./photo";
 import { PDFDocument, PDFFont, rgb, StandardFonts } from "pdf-lib";
 import QRCode from "qrcode";
 
@@ -490,6 +490,7 @@ export async function createEmployeeCardPdf(options: {
     fullName: string;
     designation: string | null;
     department?: string | null;
+    team?: string | null;
     section?: string | null;
     role?: string | null;
     location: string | null;
@@ -587,59 +588,68 @@ export async function createEmployeeCardPdf(options: {
       centered(front, initials, photoY + (photoH / 2) - 8, 20, bold, rgb(0.5, 0.6, 0.7));
     }
 
-    // Name & Official Designation below photo
-    const nameY = photoY - 12;
-    centered(front, options.employee.fullName, nameY, 10, bold, navy);
-    centered(front, options.employee.designation ?? options.employee.role ?? "Staff Member", nameY - 9, 6.8, bold, muted);
+    // Name pill (Navy blue banner matching reference) & Designation below photo
+    const pillW = w - 26;
+    const pillH = 15;
+    const pillX = (w - pillW) / 2;
+    const pillY = photoY - 19;
+    front.drawRectangle({
+      x: pillX,
+      y: pillY,
+      width: pillW,
+      height: pillH,
+      color: navy,
+      borderColor: navy,
+      borderWidth: 0,
+    });
+    centered(front, options.employee.fullName, pillY + 4.5, 8.5, bold, rgb(1, 1, 1));
+    centered(front, options.employee.designation ?? options.employee.role ?? "Staff Member", pillY - 8.5, 6.2, bold, muted);
 
     // Red accent divider line
-    front.drawLine({ start: { x: (w - 44) / 2, y: nameY - 14.5 }, end: { x: (w + 44) / 2, y: nameY - 14.5 }, thickness: 0.85, color: red });
+    front.drawLine({ start: { x: (w - 44) / 2, y: pillY - 13 }, end: { x: (w + 44) / 2, y: pillY - 13 }, thickness: 0.85, color: red });
 
-    // Key-Value Information: ID, Team, Location (with clean vector icons)
-    let metaY = nameY - 24;
+    // Key-Value Information: ID, Team, Section, Location (kept separate)
+    let metaY = pillY - 22;
     const iconX = 14, labelX = 24, valX = 56;
-    const rowStep = 10.5;
+    const rowStep = 9.5;
 
     // Row 1: ID
     front.drawSvgPath("M 1 0 L 7 0 L 7 8 L 1 8 Z M 3 2 L 5 2 L 5 3 L 3 3 Z", { x: iconX, y: metaY + 5.5, scale: 0.75, color: navy });
-    front.drawText("ID", { x: labelX, y: metaY, size: 6.5, font: bold, color: navy });
-    front.drawText(": " + options.employee.employeeCode, { x: valX, y: metaY, size: 6.5, font: bold, color: navy });
+    front.drawText("ID", { x: labelX, y: metaY, size: 6.2, font: bold, color: navy });
+    front.drawText(": " + options.employee.employeeCode, { x: valX, y: metaY, size: 6.2, font: bold, color: navy });
     metaY -= rowStep;
 
     // Row 2: Team
     front.drawSvgPath("M 4 2 A 1.5 1.5 0 1 1 3.9 2 Z M 1 7 C 1 5.5 7 5.5 7 7 Z", { x: iconX, y: metaY + 5.5, scale: 0.8, color: navy });
-    front.drawText("Team", { x: labelX, y: metaY, size: 6.2, font: bold, color: navy });
-    front.drawText(": " + truncate(options.employee.department || options.employee.role || "-", font, 6.2, 74), { x: valX, y: metaY, size: 6.2, font, color: navy });
+    front.drawText("Team", { x: labelX, y: metaY, size: 6, font: bold, color: navy });
+    front.drawText(": " + truncate(options.employee.team || options.employee.department || options.employee.role || "-", font, 6, 74), { x: valX, y: metaY, size: 6, font, color: navy });
     metaY -= rowStep;
 
-    // Row 3: Location
+    // Row 3: Section
+    front.drawSvgPath("M 1 1 L 7 1 L 7 3 L 1 3 Z M 1 5 L 7 5 L 7 7 L 1 7 Z", { x: iconX, y: metaY + 5.5, scale: 0.75, color: navy });
+    front.drawText("Section", { x: labelX, y: metaY, size: 6, font: bold, color: navy });
+    front.drawText(": " + truncate(options.employee.section || "-", font, 6, 74), { x: valX, y: metaY, size: 6, font, color: navy });
+    metaY -= rowStep;
+
+    // Row 4: Location
     front.drawSvgPath("M 4 0 C 2 0 1 1.5 1 3 C 1 5 4 8 4 8 C 4 8 7 5 7 3 C 7 1.5 6 0 4 0 Z", { x: iconX, y: metaY + 6, scale: 0.75, color: navy });
-    front.drawText("Location", { x: labelX, y: metaY, size: 6.2, font: bold, color: navy });
-    front.drawText(": " + truncate(options.employee.location || "Davanagere", font, 6.2, 74), { x: valX, y: metaY, size: 6.2, font, color: navy });
+    front.drawText("Location", { x: labelX, y: metaY, size: 6, font: bold, color: navy });
+    front.drawText(": " + truncate(options.employee.location || "Davanagere", font, 6, 74), { x: valX, y: metaY, size: 6, font, color: navy });
   }
 
   // =========================================================================
-  // BACK PAGE: PHONE & ADDRESS ABOVE QR CODE (CLEANLY SPACED BELOW LOGO)
+  // BACK PAGE: PHONE & ADDRESS ABOVE QR CODE + BOTTOM NAVY BANNER
   // =========================================================================
   if (back) {
     const maxTextW = w - 24;
     // Logo bottom is at h - 8 - logoH (~h - 45.5). Start well below it.
     let curY = h - 16 - logoH;
 
-    // Subtle divider below logo
-    back.drawLine({
-      start: { x: 24, y: curY + 6 },
-      end: { x: w - 24, y: curY + 6 },
-      thickness: 0.5,
-      color: borderLight,
-    });
-    curY -= 4;
-
-    // 1. Employee Phone
+    // 1. Employee Phone (above QR)
     centered(back, `Employee Phone: ${options.employee.mobile || "-"}`, curY, 6, bold, navy);
-    curY -= 10;
+    curY -= 9.5;
 
-    // 2. Employee Address
+    // 2. Employee Address (above QR)
     const addrText = `Employee Address: ${(options.employee.permanentAddress || "-").trim()}`;
     const addrWords = addrText.split(/\s+/);
     const addrLines: string[] = [];
@@ -657,25 +667,18 @@ export async function createEmployeeCardPdf(options: {
 
     for (const line of addrLines.slice(0, 3)) {
       centered(back, line, curY, 5.2, font, navy);
-      curY -= 7.2;
+      curY -= 7;
     }
 
     if (options.employee.emergencyContactPhone) {
-      curY -= 1.5;
-      centered(back, `Emergency: ${options.employee.emergencyContactPhone}`, curY, 5.5, bold, red);
-      curY -= 9;
+      curY -= 1;
+      centered(back, `Emergency: ${options.employee.emergencyContactPhone}`, curY, 5.2, bold, red);
+      curY -= 8;
     }
 
-    // 3. BSC + Locations
-    curY -= 3;
-    centered(back, "BSC", curY, 6.5, bold, navy);
-    curY -= 8;
-    centered(back, "Davanagere | Shivamogga | Belagavi", curY, 5, bold, muted);
-
-    // 4. QR Code centered in the lower section
-    const qrSize = 46;
-    const qrY = 28;
-    centered(back, "Scan to Verify", qrY + qrSize + 5, 4.8, bold, muted);
+    // 3. QR Code below Phone & Address (no horizontal red line)
+    const qrSize = 44;
+    const qrY = 54;
     back.drawRectangle({
       x: (w - qrSize) / 2 - 2.5,
       y: qrY - 2.5,
@@ -687,14 +690,22 @@ export async function createEmployeeCardPdf(options: {
     });
     back.drawImage(qr, { x: (w - qrSize) / 2, y: qrY, width: qrSize, height: qrSize });
 
-    // Bottom Navy Footer
-    centered(back, "BSC The Complete Family Store Since 1938", 11, 4.8, bold, navy);
+    // 4. BSC + Locations below QR Code
+    centered(back, "BSC", 42, 6.2, bold, navy);
+    centered(back, "Davanagere | Shivamogga | Belagavi", 34, 4.8, bold, muted);
+
+    // 5. Bottom Navy Blue Banner with Red Diagonal Corner Accent
+    back.drawRectangle({ x: 0, y: 0, width: w, height: 26, color: navy });
+    back.drawSvgPath("M 0 0 L 22 0 L 0 18 Z", { x: 0, y: 26, color: rgb(1, 1, 1) });
+    back.drawSvgPath("M 18 18 L 0 18 L 18 0 Z", { x: w - 18, y: 26, color: red });
+    centered(back, "BSC The Complete Family Store", 13.5, 5.6, bold, rgb(1, 1, 1));
+    centered(back, "Since 1938", 6.5, 5.2, font, rgb(1, 1, 1));
   }
 
   return doc.save();
 }
 
 async function embedPhoto(doc: PDFDocument, photo: Buffer) {
-  const { buffer, extension } = await exportPhoto(photo);
+  const { buffer, extension } = await smartCropIdPhoto(photo, 320, 370);
   return extension === "jpeg" ? doc.embedJpg(buffer) : doc.embedPng(buffer);
 }
