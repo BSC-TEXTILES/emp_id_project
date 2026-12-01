@@ -36,6 +36,17 @@ const CHARSET = "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci";
  * instead of querying tables that are still being created.
  */
 export function ensureDbSynced(): Promise<void> {
+  // The production build prerenders pages in a sandbox without database access,
+  // so connecting there only produced `connect EPERM 127.0.0.1:3306` for every
+  // generation worker. Schema sync belongs to the running server, not the build.
+  const building = process.env.NEXT_PHASE === "phase-production-build";
+  if (building || process.env.SKIP_DB_SETUP === "true") {
+    if (!building) {
+      console.log("[db] SKIP_DB_SETUP=true; skipping the startup schema sync and seed.");
+    }
+    syncPromise = Promise.resolve();
+    return syncPromise;
+  }
   if (!syncPromise) {
     syncPromise = syncDatabase().catch((error) => {
       // Allow a later request to retry after a transient database failure.

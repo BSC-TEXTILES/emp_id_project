@@ -74,8 +74,10 @@ Migrations are plain `.sql` files in `backend/database/migrations/`, applied in 
 - If the `users` table is missing, it applies the numbered SQL migrations.
 - If the `users` table is empty, it imports `database/seeds/seed-database.ts` and seeds roles, permissions, master data, catalogue and the two `SEED_*` accounts. `handler()` awaits the sync, so the first request waits for the schema and the seed instead of failing on missing tables.
 - Production seeding never uses the built-in demo passwords. A `SEED_*_PASSWORD` with 12+ characters is used when set; when it is missing and the account does not exist yet, a strong password is generated and printed once in the server log (`[seed] ... generated password: ...`). Sign in with it and change it in Settings.
-- Missing seed passwords only fail when `SEED_RESET_PASSWORDS=true` asks for an explicit reset of an existing account.
+- An existing account's password is replaced in two cases only: `SEED_RESET_PASSWORDS=true` (an explicit reset on this restart), or a `SEED_*_PASSWORD` with 12+ characters is configured while the account has never signed in (`lastLoginAt` is null). The second rule is the recovery path for a deployment whose generated password was never recorded — set the variable and restart. It stops applying after the first sign-in, so a live password is never overwritten by a stale environment variable.
+- A `SEED_*_PASSWORD` shorter than 12 characters is ignored and logged as `[seed] ... must be at least 12 characters`.
 - `SEED_RESET_PASSWORDS=true` resets the two seeded accounts to the `SEED_*` passwords (and clears lockouts) on every startup, so a locked-out deployment can be recovered by setting the env vars and restarting — no shell needed. Leave it unset/false otherwise. `SKIP_DB_SETUP=true` disables migrations and the startup seed entirely.
+- A stored hash that the verifier cannot read returns `503` with the reason in the server log, instead of a misleading `401 Invalid email or password`.
 - The login page's demo-credentials panel is opt-in via `SHOW_DEMO_LOGIN=true` and only lists passwords that still verify against the stored hash, so it cannot cause a `401`.
 
 ## Build

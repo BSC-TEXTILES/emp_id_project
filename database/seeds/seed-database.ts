@@ -218,7 +218,13 @@ export async function seedDatabase() {
       },
     ];
     for (const account of accounts) {
-      if (provided(account.value)) continue;
+      if (account.value && !provided(account.value)) {
+        // A password that is too short is ignored; say so instead of leaving
+        // the operator wondering why the login still fails.
+        console.warn(`[seed] ${account.name} must be at least 12 characters; ignoring it.`);
+      } else if (provided(account.value)) {
+        continue;
+      }
       if (resetting) {
         // A reset was asked for without a replacement password: keep the current
         // password instead of resetting the account to an unknown value. Accounts
@@ -435,7 +441,10 @@ export async function seedDatabase() {
     /** Only reset an existing account when its password was explicitly supplied. */
     allowReset: boolean;
   }) {
-    const existing = await db.user.findFirst({ where: { email: account.email }, select: { id: true } });
+    const existing = await db.user.findFirst({
+      where: { email: account.email },
+      select: { id: true, lastLoginAt: true },
+    });
     if (!existing) {
       const passwordHash = await hash(account.password, passwordCost);
       await db.user.create({
@@ -451,13 +460,26 @@ export async function seedDatabase() {
       return;
     }
 
-    if (account.allowReset && process.env.SEED_RESET_PASSWORDS === "true") {
+    // An existing password changes in two cases:
+    //  - SEED_RESET_PASSWORDS=true: an explicit reset on this restart;
+    //  - a SEED_*_PASSWORD is configured and the account has never signed in.
+    //    That is the "seeded with a generated password nobody recorded" case, so
+    //    setting the variable and restarting is enough to sign in. It stops
+    //    applying after the first sign-in, so a live password is never silently
+    //    overwritten by a stale environment variable.
+    const forceReset = process.env.SEED_RESET_PASSWORDS === "true";
+    const neverSignedIn = !existing.lastLoginAt;
+    if (account.allowReset && (forceReset || neverSignedIn)) {
       const passwordHash = await hash(account.password, passwordCost);
       await db.user.update({
         where: { id: existing.id },
         data: { passwordHash, failedLoginCount: 0, lockedUntil: null, passwordChangedAt: new Date() },
       });
-      console.log(`[seed] Reset password for ${account.email}`);
+      console.log(
+        forceReset
+          ? `[seed] Reset password for ${account.email} (SEED_RESET_PASSWORDS=true)`
+          : `[seed] Applied ${account.name} to ${account.email}; the account has not signed in yet`,
+      );
       return;
     }
 

@@ -65,11 +65,21 @@ export const POST = handler(async (req: NextRequest) => {
   // foreign format). Log it so the server log explains the 401 instead of it
   // looking like a wrong password.
   let valid = false;
+  let hashUsable = true;
   try {
     valid = await verify(user.passwordHash, password);
   } catch (error) {
+    hashUsable = false;
     console.error(
       `[auth/login] password verification failed for user ${user.id}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  // An unreadable hash is a server/database problem, not a wrong password: say so
+  // instead of hiding it behind a 401 that makes every attempt look identical.
+  if (!hashUsable) {
+    throw new HttpError(
+      503,
+      "Sign-in is unavailable: the stored password for this account cannot be verified. Ask the administrator to reset it; the server log has the details.",
     );
   }
   if (!valid) {
