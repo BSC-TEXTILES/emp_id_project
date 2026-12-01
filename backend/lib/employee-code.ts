@@ -139,7 +139,7 @@ export async function reserveManualEmployeeCode(
 
   // Pattern: PREFIX-LOC-SEQUENCE or PREFIXSEQUENCE
   const match = code.match(new RegExp(`^${prefix}-([A-Z]{2,5})-(\\d+)$`)) ||
-                code.match(new RegExp(`^${prefix}(\\d+)$`));
+    code.match(new RegExp(`^${prefix}(\\d+)$`));
 
   if (match) {
     const locCode = match.length === 3 ? match[1].toLowerCase() : "default";
