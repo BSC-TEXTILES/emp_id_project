@@ -153,7 +153,7 @@ export const GET = handler(async (req: NextRequest) => {
   let employeesWithMissingDocs = 0;
 
   for (const emp of employeesWithDocs) {
-    const distinctUploadedMandatory = new Set(emp.documents.map((d) => d.categoryId)).size;
+    const distinctUploadedMandatory = new Set(emp.documents.map((d: any) => d.categoryId)).size;
     if (mandatoryCount > 0 && distinctUploadedMandatory >= mandatoryCount) {
       employeesWithCompleteDocs++;
     } else {

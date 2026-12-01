@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "../database/types";
 import { HttpError } from "./http";
 import { getSettings, DEFAULT_LOCATION_MAP } from "./settings";
 

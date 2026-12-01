@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
 
 type SubsectionSeed = { name: string; nameKn: string };
 type SectionSeed = { name: string; nameKn: string; subsections: SubsectionSeed[] };

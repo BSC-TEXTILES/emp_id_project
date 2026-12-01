@@ -1,0 +1,68 @@
+import type { PoolOptions } from "mysql2/promise";
+
+export interface DatabaseConfig {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  database: string;
+  connectionLimit: number;
+  connectTimeout: number;
+}
+
+/**
+ * Resolves MySQL connection settings from DB_* environment variables,
+ * falling back to parsing DATABASE_URL if provided.
+ */
+export function getDatabaseConfig(): DatabaseConfig {
+  let host = process.env.DB_HOST?.trim() || "";
+  let port = Number(process.env.DB_PORT || 3306);
+  let user = process.env.DB_USER?.trim() || "";
+  let password = process.env.DB_PASSWORD ?? "";
+  let database = process.env.DB_NAME?.trim() || "";
+
+  const urlStr = process.env.DATABASE_URL?.trim();
+  if ((!host || !user || !database) && urlStr && urlStr.startsWith("mysql://")) {
+    try {
+      const parsed = new URL(urlStr);
+      if (!host) host = parsed.hostname || "localhost";
+      if (!process.env.DB_PORT && parsed.port) port = Number(parsed.port);
+      if (!user) user = decodeURIComponent(parsed.username || "");
+      if (!password && parsed.password) password = decodeURIComponent(parsed.password);
+      if (!database) database = parsed.pathname.replace(/^\//, "");
+    } catch {
+      // Ignore malformed URL; individual DB_* vars or defaults will be used
+    }
+  }
+
+  return {
+    host: host || "127.0.0.1",
+    port: Number.isFinite(port) && port > 0 ? port : 3306,
+    user: user || "root",
+    password,
+    database: database || "bsc_hrms",
+    connectionLimit: Math.max(2, Number(process.env.DB_CONNECTION_LIMIT || 10)),
+    connectTimeout: 10_000,
+  };
+}
+
+export function buildPoolOptions(): PoolOptions {
+  const cfg = getDatabaseConfig();
+  return {
+    host: cfg.host,
+    port: cfg.port,
+    user: cfg.user,
+    password: cfg.password,
+    database: cfg.database,
+    connectionLimit: cfg.connectionLimit,
+    connectTimeout: cfg.connectTimeout,
+    waitForConnections: true,
+    queueLimit: 0,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10_000,
+    charset: "utf8mb4",
+    timezone: "+00:00",
+    supportBigNumbers: true,
+    bigNumberStrings: false,
+  };
+}

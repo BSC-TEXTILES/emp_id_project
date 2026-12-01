@@ -323,7 +323,7 @@ export const GET = handler(async (req: NextRequest) => {
         employeeCode: r.employeeCode,
         fullName: r.fullName,
         photo: r.photoPath ? `photos/${r.employeeCode}.${ext}` : null,
-        documents: r.documents.map((d) => {
+        documents: r.documents.map((d: any) => {
           const catName = d.category?.name?.replace(/[^a-zA-Z0-9_-]/g, "_") || "doc";
           const cleanFileName = d.fileName ? d.fileName.replace(/[^a-zA-Z0-9._-]/g, "_") : `${d.id}.pdf`;
           return `documents/${r.employeeCode}/${catName}_${cleanFileName}`;

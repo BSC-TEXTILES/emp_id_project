@@ -1,14 +1,12 @@
-import { PrismaClient } from "@prisma/client";
+import { MysqlClient } from "../database/mysql-client";
+export { query, queryOne, execute, withTransaction, checkDatabaseHealth, closePool } from "../database/connection";
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForDb = globalThis as unknown as { mysqlDb?: MysqlClient };
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  });
+export const db = globalForDb.mysqlDb ?? new MysqlClient();
+export const prisma = db;
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+if (process.env.NODE_ENV !== "production") globalForDb.mysqlDb = db;
 
 let syncStarted = false;
 
@@ -171,7 +169,7 @@ export async function ensureDbSynced(): Promise<void> {
       });
       for (const role of roles) {
         const grants =
-          role.code === "SUPER_ADMIN" ? ALL_GRANTS : permissionKeysToGrants(role.permissions.map((p) => p.permission.key));
+          role.code === "SUPER_ADMIN" ? ALL_GRANTS : permissionKeysToGrants(role.permissions.map((p: any) => p.permission.key));
         if (grants.length) {
           await prisma.roleModuleAccess.createMany({ data: grants.map((grant) => ({ roleId: role.id, grant })), skipDuplicates: true });
         }

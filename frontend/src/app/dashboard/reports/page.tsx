@@ -19,6 +19,7 @@ import { GenerateQrButton } from "@/components/reports/generate-qr-button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { initials } from "@/lib/format";
+import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -311,9 +312,9 @@ export default async function ReportsPage({
                     <p className="font-semibold text-slate-800 mb-2">Document Checklist & Verification</p>
                     <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                       {categories.map((cat) => {
-                        const docs = selectedEmployee.documents.filter((d) => d.categoryId === cat.id);
-                        const isVerified = docs.some((d) => d.verificationStatus === "VERIFIED");
-                        const isPending = docs.some((d) => d.verificationStatus === "PENDING");
+                        const docs = selectedEmployee.documents.filter((d: EmployeeDocumentDbRow) => d.categoryId === cat.id);
+                        const isVerified = docs.some((d: EmployeeDocumentDbRow) => d.verificationStatus === "VERIFIED");
+                        const isPending = docs.some((d: EmployeeDocumentDbRow) => d.verificationStatus === "PENDING");
                         return (
                           <div key={cat.id} className="flex items-center justify-between border-b border-slate-50 pb-1">
                             <span className="text-slate-600 truncate mr-2">{cat.name}</span>

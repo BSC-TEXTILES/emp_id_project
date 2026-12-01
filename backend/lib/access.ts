@@ -25,10 +25,10 @@ export async function loadAccessInput(userId: number): Promise<EffectiveInput | 
   if (!user) return null;
   return {
     isSuperAdmin: user.role.code === SUPER_ADMIN,
-    role: user.role.moduleAccess.map((r) => r.grant),
-    teams: user.team?.isActive ? user.team.moduleAccess.map((t) => t.grant) : [],
-    userGrants: user.moduleAccess.filter((u) => u.effect === "GRANT").map((u) => u.grant),
-    userDenies: user.moduleAccess.filter((u) => u.effect === "DENY").map((u) => u.grant),
+    role: user.role.moduleAccess.map((r: any) => r.grant),
+    teams: user.team?.isActive ? user.team.moduleAccess.map((t: any) => t.grant) : [],
+    userGrants: user.moduleAccess.filter((u: any) => u.effect === "GRANT").map((u: any) => u.grant),
+    userDenies: user.moduleAccess.filter((u: any) => u.effect === "DENY").map((u: any) => u.grant),
   };
 }
 
@@ -104,7 +104,7 @@ export async function assertCanAssignRole(actor: Actor, roleId: number) {
   if (!role) throw new HttpError(422, "Select a valid role");
   if (actor.roleCode === SUPER_ADMIN) return role;
   if (role.code === SUPER_ADMIN) throw new HttpError(403, "Only a Super Admin can assign the Super Admin role");
-  assertCanDelegate(actor.grants, role.moduleAccess.map((m) => m.grant));
+  assertCanDelegate(actor.grants, role.moduleAccess.map((m: any) => m.grant));
   return role;
 }
 
@@ -112,5 +112,5 @@ export async function assertCanAssignRole(actor: Actor, roleId: number) {
 export async function assertCanAssignTeam(actor: Actor, teamId: number) {
   const team = await prisma.team.findUnique({ where: { id: teamId }, select: { moduleAccess: { select: { grant: true } } } });
   if (!team) throw new HttpError(422, "Select a valid team");
-  if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, team.moduleAccess.map((m) => m.grant));
+  if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, team.moduleAccess.map((m: any) => m.grant));
 }

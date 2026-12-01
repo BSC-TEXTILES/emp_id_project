@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { DbTypes as Prisma } from "../../database/types";
 import { z } from "zod";
 import { prisma } from "../../lib/db";
 import { can } from "../../lib/auth";
@@ -107,8 +107,8 @@ export const GET = handler(async req => {
     prisma.loan.count({where}),
   ]);
   const loans=rows.map(loan=>{
-    const schedule=loan.installments.map(row=>({number:row.number,dueDate:row.dueDate.toISOString().slice(0,10),principal:Number(row.principal),interest:Number(row.interest),due:Number(row.principal+row.interest)}));
-    const allocations=loan.installments.flatMap(row=>row.allocations.map(a=>({installment:row.number,principal:Number(a.principal),interest:Number(a.interest),amount:Number(a.principal+a.interest)})));
+    const schedule=loan.installments.map((row: any)=>({number:row.number,dueDate:row.dueDate.toISOString().slice(0,10),principal:Number(row.principal),interest:Number(row.interest),due:Number(row.principal+row.interest)}));
+    const allocations=loan.installments.flatMap((row: any)=>row.allocations.map((a: any)=>({installment:row.number,principal:Number(a.principal),interest:Number(a.interest),amount:Number(a.principal+a.interest)})));
     return {...loan,summary:loanSummary(schedule,allocations,today)};
   });
   return json(serializable({loans,total,page}));

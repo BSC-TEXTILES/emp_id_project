@@ -1,6 +1,6 @@
 import { importCellText, employeeMatches } from "../../lib/loans/import-validation";
 import ExcelJS from "exceljs";
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "../../database/types";
 import { prisma } from "../../lib/db";
 import { handler, requireApiUser, json, HttpError } from "../../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope } from "../../lib/scope";
@@ -168,15 +168,15 @@ export const GET = handler(async (req) => {
 
   // Sheet 1: Loan Summary
   const summaryRows = loans.map((l) => {
-    const schedule = l.installments.map((i) => ({
+    const schedule = l.installments.map((i: any) => ({
       number: i.number,
       dueDate: iso(i.dueDate),
       principal: Number(i.principal),
       interest: Number(i.interest),
       due: Number(i.principal + i.interest),
     }));
-    const allocations = l.installments.flatMap((i) =>
-      i.allocations.map((a) => ({
+    const allocations = l.installments.flatMap((i: any) =>
+      i.allocations.map((a: any) => ({
         installment: i.number,
         principal: Number(a.principal),
         interest: Number(a.interest),
@@ -217,7 +217,7 @@ export const GET = handler(async (req) => {
   // Sheet 2: Repayment History
   const historyRows = loans.flatMap((l) => {
     const empDisplay = formatEmployeeDisplay(l.employee.fullName, l.employee.employeeCode);
-    return l.repayments.map((r) => ({
+    return l.repayments.map((r: any) => ({
       ...employeeFields(l),
       "Loan ID": l.reference,
       "Employee Display": empDisplay,
@@ -236,8 +236,8 @@ export const GET = handler(async (req) => {
   // Sheet 3: Installment Schedule
   const scheduleRows = loans.flatMap((l) => {
     const empDisplay = formatEmployeeDisplay(l.employee.fullName, l.employee.employeeCode);
-    return l.installments.map((inst) => {
-      const paidPaise = inst.allocations.reduce((sum, a) => sum + Number(a.principal + a.interest), 0);
+    return l.installments.map((inst: any) => {
+      const paidPaise = inst.allocations.reduce((sum: any, a: any) => sum + Number(a.principal + a.interest), 0);
       return {
         ...employeeFields(l),
       "Loan ID": l.reference,
@@ -466,7 +466,7 @@ export const POST = handler(async (req) => {
         _sum: { amount: true },
       });
 
-      const remainingPrincipal = loan.principal - (paid._sum.amount ?? 0n) - (commit ? 0n : previewTotals.get(loan.id) ?? 0n);
+      const remainingPrincipal = BigInt(loan.principal) - BigInt(paid._sum.amount ?? 0) - (commit ? 0n : previewTotals.get(loan.id) ?? 0n);
       if (BigInt(amount) > remainingPrincipal) {
         throw new Error(`Recovery (₹${amount / 100}) exceeds outstanding balance (₹${Number(remainingPrincipal) / 100})`);
       }

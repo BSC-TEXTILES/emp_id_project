@@ -362,7 +362,7 @@ export async function deleteRegistration(params: { registrationId: number; actor
       },
     });
     if (!reg) throw new HttpError(404, "Registration not found or already deleted");
-    const files = [reg.photoPath, ...reg.documents.map((d) => d.filePath)];
+    const files = [reg.photoPath, ...reg.documents.map((d: any) => d.filePath)];
 
     try {
       await prisma.$transaction(async (tx) => {

@@ -5,7 +5,7 @@
  * Out-of-scope records answer 404, exactly like records that do not exist,
  * so an ID typed into a URL or API call reveals nothing.
  */
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "../database/types";
 import type { SessionUser } from "./auth";
 import { HttpError } from "./http";
 import {

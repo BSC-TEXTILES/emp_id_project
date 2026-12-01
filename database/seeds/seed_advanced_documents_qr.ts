@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import type { MysqlClient as PrismaClient } from "../../backend/database/mysql-client";
 import crypto from "node:crypto";
 
 const prisma = new PrismaClient();

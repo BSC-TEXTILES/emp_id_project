@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "@bsc/backend/database/types";
 import { sectionAccess } from "@bsc/backend/lib/sections";
 import { redirect } from "next/navigation";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";

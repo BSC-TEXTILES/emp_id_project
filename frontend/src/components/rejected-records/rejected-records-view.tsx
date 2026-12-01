@@ -104,8 +104,8 @@ export function RejectedRecordsView({
       setRestoreTarget(null);
       setRestoreReason("");
       router.refresh();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to restore record");
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "Failed to restore record");
     } finally {
       setRestoring(false);
     }
@@ -385,7 +385,7 @@ export function RejectedRecordsView({
                   <span className="font-semibold text-slate-900">{selectedRecord.fullName}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500">Father's Name:</span>{" "}
+                  <span className="text-slate-500">Father&apos;s Name:</span>{" "}
                   <span className="font-semibold text-slate-900">{selectedRecord.fatherName}</span>
                 </div>
                 <div>

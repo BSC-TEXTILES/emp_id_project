@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { DbTypes as Prisma } from "../../database/types";
 import { prisma } from "../db";
 import { HttpError } from "../http";
 import { allocatePayment, calendarDate, loanSummary, principalSchedule } from "./accounting";
@@ -215,7 +215,7 @@ export async function updateInstallmentSchedule(input: {
     if (!loan) throw new HttpError(404, "Loan not found");
 
     for (const item of input.installments) {
-      const inst = loan.installments.find(i => i.number === item.number);
+      const inst = loan.installments.find((i: any) => i.number === item.number);
       if (!inst) throw new HttpError(404, `Installment #${item.number} not found`);
       if (inst.allocations.length > 0) {
         throw new HttpError(409, `Installment #${item.number} already has settled payments and cannot be moved`);

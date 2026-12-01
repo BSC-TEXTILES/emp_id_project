@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
 import { UsersManager } from "@/components/users/users-manager";
+import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -59,8 +60,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
       <UsersManager
         users={users.map(({ _count, ...u }) => ({ ...u, lastLoginAt: u.lastLoginAt?.toISOString() ?? null, overrideCount: _count.moduleAccess }))}
-        roles={roles.map(({ moduleAccess, ...r }) => ({ ...r, grants: moduleAccess.map((m) => m.grant) }))}
-        teams={teams.map(({ moduleAccess, ...t }) => ({ ...t, grants: moduleAccess.map((m) => m.grant) }))}
+        roles={roles.map(({ moduleAccess, ...r }) => ({ ...r, grants: moduleAccess.map((m: ModuleAccessRow) => m.grant) }))}
+        teams={teams.map(({ moduleAccess, ...t }) => ({ ...t, grants: moduleAccess.map((m: ModuleAccessRow) => m.grant) }))}
         locations={locations}
         departments={departments}
         actor={{ id: user.id, roleCode: user.roleCode, grants: user.grants }}

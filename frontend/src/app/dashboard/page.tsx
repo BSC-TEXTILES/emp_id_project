@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "@bsc/backend/database/types";
 import {
   AlertCircle,
   CheckCircle2,

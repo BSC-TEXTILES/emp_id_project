@@ -110,10 +110,10 @@ export const GET=handler(async req=>{
   if(!document)throw new HttpError(404,'Document not found');
 
   if(historyRequested) {
-    const uploaderIds = [...new Set(document.versions.map(v => v.uploadedById))];
+    const uploaderIds = [...new Set(document.versions.map((v: any) => v.uploadedById))];
     const uploaders = await prisma.user.findMany({ where: { id: { in: uploaderIds } }, select: { id: true, name: true, role: { select: { code: true } } } });
     const uploaderMap = new Map(uploaders.map(u => [u.id, { name: u.name, roleCode: u.role?.code ?? "USER" }]));
-    const versionHistory = document.versions.map(v => ({
+    const versionHistory = document.versions.map((v: any) => ({
       version: v.version,
       size: v.size,
       mimeType: v.mimeType,
@@ -126,7 +126,7 @@ export const GET=handler(async req=>{
 
   const versionParam=req.nextUrl.searchParams.get('version');
   if(!managed && versionParam && positive.parse(versionParam)!==document.versions[0]?.version) throw new HttpError(403,'Historical document versions require HR access');
-  const version=versionParam?document.versions.find(v=>v.version===positive.parse(versionParam)):document.versions[0];
+  const version=versionParam?document.versions.find((v: any)=>v.version===positive.parse(versionParam)):document.versions[0];
   if(!version)throw new HttpError(404,'Version not found');
   const {buffer}=await readStoredFile(version.path);
   const isDownload = req.nextUrl.searchParams.get('download')==='1';

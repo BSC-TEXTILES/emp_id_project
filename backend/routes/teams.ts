@@ -28,7 +28,7 @@ export async function listTeams() {
       },
     },
   });
-  return teams.map((t) => ({ ...t, grants: t.moduleAccess.map((m) => m.grant), moduleAccess: undefined }));
+  return teams.map((t) => ({ ...t, grants: t.moduleAccess.map((m: any) => m.grant), moduleAccess: undefined }));
 }
 
 export const GET = handler(async () => {

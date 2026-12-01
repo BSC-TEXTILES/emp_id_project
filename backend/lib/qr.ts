@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import type { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "../database/types";
 import { prisma } from "./db";
 import { randomToken } from "./crypto";
 import { HttpError } from "./http";

@@ -1,6 +1,6 @@
 import { narrow, registrationWhereFor } from "../lib/scope";
 import { NextRequest } from "next/server";
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "../database/types";
 import { prisma } from "../lib/db";
 import { handler, json, HttpError, requireApiUser, clientIp } from "../lib/http";
 import { registrationSchema } from "../lib/validation";

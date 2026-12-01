@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "../../database/types";
 import { z } from "zod";
 import { prisma } from "../../lib/db";
 import { can } from "../../lib/auth";
@@ -84,22 +84,22 @@ export const GET = handler(async (req) => {
         principal: Number(l.principal),
         status: l.status,
         disbursementDate: l.disbursementDate?.toISOString().slice(0, 10) ?? null,
-        schedule: l.installments.map((i) => ({
+        schedule: l.installments.map((i: any) => ({
           number: i.number,
           dueDate: i.dueDate.toISOString().slice(0, 10),
           principal: Number(i.principal),
           interest: Number(i.interest),
           due: Number(i.principal + i.interest),
         })),
-        allocations: l.installments.flatMap((i) =>
-          i.allocations.map((a) => ({
+        allocations: l.installments.flatMap((i: any) =>
+          i.allocations.map((a: any) => ({
             installment: i.number,
             principal: Number(a.principal),
             interest: Number(a.interest),
             amount: Number(a.principal + a.interest),
           })),
         ),
-        repayments: l.repayments.map((r) => ({
+        repayments: l.repayments.map((r: any) => ({
           amount: Number(r.amount),
           date: r.paymentDate.toISOString().slice(0, 10),
           reference: r.reference,

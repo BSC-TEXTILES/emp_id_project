@@ -1,0 +1,125 @@
+import mysql, {
+  type Pool,
+  type PoolConnection,
+  type ResultSetHeader,
+  type RowDataPacket,
+} from "mysql2/promise";
+import { buildPoolOptions } from "../config/database";
+
+const globalForMysql = globalThis as unknown as {
+  mysqlPool?: Pool;
+  shutdownHookRegistered?: boolean;
+};
+
+/**
+ * Returns the singleton mysql2/promise connection pool.
+ */
+export function getPool(): Pool {
+  if (!globalForMysql.mysqlPool) {
+    globalForMysql.mysqlPool = mysql.createPool(buildPoolOptions());
+    if (!globalForMysql.shutdownHookRegistered && typeof process !== "undefined") {
+      globalForMysql.shutdownHookRegistered = true;
+      const shutdown = async () => {
+        await closePool().catch(() => undefined);
+      };
+      process.once("SIGTERM", shutdown);
+      process.once("SIGINT", shutdown);
+    }
+  }
+  return globalForMysql.mysqlPool;
+}
+
+export const pool = new Proxy({} as Pool, {
+  get(_target, prop) {
+    const instance = getPool();
+    const value = (instance as unknown as Record<string | symbol, unknown>)[prop];
+    return typeof value === "function" ? value.bind(instance) : value;
+  },
+});
+
+export type QueryExecutor = Pick<PoolConnection, "query" | "execute">;
+
+/**
+ * Runs a parameterized SELECT query and returns typed rows.
+ */
+export async function query<T extends RowDataPacket[] | Record<string, unknown>[] = RowDataPacket[]>(
+  sql: string,
+  params: unknown[] = [],
+  conn?: QueryExecutor,
+): Promise<T> {
+  const executor = conn ?? getPool();
+  const [rows] = await executor.query<RowDataPacket[]>(sql, params);
+  return rows as unknown as T;
+}
+
+/**
+ * Runs a parameterized SELECT query and returns the first row or null.
+ */
+export async function queryOne<T = RowDataPacket>(
+  sql: string,
+  params: unknown[] = [],
+  conn?: QueryExecutor,
+): Promise<T | null> {
+  const rows = await query<RowDataPacket[]>(sql, params, conn);
+  return (rows[0] as unknown as T) ?? null;
+}
+
+/**
+ * Runs a parameterized INSERT / UPDATE / DELETE / DDL statement.
+ */
+export async function execute(
+  sql: string,
+  params: unknown[] = [],
+  conn?: QueryExecutor,
+): Promise<ResultSetHeader> {
+  const executor = conn ?? getPool();
+  const [result] = await executor.query<ResultSetHeader>(sql, params);
+  return result;
+}
+
+/**
+ * Executes a callback inside a MySQL transaction with automatic commit/rollback
+ * and guaranteed connection release.
+ */
+export async function withTransaction<T>(fn: (conn: PoolConnection) => Promise<T>): Promise<T> {
+  const conn = await getPool().getConnection();
+  try {
+    await conn.beginTransaction();
+    const result = await fn(conn);
+    await conn.commit();
+    return result;
+  } catch (error) {
+    await conn.rollback().catch(() => undefined);
+    throw error;
+  } finally {
+    conn.release();
+  }
+}
+
+/**
+ * Verifies MySQL connectivity and returns latency in milliseconds.
+ */
+export async function checkDatabaseHealth(): Promise<{ ok: boolean; latencyMs: number; error?: string }> {
+  const start = Date.now();
+  try {
+    await query("SELECT 1 AS ok");
+    return { ok: true, latencyMs: Date.now() - start };
+  } catch (error) {
+    return {
+      ok: false,
+      latencyMs: Date.now() - start,
+      error: error instanceof Error ? error.message : "Database health check failed",
+    };
+  }
+}
+
+/**
+ * Gracefully closes the MySQL connection pool.
+ */
+export async function closePool(): Promise<void> {
+  if (globalForMysql.mysqlPool) {
+    const current = globalForMysql.mysqlPool;
+    globalForMysql.mysqlPool = undefined;
+    await current.end();
+  }
+}

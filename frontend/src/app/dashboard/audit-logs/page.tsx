@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "@bsc/backend/database/types";
 import { requirePageUser } from "@bsc/backend/lib/auth";
 import { prisma } from "@bsc/backend/lib/db";
 import { formatDateTime } from "@bsc/backend/lib/format";

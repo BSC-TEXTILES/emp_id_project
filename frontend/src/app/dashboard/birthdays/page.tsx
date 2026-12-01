@@ -6,7 +6,7 @@ import { formatDate, initials } from "@bsc/backend/lib/format";
 import { BirthdayList } from "@/components/dashboard/birthday-list";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "@bsc/backend/database/types";
 
 export const dynamic = "force-dynamic";
 

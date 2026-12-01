@@ -11,7 +11,7 @@
  *        OWN          only the employee record linked to the login
  * Super Admin is never restricted. An unknown scope value fails closed (OWN).
  */
-import type { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "../database/types";
 
 export const DATA_SCOPES = ["ALL", "DEPARTMENTS", "SELECTED", "OWN"] as const;
 export type DataScope = (typeof DATA_SCOPES)[number];

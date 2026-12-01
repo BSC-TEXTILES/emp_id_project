@@ -191,10 +191,10 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const isSuperAdmin = u.role.code === "SUPER_ADMIN";
   const grants = resolveGrants({
     isSuperAdmin,
-    role: u.role.moduleAccess.map((r) => r.grant),
-    teams: u.team?.isActive ? u.team.moduleAccess.map((t) => t.grant) : [],
-    userGrants: u.moduleAccess.filter((m) => m.effect === "GRANT").map((m) => m.grant),
-    userDenies: u.moduleAccess.filter((m) => m.effect === "DENY").map((m) => m.grant),
+    role: u.role.moduleAccess.map((r: any) => r.grant),
+    teams: u.team?.isActive ? u.team.moduleAccess.map((t: any) => t.grant) : [],
+    userGrants: u.moduleAccess.filter((m: any) => m.effect === "GRANT").map((m: any) => m.grant),
+    userDenies: u.moduleAccess.filter((m: any) => m.effect === "DENY").map((m: any) => m.grant),
   });
 
   const scope = resolveDataScope({

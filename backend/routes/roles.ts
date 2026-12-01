@@ -23,7 +23,7 @@ export async function listRoles() {
       users: { select: { id: true, name: true, email: true, status: true }, orderBy: { name: "asc" } },
     },
   });
-  return roles.map((r) => ({ ...r, grants: r.moduleAccess.map((m) => m.grant), moduleAccess: undefined }));
+  return roles.map((r) => ({ ...r, grants: r.moduleAccess.map((m: any) => m.grant), moduleAccess: undefined }));
 }
 
 export const GET = handler(async () => {
@@ -41,7 +41,7 @@ export const POST = handler(async (req: NextRequest) => {
   if (body.copyFromId) {
     const source = await prisma.role.findUnique({ where: { id: Number(body.copyFromId) }, select: { moduleAccess: { select: { grant: true } } } });
     if (!source) throw new HttpError(404, "Role to copy was not found");
-    grants = source.moduleAccess.map((m) => m.grant);
+    grants = source.moduleAccess.map((m: any) => m.grant);
   }
   if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, grants);
 

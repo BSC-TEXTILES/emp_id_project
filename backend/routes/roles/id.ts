@@ -19,14 +19,14 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     throw new HttpError(409, "A role with this name already exists");
   }
 
-  const before = role.moduleAccess.map((m) => m.grant);
+  const before = role.moduleAccess.map((m: any) => m.grant);
   let added: string[] = [];
   let removed: string[] = [];
   const ops = [];
   if (body.grants !== undefined) {
     const grants = cleanGrants(body.grants);
     added = grants.filter((g) => !before.includes(g));
-    removed = before.filter((g) => !grants.includes(g));
+    removed = before.filter((g: any) => !grants.includes(g));
     if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, added);
     ops.push(
       prisma.roleModuleAccess.deleteMany({ where: { roleId: role.id } }),

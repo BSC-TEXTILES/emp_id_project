@@ -49,7 +49,7 @@ type AnalyticsData = {
 const STAT_CONFIG: {
   key: keyof AnalyticsData["totals"];
   label: string;
-  icon: any;
+  icon: React.ElementType;
   color: string;
   isCurrency: boolean;
 }[] = [

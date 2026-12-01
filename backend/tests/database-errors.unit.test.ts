@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { databaseUnavailable } from "../lib/database-errors";
+
 describe("database outage classification", () => {
- it.each(["P1000", "P1001", "P1010", "P2024"])("recognizes %s", code => expect(databaseUnavailable({code})).toBe(true));
- it("recognizes initialization errors without leaking their message", () => expect(databaseUnavailable({name:"PrismaClientInitializationError",message:"private connection details"})).toBe(true));
- it("does not classify validation, duplicate or programming errors as outages", () => {
-  expect(databaseUnavailable({code:"P2002"})).toBe(false);
-  expect(databaseUnavailable(new TypeError("bad field"))).toBe(false);
-  expect(databaseUnavailable(null)).toBe(false);
- });
+  it.each([
+    "ECONNREFUSED",
+    "ETIMEDOUT",
+    "ER_ACCESS_DENIED_ERROR",
+    "ER_BAD_DB_ERROR",
+    "PROTOCOL_CONNECTION_LOST",
+  ])("recognizes %s", (code) => {
+    expect(databaseUnavailable({ code })).toBe(true);
+  });
+
+  it("does not classify duplicate key or validation errors as outages", () => {
+    expect(databaseUnavailable({ code: "ER_DUP_ENTRY" })).toBe(false);
+    expect(databaseUnavailable(new Error("Invalid input"))).toBe(false);
+  });
 });

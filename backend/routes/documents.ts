@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireSection } from "../lib/section-guard";
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "../database/types";
 import { prisma } from "../lib/db";
 import { handler, json, requireApiUser } from "../lib/http";
 import { employeeWhereFor } from "../lib/scope";

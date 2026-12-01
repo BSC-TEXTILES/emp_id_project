@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { Prisma } from "@prisma/client";
+import { DbTypes as Prisma } from "../../database/types";
 import { z } from "zod";
 import { prisma } from "../../lib/db";
 import { handler, json, parseJson, requireApiUser, HttpError, clientIp } from "../../lib/http";
@@ -46,10 +46,11 @@ function assertEntity(value: string): Entity {
 }
 
 function prismaMessage(error: unknown): never {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2002") throw new HttpError(409, "A record with this name already exists at this level.");
-    if (error.code === "P2003") throw new HttpError(409, "This record is referenced by other data and cannot be removed.");
-    if (error.code === "P2025") throw new HttpError(404, "Record not found");
+  if (error && typeof error === "object" && "code" in error) {
+    const code = (error as { code?: string }).code;
+    if (code === "ER_DUP_ENTRY" || code === "P2002") throw new HttpError(409, "A record with this name already exists at this level.");
+    if (code === "ER_ROW_IS_REFERENCED_2" || code === "ER_ROW_IS_REFERENCED" || code === "P2003") throw new HttpError(409, "This record is referenced by other data and cannot be removed.");
+    if (code === "P2025") throw new HttpError(404, "Record not found");
   }
   throw error;
 }
@@ -325,7 +326,7 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
       });
       if (!department) throw new HttpError(404, "Department not found");
       name = department.name;
-      const sectionIds = department.sections.map((s) => s.id);
+      const sectionIds = department.sections.map((s: any) => s.id);
       const nested = await childUsage(sectionIds);
       const c = department._count;
       assertUnused(name, {

@@ -1,0 +1,2728 @@
+{
+  "Role": {
+    "table": "roles",
+    "pk": "id",
+    "fields": [
+      "id",
+      "code",
+      "name",
+      "description",
+      "isSystem",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isSystem"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "permissions",
+        "target": "RolePermission",
+        "kind": "hasMany"
+      },
+      {
+        "field": "moduleAccess",
+        "target": "RoleModuleAccess",
+        "kind": "hasMany"
+      },
+      {
+        "field": "users",
+        "target": "User",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "Permission": {
+    "table": "permissions",
+    "pk": "id",
+    "fields": [
+      "id",
+      "key",
+      "label",
+      "category"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "rolePermission",
+        "target": "RolePermission",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "RolePermission": {
+    "table": "role_permissions",
+    "pk": "id",
+    "fields": [
+      "roleId",
+      "permissionId"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "role",
+        "target": "Role",
+        "kind": "belongsTo",
+        "fk": "roleId",
+        "ref": "id"
+      },
+      {
+        "field": "permission",
+        "target": "Permission",
+        "kind": "belongsTo",
+        "fk": "permissionId",
+        "ref": "id"
+      }
+    ]
+  },
+  "User": {
+    "table": "users",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "email",
+      "passwordHash",
+      "phone",
+      "roleId",
+      "locationId",
+      "language",
+      "lastLoginAt",
+      "passwordChangedAt",
+      "failedLoginCount",
+      "lockedUntil",
+      "teamId",
+      "departmentId",
+      "reportingManagerId",
+      "dataScope",
+      "createdAt",
+      "updatedAt",
+      "createdById",
+      "employeeId"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "status",
+        "target": "UserStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "team",
+        "target": "Team",
+        "kind": "belongsTo",
+        "fk": "teamId",
+        "ref": "id"
+      },
+      {
+        "field": "managedTeams",
+        "target": "Team",
+        "kind": "hasMany"
+      },
+      {
+        "field": "department",
+        "target": "Department",
+        "kind": "belongsTo",
+        "fk": "departmentId",
+        "ref": "id"
+      },
+      {
+        "field": "reportingManager",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "reportingManagerId",
+        "ref": "id"
+      },
+      {
+        "field": "directReports",
+        "target": "User",
+        "kind": "hasMany"
+      },
+      {
+        "field": "moduleAccess",
+        "target": "UserModuleAccess",
+        "kind": "hasMany"
+      },
+      {
+        "field": "dataScopes",
+        "target": "UserDataScope",
+        "kind": "hasMany"
+      },
+      {
+        "field": "role",
+        "target": "Role",
+        "kind": "belongsTo",
+        "fk": "roleId",
+        "ref": "id"
+      },
+      {
+        "field": "location",
+        "target": "Location",
+        "kind": "belongsTo",
+        "fk": "locationId",
+        "ref": "id"
+      },
+      {
+        "field": "sessions",
+        "target": "Session",
+        "kind": "hasMany"
+      },
+      {
+        "field": "loginActivities",
+        "target": "LoginActivity",
+        "kind": "hasMany"
+      },
+      {
+        "field": "uploads",
+        "target": "EmployeeDocument",
+        "kind": "hasMany"
+      },
+      {
+        "field": "photoUploads",
+        "target": "EmployeePhoto",
+        "kind": "hasMany"
+      },
+      {
+        "field": "verifiedDocuments",
+        "target": "EmployeeDocument",
+        "kind": "hasMany"
+      },
+      {
+        "field": "reviewedRegs",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      },
+      {
+        "field": "createdEmployees",
+        "target": "Employee",
+        "kind": "hasMany"
+      },
+      {
+        "field": "createdQrTokens",
+        "target": "EmployeeQrToken",
+        "kind": "hasMany"
+      },
+      {
+        "field": "activityLogs",
+        "target": "EmployeeActivityLog",
+        "kind": "hasMany"
+      },
+      {
+        "field": "auditLogs",
+        "target": "AuditLog",
+        "kind": "hasMany"
+      },
+      {
+        "field": "notifications",
+        "target": "Notification",
+        "kind": "hasMany"
+      },
+      {
+        "field": "assignmentChanges",
+        "target": "DepartmentAssignmentHistory",
+        "kind": "hasMany"
+      },
+      {
+        "field": "createdUsers",
+        "target": "User",
+        "kind": "hasMany"
+      },
+      {
+        "field": "creator",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "createdById",
+        "ref": "id"
+      },
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "verifiedPfDetails",
+        "target": "EmployeePfDetail",
+        "kind": "hasMany"
+      },
+      {
+        "field": "verifiedEsiDetails",
+        "target": "EmployeeEsiDetail",
+        "kind": "hasMany"
+      },
+      {
+        "field": "verifiedBankDetails",
+        "target": "EmployeeBankDetail",
+        "kind": "hasMany"
+      },
+      {
+        "field": "convertedApplications",
+        "target": "JobApplication",
+        "kind": "hasMany"
+      },
+      {
+        "field": "documentVerifications",
+        "target": "DocumentVerificationHistory",
+        "kind": "hasMany"
+      },
+      {
+        "field": "leaveApprovals",
+        "target": "LeaveRequest",
+        "kind": "hasMany"
+      },
+      {
+        "field": "processedPayrolls",
+        "target": "PayrollRun",
+        "kind": "hasMany"
+      },
+      {
+        "field": "approvedPayrolls",
+        "target": "PayrollRun",
+        "kind": "hasMany"
+      },
+      {
+        "field": "birthdayWishes",
+        "target": "BirthdayWish",
+        "kind": "hasMany"
+      },
+      {
+        "field": "notificationSetting",
+        "target": "NotificationSetting",
+        "kind": "hasOne"
+      }
+    ]
+  },
+  "Team": {
+    "table": "teams",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "description",
+      "managerId",
+      "isActive",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "manager",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "managerId",
+        "ref": "id"
+      },
+      {
+        "field": "members",
+        "target": "User",
+        "kind": "hasMany"
+      },
+      {
+        "field": "moduleAccess",
+        "target": "TeamModuleAccess",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "RoleModuleAccess": {
+    "table": "role_module_access",
+    "pk": "id",
+    "fields": [
+      "roleId",
+      "grant"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "role",
+        "target": "Role",
+        "kind": "belongsTo",
+        "fk": "roleId",
+        "ref": "id"
+      }
+    ]
+  },
+  "TeamModuleAccess": {
+    "table": "team_module_access",
+    "pk": "id",
+    "fields": [
+      "teamId",
+      "grant"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "team",
+        "target": "Team",
+        "kind": "belongsTo",
+        "fk": "teamId",
+        "ref": "id"
+      }
+    ]
+  },
+  "UserModuleAccess": {
+    "table": "user_module_access",
+    "pk": "id",
+    "fields": [
+      "userId",
+      "grant",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "effect",
+        "target": "AccessEffect",
+        "kind": "hasOne"
+      },
+      {
+        "field": "user",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "userId",
+        "ref": "id"
+      }
+    ]
+  },
+  "UserDataScope": {
+    "table": "user_data_scopes",
+    "pk": "id",
+    "fields": [
+      "userId",
+      "kind",
+      "refId",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "user",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "userId",
+        "ref": "id"
+      }
+    ]
+  },
+  "Session": {
+    "table": "sessions",
+    "pk": "id",
+    "fields": [
+      "id",
+      "tokenHash",
+      "userId",
+      "expiresAt",
+      "lastSeenAt",
+      "ip",
+      "userAgent",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "user",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "userId",
+        "ref": "id"
+      },
+      {
+        "field": "refreshTokens",
+        "target": "RefreshToken",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "RefreshToken": {
+    "table": "refresh_tokens",
+    "pk": "id",
+    "fields": [
+      "id",
+      "tokenHash",
+      "familyId",
+      "sessionId",
+      "userId",
+      "used",
+      "revoked",
+      "createdAt",
+      "lastSeenAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "used",
+      "revoked"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "session",
+        "target": "Session",
+        "kind": "belongsTo",
+        "fk": "sessionId",
+        "ref": "id"
+      }
+    ]
+  },
+  "LoginActivity": {
+    "table": "login_activities",
+    "pk": "id",
+    "fields": [
+      "id",
+      "userId",
+      "email",
+      "success",
+      "ip",
+      "userAgent",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "success"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "user",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "userId",
+        "ref": "id"
+      }
+    ]
+  },
+  "Location": {
+    "table": "locations",
+    "pk": "id",
+    "fields": [
+      "id",
+      "code",
+      "name",
+      "nameKn",
+      "address",
+      "phone",
+      "email",
+      "gstin",
+      "isActive",
+      "isStore",
+      "sortOrder",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive",
+      "isStore"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employees",
+        "target": "Employee",
+        "kind": "hasMany"
+      },
+      {
+        "field": "users",
+        "target": "User",
+        "kind": "hasMany"
+      },
+      {
+        "field": "registrations",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      },
+      {
+        "field": "floors",
+        "target": "Floor",
+        "kind": "hasMany"
+      },
+      {
+        "field": "departments",
+        "target": "Department",
+        "kind": "hasMany"
+      },
+      {
+        "field": "jobApplications",
+        "target": "JobApplication",
+        "kind": "hasMany"
+      },
+      {
+        "field": "assets",
+        "target": "Asset",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "Floor": {
+    "table": "floors",
+    "pk": "id",
+    "fields": [
+      "id",
+      "locationId",
+      "name",
+      "nameKn",
+      "sortOrder",
+      "isActive",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "location",
+        "target": "Location",
+        "kind": "belongsTo",
+        "fk": "locationId",
+        "ref": "id"
+      },
+      {
+        "field": "employees",
+        "target": "Employee",
+        "kind": "hasMany"
+      },
+      {
+        "field": "registrations",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      },
+      {
+        "field": "departments",
+        "target": "Department",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "Department": {
+    "table": "departments",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "nameKn",
+      "code",
+      "storeId",
+      "floorId",
+      "isActive",
+      "sortOrder",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "sections",
+        "target": "EmployeeSection",
+        "kind": "hasMany"
+      },
+      {
+        "field": "employees",
+        "target": "Employee",
+        "kind": "hasMany"
+      },
+      {
+        "field": "registrations",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      },
+      {
+        "field": "reportingManagers",
+        "target": "ReportingManager",
+        "kind": "hasMany"
+      },
+      {
+        "field": "store",
+        "target": "Location",
+        "kind": "belongsTo",
+        "fk": "storeId",
+        "ref": "id"
+      },
+      {
+        "field": "floor",
+        "target": "Floor",
+        "kind": "belongsTo",
+        "fk": "floorId",
+        "ref": "id"
+      },
+      {
+        "field": "assignments",
+        "target": "EmployeeDepartmentAssignment",
+        "kind": "hasMany"
+      },
+      {
+        "field": "historyFrom",
+        "target": "DepartmentAssignmentHistory",
+        "kind": "hasMany"
+      },
+      {
+        "field": "historyTo",
+        "target": "DepartmentAssignmentHistory",
+        "kind": "hasMany"
+      },
+      {
+        "field": "users",
+        "target": "User",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "EmployeeSection": {
+    "table": "employee_sections",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "nameKn",
+      "departmentId",
+      "isActive",
+      "sortOrder",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "department",
+        "target": "Department",
+        "kind": "belongsTo",
+        "fk": "departmentId",
+        "ref": "id"
+      },
+      {
+        "field": "subsections",
+        "target": "Subsection",
+        "kind": "hasMany"
+      },
+      {
+        "field": "employees",
+        "target": "Employee",
+        "kind": "hasMany"
+      },
+      {
+        "field": "registrations",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "Subsection": {
+    "table": "subsections",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "nameKn",
+      "sectionId",
+      "isActive",
+      "sortOrder",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "section",
+        "target": "EmployeeSection",
+        "kind": "belongsTo",
+        "fk": "sectionId",
+        "ref": "id"
+      },
+      {
+        "field": "employees",
+        "target": "Employee",
+        "kind": "hasMany"
+      },
+      {
+        "field": "registrations",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "Designation": {
+    "table": "designations",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "nameKn",
+      "code",
+      "isActive",
+      "sortOrder",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employees",
+        "target": "Employee",
+        "kind": "hasMany"
+      },
+      {
+        "field": "registrations",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "EmploymentType": {
+    "table": "employment_types",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "nameKn",
+      "code",
+      "isActive",
+      "sortOrder",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employees",
+        "target": "Employee",
+        "kind": "hasMany"
+      },
+      {
+        "field": "registrations",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "ReportingManager": {
+    "table": "reporting_managers",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "nameKn",
+      "mobile",
+      "email",
+      "departmentId",
+      "isActive",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employees",
+        "target": "Employee",
+        "kind": "hasMany"
+      },
+      {
+        "field": "registrations",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      },
+      {
+        "field": "department",
+        "target": "Department",
+        "kind": "belongsTo",
+        "fk": "departmentId",
+        "ref": "id"
+      }
+    ]
+  },
+  "EmployeeStatus": {
+    "table": "employee_statuses",
+    "pk": "code",
+    "fields": [
+      "code",
+      "name",
+      "nameKn",
+      "color",
+      "isActive",
+      "sortOrder"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employees",
+        "target": "Employee",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "RegistrationStatus": {
+    "table": "registration_statuses",
+    "pk": "code",
+    "fields": [
+      "code",
+      "name",
+      "nameKn",
+      "color",
+      "isActive",
+      "sortOrder"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "registrations",
+        "target": "EmployeeRegistration",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "DocumentCategory": {
+    "table": "document_categories",
+    "pk": "id",
+    "fields": [
+      "id",
+      "group",
+      "name",
+      "nameKn",
+      "code",
+      "description",
+      "isMandatory",
+      "isActive",
+      "sortOrder",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isMandatory",
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "documents",
+        "target": "EmployeeDocument",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "EmployeeRegistration": {
+    "table": "employee_registrations",
+    "pk": "id",
+    "fields": [
+      "id",
+      "referenceNo",
+      "fullName",
+      "fatherName",
+      "motherName",
+      "dateOfBirth",
+      "mobile",
+      "altMobile",
+      "email",
+      "bloodGroup",
+      "currentAddress",
+      "permanentAddress",
+      "state",
+      "district",
+      "pincode",
+      "photoPath",
+      "presentHouse",
+      "presentStreet",
+      "presentArea",
+      "presentVillage",
+      "presentCity",
+      "presentDistrict",
+      "presentState",
+      "presentPincode",
+      "presentCountry",
+      "presentLatitude",
+      "presentLongitude",
+      "presentPlaceId",
+      "sameAsPermanent",
+      "permanentHouse",
+      "permanentStreet",
+      "permanentArea",
+      "permanentVillage",
+      "permanentCity",
+      "permanentDistrict",
+      "permanentState",
+      "permanentPincode",
+      "permanentCountry",
+      "permanentLatitude",
+      "permanentLongitude",
+      "permanentPlaceId",
+      "departmentId",
+      "sectionId",
+      "subsectionId",
+      "floorId",
+      "designationId",
+      "locationId",
+      "employmentTypeId",
+      "reportingManagerId",
+      "joiningDate",
+      "assignedFloor",
+      "requestedEmployeeCode",
+      "highestQualification",
+      "educationDetails",
+      "previousCompany",
+      "previousExperience",
+      "totalExperience",
+      "skills",
+      "certifications",
+      "otherInformation",
+      "emergencyContactName",
+      "emergencyContactPhone",
+      "emergencyContactRelation",
+      "bankName",
+      "accountHolderName",
+      "accountNumber",
+      "ifscCode",
+      "branch",
+      "aadhaarNumber",
+      "panNumber",
+      "statusCode",
+      "hrRemarks",
+      "submittedIp",
+      "reviewedById",
+      "reviewedAt",
+      "approvedEmployeeId",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "sameAsPermanent"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "gender",
+        "target": "Gender",
+        "kind": "hasOne"
+      },
+      {
+        "field": "maritalStatus",
+        "target": "MaritalStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "status",
+        "target": "RegistrationStatus",
+        "kind": "belongsTo",
+        "fk": "statusCode",
+        "ref": "code"
+      },
+      {
+        "field": "department",
+        "target": "Department",
+        "kind": "belongsTo",
+        "fk": "departmentId",
+        "ref": "id"
+      },
+      {
+        "field": "section",
+        "target": "EmployeeSection",
+        "kind": "belongsTo",
+        "fk": "sectionId",
+        "ref": "id"
+      },
+      {
+        "field": "subsection",
+        "target": "Subsection",
+        "kind": "belongsTo",
+        "fk": "subsectionId",
+        "ref": "id"
+      },
+      {
+        "field": "floor",
+        "target": "Floor",
+        "kind": "belongsTo",
+        "fk": "floorId",
+        "ref": "id"
+      },
+      {
+        "field": "designation",
+        "target": "Designation",
+        "kind": "belongsTo",
+        "fk": "designationId",
+        "ref": "id"
+      },
+      {
+        "field": "location",
+        "target": "Location",
+        "kind": "belongsTo",
+        "fk": "locationId",
+        "ref": "id"
+      },
+      {
+        "field": "employmentType",
+        "target": "EmploymentType",
+        "kind": "belongsTo",
+        "fk": "employmentTypeId",
+        "ref": "id"
+      },
+      {
+        "field": "reportingManager",
+        "target": "ReportingManager",
+        "kind": "belongsTo",
+        "fk": "reportingManagerId",
+        "ref": "id"
+      },
+      {
+        "field": "reviewedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "reviewedById",
+        "ref": "id"
+      },
+      {
+        "field": "approvedEmployee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "approvedEmployeeId",
+        "ref": "id"
+      },
+      {
+        "field": "documents",
+        "target": "RegistrationDocument",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "Employee": {
+    "table": "employees",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeCode",
+      "fullName",
+      "fatherName",
+      "motherName",
+      "dateOfBirth",
+      "mobile",
+      "altMobile",
+      "email",
+      "bloodGroup",
+      "currentAddress",
+      "permanentAddress",
+      "state",
+      "district",
+      "pincode",
+      "photoPath",
+      "presentHouse",
+      "presentStreet",
+      "presentArea",
+      "presentVillage",
+      "presentCity",
+      "presentDistrict",
+      "presentState",
+      "presentPincode",
+      "presentCountry",
+      "presentLatitude",
+      "presentLongitude",
+      "presentPlaceId",
+      "sameAsPermanent",
+      "permanentHouse",
+      "permanentStreet",
+      "permanentArea",
+      "permanentVillage",
+      "permanentCity",
+      "permanentDistrict",
+      "permanentState",
+      "permanentPincode",
+      "permanentCountry",
+      "permanentLatitude",
+      "permanentLongitude",
+      "permanentPlaceId",
+      "statusCode",
+      "departmentId",
+      "sectionId",
+      "subsectionId",
+      "floorId",
+      "designationId",
+      "locationId",
+      "employmentTypeId",
+      "reportingManagerId",
+      "joiningDate",
+      "assignedFloor",
+      "highestQualification",
+      "educationDetails",
+      "previousCompany",
+      "previousExperience",
+      "totalExperience",
+      "skills",
+      "certifications",
+      "otherInformation",
+      "emergencyContactName",
+      "emergencyContactPhone",
+      "emergencyContactRelation",
+      "bankName",
+      "accountHolderName",
+      "accountNumberEnc",
+      "ifscCode",
+      "branch",
+      "aadhaarEnc",
+      "panEnc",
+      "uanNumber",
+      "pfMemberId",
+      "esicNumber",
+      "registrationId",
+      "createdById",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "sameAsPermanent"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "loans",
+        "target": "Loan",
+        "kind": "hasMany"
+      },
+      {
+        "field": "gender",
+        "target": "Gender",
+        "kind": "hasOne"
+      },
+      {
+        "field": "maritalStatus",
+        "target": "MaritalStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "status",
+        "target": "EmployeeStatus",
+        "kind": "belongsTo",
+        "fk": "statusCode",
+        "ref": "code"
+      },
+      {
+        "field": "department",
+        "target": "Department",
+        "kind": "belongsTo",
+        "fk": "departmentId",
+        "ref": "id"
+      },
+      {
+        "field": "section",
+        "target": "EmployeeSection",
+        "kind": "belongsTo",
+        "fk": "sectionId",
+        "ref": "id"
+      },
+      {
+        "field": "subsection",
+        "target": "Subsection",
+        "kind": "belongsTo",
+        "fk": "subsectionId",
+        "ref": "id"
+      },
+      {
+        "field": "floor",
+        "target": "Floor",
+        "kind": "belongsTo",
+        "fk": "floorId",
+        "ref": "id"
+      },
+      {
+        "field": "designation",
+        "target": "Designation",
+        "kind": "belongsTo",
+        "fk": "designationId",
+        "ref": "id"
+      },
+      {
+        "field": "location",
+        "target": "Location",
+        "kind": "belongsTo",
+        "fk": "locationId",
+        "ref": "id"
+      },
+      {
+        "field": "employmentType",
+        "target": "EmploymentType",
+        "kind": "belongsTo",
+        "fk": "employmentTypeId",
+        "ref": "id"
+      },
+      {
+        "field": "reportingManager",
+        "target": "ReportingManager",
+        "kind": "belongsTo",
+        "fk": "reportingManagerId",
+        "ref": "id"
+      },
+      {
+        "field": "createdBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "createdById",
+        "ref": "id"
+      },
+      {
+        "field": "registration",
+        "target": "EmployeeRegistration",
+        "kind": "hasOne"
+      },
+      {
+        "field": "photos",
+        "target": "EmployeePhoto",
+        "kind": "hasMany"
+      },
+      {
+        "field": "documents",
+        "target": "EmployeeDocument",
+        "kind": "hasMany"
+      },
+      {
+        "field": "qrTokens",
+        "target": "EmployeeQrToken",
+        "kind": "hasMany"
+      },
+      {
+        "field": "activityLogs",
+        "target": "EmployeeActivityLog",
+        "kind": "hasMany"
+      },
+      {
+        "field": "departmentAssignment",
+        "target": "EmployeeDepartmentAssignment",
+        "kind": "hasOne"
+      },
+      {
+        "field": "assignmentHistory",
+        "target": "DepartmentAssignmentHistory",
+        "kind": "hasMany"
+      },
+      {
+        "field": "pfDetail",
+        "target": "EmployeePfDetail",
+        "kind": "hasOne"
+      },
+      {
+        "field": "esiDetail",
+        "target": "EmployeeEsiDetail",
+        "kind": "hasOne"
+      },
+      {
+        "field": "bankDetail",
+        "target": "EmployeeBankDetail",
+        "kind": "hasOne"
+      },
+      {
+        "field": "user",
+        "target": "User",
+        "kind": "hasOne"
+      },
+      {
+        "field": "jobApplication",
+        "target": "JobApplication",
+        "kind": "hasOne"
+      },
+      {
+        "field": "leaveRequests",
+        "target": "LeaveRequest",
+        "kind": "hasMany"
+      },
+      {
+        "field": "leaveBalances",
+        "target": "LeaveBalance",
+        "kind": "hasMany"
+      },
+      {
+        "field": "payslips",
+        "target": "Payslip",
+        "kind": "hasMany"
+      },
+      {
+        "field": "assignedAssets",
+        "target": "Asset",
+        "kind": "hasMany"
+      },
+      {
+        "field": "birthdayNotifications",
+        "target": "BirthdayNotification",
+        "kind": "hasMany"
+      },
+      {
+        "field": "birthdayWishes",
+        "target": "BirthdayWish",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "EmployeePhoto": {
+    "table": "employee_photos",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "filePath",
+      "mimeType",
+      "size",
+      "isPrimary",
+      "uploadedById",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isPrimary"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "uploadedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "uploadedById",
+        "ref": "id"
+      }
+    ]
+  },
+  "EmployeeQrToken": {
+    "table": "employee_qr_tokens",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "token",
+      "isActive",
+      "createdById",
+      "revokedAt",
+      "lastScannedAt",
+      "scanCount",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "createdBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "createdById",
+        "ref": "id"
+      }
+    ]
+  },
+  "EmployeeDocument": {
+    "table": "employee_documents",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "categoryId",
+      "versionGroupId",
+      "version",
+      "isCurrent",
+      "title",
+      "description",
+      "fileName",
+      "filePath",
+      "mimeType",
+      "size",
+      "hrRemarks",
+      "uploadedById",
+      "uploadedAt",
+      "verifiedById",
+      "verifiedAt",
+      "expiresAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isCurrent"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "verificationStatus",
+        "target": "VerificationStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "category",
+        "target": "DocumentCategory",
+        "kind": "belongsTo",
+        "fk": "categoryId",
+        "ref": "id"
+      },
+      {
+        "field": "uploadedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "uploadedById",
+        "ref": "id"
+      },
+      {
+        "field": "verifiedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "verifiedById",
+        "ref": "id"
+      },
+      {
+        "field": "verificationHistory",
+        "target": "DocumentVerificationHistory",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "EmployeeActivityLog": {
+    "table": "employee_activity_logs",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "actorId",
+      "action",
+      "details",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "actor",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "actorId",
+        "ref": "id"
+      }
+    ]
+  },
+  "Notification": {
+    "table": "notifications",
+    "pk": "id",
+    "fields": [
+      "id",
+      "userId",
+      "type",
+      "title",
+      "message",
+      "link",
+      "isRead",
+      "readAt",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isRead"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "user",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "userId",
+        "ref": "id"
+      }
+    ]
+  },
+  "BirthdayNotification": {
+    "table": "birthday_notifications",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "employeeCode",
+      "employeeName",
+      "locationId",
+      "locationName",
+      "departmentName",
+      "notificationDate",
+      "notifiedUserIds",
+      "type",
+      "createdAt",
+      "sentAt"
+    ],
+    "jsonFields": [
+      "notifiedUserIds"
+    ],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      }
+    ]
+  },
+  "BirthdayWish": {
+    "table": "birthday_wishes",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "senderId",
+      "senderName",
+      "message",
+      "isPredefined",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isPredefined"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "sender",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "senderId",
+        "ref": "id"
+      }
+    ]
+  },
+  "NotificationSetting": {
+    "table": "notification_settings",
+    "pk": "id",
+    "fields": [
+      "id",
+      "userId",
+      "birthdayEnabled",
+      "upcomingEnabled",
+      "upcomingDays",
+      "reminderTime",
+      "notifyOwnLocationOnly",
+      "notifyFloorManagers",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "birthdayEnabled",
+      "upcomingEnabled",
+      "notifyOwnLocationOnly",
+      "notifyFloorManagers"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "user",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "userId",
+        "ref": "id"
+      }
+    ]
+  },
+  "AuditLog": {
+    "table": "audit_logs",
+    "pk": "id",
+    "fields": [
+      "id",
+      "actorId",
+      "actorName",
+      "action",
+      "entity",
+      "entityId",
+      "details",
+      "ip",
+      "userAgent",
+      "actorRole",
+      "result",
+      "referenceId",
+      "employeeCode",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "actor",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "actorId",
+        "ref": "id"
+      }
+    ]
+  },
+  "SystemSetting": {
+    "table": "system_settings",
+    "pk": "id",
+    "fields": [
+      "id",
+      "key",
+      "value",
+      "group",
+      "dataType",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": []
+  },
+  "IdSequence": {
+    "table": "id_sequences",
+    "pk": "name",
+    "fields": [
+      "name",
+      "value",
+      "prefix",
+      "padding",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": []
+  },
+  "EmployeeDepartmentAssignment": {
+    "table": "employee_department_assignments",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "storeId",
+      "floorId",
+      "departmentId",
+      "sectionId",
+      "subsectionId",
+      "designationId",
+      "reportingManagerId",
+      "effectiveFrom",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "department",
+        "target": "Department",
+        "kind": "belongsTo",
+        "fk": "departmentId",
+        "ref": "id"
+      }
+    ]
+  },
+  "DepartmentAssignmentHistory": {
+    "table": "department_assignment_history",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "fromDepartmentId",
+      "toDepartmentId",
+      "fromPath",
+      "toPath",
+      "reason",
+      "changedById",
+      "effectiveAt",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "fromDepartment",
+        "target": "Department",
+        "kind": "belongsTo",
+        "fk": "fromDepartmentId",
+        "ref": "id"
+      },
+      {
+        "field": "toDepartment",
+        "target": "Department",
+        "kind": "belongsTo",
+        "fk": "toDepartmentId",
+        "ref": "id"
+      },
+      {
+        "field": "changedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "changedById",
+        "ref": "id"
+      }
+    ]
+  },
+  "Translation": {
+    "table": "translations",
+    "pk": "id",
+    "fields": [
+      "id",
+      "locale",
+      "key",
+      "value",
+      "source",
+      "reviewed",
+      "updatedById",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "reviewed"
+    ],
+    "decimalFields": [],
+    "relations": []
+  },
+  "DocumentVerificationHistory": {
+    "table": "document_verification_history",
+    "pk": "id",
+    "fields": [
+      "id",
+      "documentId",
+      "remarks",
+      "verifiedById",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "oldStatus",
+        "target": "VerificationStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "newStatus",
+        "target": "VerificationStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "document",
+        "target": "EmployeeDocument",
+        "kind": "belongsTo",
+        "fk": "documentId",
+        "ref": "id"
+      },
+      {
+        "field": "verifiedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "verifiedById",
+        "ref": "id"
+      }
+    ]
+  },
+  "LeaveTypeConfig": {
+    "table": "leave_types",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "nameKn",
+      "code",
+      "color",
+      "isActive",
+      "sortOrder"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "leaveRequests",
+        "target": "LeaveRequest",
+        "kind": "hasMany"
+      },
+      {
+        "field": "leaveBalances",
+        "target": "LeaveBalance",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "LeaveRequest": {
+    "table": "leave_requests",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "leaveTypeId",
+      "startDate",
+      "endDate",
+      "totalDays",
+      "reason",
+      "appliedAt",
+      "approvedById",
+      "approvedAt",
+      "rejectionReason",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "status",
+        "target": "LeaveStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "leaveType",
+        "target": "LeaveTypeConfig",
+        "kind": "belongsTo",
+        "fk": "leaveTypeId",
+        "ref": "id"
+      },
+      {
+        "field": "approver",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "approvedById",
+        "ref": "id"
+      }
+    ]
+  },
+  "LeaveBalance": {
+    "table": "leave_balances",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "leaveTypeId",
+      "year",
+      "totalAllocated",
+      "used",
+      "carriedForward",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "leaveType",
+        "target": "LeaveTypeConfig",
+        "kind": "belongsTo",
+        "fk": "leaveTypeId",
+        "ref": "id"
+      }
+    ]
+  },
+  "EmployeePfDetail": {
+    "table": "employee_pf_details",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "uanNumber",
+      "pfMemberId",
+      "registrationDate",
+      "employeeContributionRate",
+      "employerContributionRate",
+      "nominationStatus",
+      "nomineeName",
+      "nomineeRelation",
+      "nomineeDob",
+      "nomineePercentage",
+      "verifiedById",
+      "verifiedAt",
+      "remarks",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "verificationStatus",
+        "target": "VerificationStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "verifiedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "verifiedById",
+        "ref": "id"
+      }
+    ]
+  },
+  "EmployeeEsiDetail": {
+    "table": "employee_esi_details",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "esicNumber",
+      "registrationDate",
+      "isEligible",
+      "employeeContributionRate",
+      "employerContributionRate",
+      "dispensary",
+      "ipNumber",
+      "verifiedById",
+      "verifiedAt",
+      "remarks",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isEligible"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "verificationStatus",
+        "target": "VerificationStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "verifiedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "verifiedById",
+        "ref": "id"
+      }
+    ]
+  },
+  "EmployeeBankDetail": {
+    "table": "employee_bank_details",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "bankName",
+      "accountHolderName",
+      "accountNumberEncrypted",
+      "accountNumberMasked",
+      "ifscCode",
+      "branchName",
+      "accountType",
+      "verifiedById",
+      "verifiedAt",
+      "remarks",
+      "passbookDocumentId",
+      "chequeDocumentId",
+      "isSalaryAccount",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isSalaryAccount"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "verificationStatus",
+        "target": "VerificationStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "verifiedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "verifiedById",
+        "ref": "id"
+      }
+    ]
+  },
+  "JobApplication": {
+    "table": "job_applications",
+    "pk": "id",
+    "fields": [
+      "id",
+      "applicationNo",
+      "fullName",
+      "mobile",
+      "email",
+      "dateOfBirth",
+      "address",
+      "city",
+      "state",
+      "pincode",
+      "highestQualification",
+      "educationDetails",
+      "totalExperience",
+      "previousCompany",
+      "previousDesignation",
+      "previousSalary",
+      "expectedSalary",
+      "applyingPosition",
+      "preferredLocationId",
+      "resumePath",
+      "photoPath",
+      "interviewDate",
+      "interviewNotes",
+      "selectionRemarks",
+      "convertedEmployeeId",
+      "convertedAt",
+      "convertedById",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "gender",
+        "target": "Gender",
+        "kind": "hasOne"
+      },
+      {
+        "field": "status",
+        "target": "JobApplicationStatus",
+        "kind": "hasOne"
+      },
+      {
+        "field": "preferredLocation",
+        "target": "Location",
+        "kind": "belongsTo",
+        "fk": "preferredLocationId",
+        "ref": "id"
+      },
+      {
+        "field": "convertedEmployee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "convertedEmployeeId",
+        "ref": "id"
+      },
+      {
+        "field": "convertedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "convertedById",
+        "ref": "id"
+      }
+    ]
+  },
+  "SalaryStructure": {
+    "table": "salary_structures",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "description",
+      "basicPercent",
+      "hraPercent",
+      "daPercent",
+      "conveyanceAllowance",
+      "medicalAllowance",
+      "specialAllowance",
+      "pfApplicable",
+      "esiApplicable",
+      "ptApplicable",
+      "taxApplicable",
+      "isActive",
+      "effectiveFrom",
+      "effectiveTo",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "pfApplicable",
+      "esiApplicable",
+      "ptApplicable",
+      "taxApplicable",
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "components",
+        "target": "SalaryComponent",
+        "kind": "hasMany"
+      },
+      {
+        "field": "payslips",
+        "target": "Payslip",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "SalaryComponent": {
+    "table": "salary_components",
+    "pk": "id",
+    "fields": [
+      "id",
+      "structureId",
+      "name",
+      "code",
+      "type",
+      "calculationType",
+      "value",
+      "isTaxable",
+      "isStatutory",
+      "displayOrder",
+      "isActive"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isTaxable",
+      "isStatutory",
+      "isActive"
+    ],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "structure",
+        "target": "SalaryStructure",
+        "kind": "belongsTo",
+        "fk": "structureId",
+        "ref": "id"
+      }
+    ]
+  },
+  "PayrollRun": {
+    "table": "payroll_runs",
+    "pk": "id",
+    "fields": [
+      "id",
+      "period",
+      "status",
+      "processedById",
+      "processedAt",
+      "approvedById",
+      "approvedAt",
+      "paidAt",
+      "remarks",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "processedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "processedById",
+        "ref": "id"
+      },
+      {
+        "field": "approvedBy",
+        "target": "User",
+        "kind": "belongsTo",
+        "fk": "approvedById",
+        "ref": "id"
+      },
+      {
+        "field": "payslips",
+        "target": "Payslip",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "Payslip": {
+    "table": "payslips",
+    "pk": "id",
+    "fields": [
+      "id",
+      "payrollRunId",
+      "employeeId",
+      "structureId",
+      "basicSalary",
+      "grossEarnings",
+      "totalDeductions",
+      "netPay",
+      "earningsJson",
+      "deductionsJson",
+      "generatedAt",
+      "status"
+    ],
+    "jsonFields": [
+      "earningsJson",
+      "deductionsJson"
+    ],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "payrollRun",
+        "target": "PayrollRun",
+        "kind": "belongsTo",
+        "fk": "payrollRunId",
+        "ref": "id"
+      },
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "structure",
+        "target": "SalaryStructure",
+        "kind": "belongsTo",
+        "fk": "structureId",
+        "ref": "id"
+      }
+    ]
+  },
+  "Asset": {
+    "table": "assets",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "code",
+      "category",
+      "serialNumber",
+      "model",
+      "manufacturer",
+      "purchaseDate",
+      "purchaseValue",
+      "currentValue",
+      "condition",
+      "locationId",
+      "assignedToId",
+      "status",
+      "warrantyExpiry",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "location",
+        "target": "Location",
+        "kind": "belongsTo",
+        "fk": "locationId",
+        "ref": "id"
+      },
+      {
+        "field": "assignedTo",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "assignedToId",
+        "ref": "id"
+      }
+    ]
+  },
+  "SystemHealthLog": {
+    "table": "system_health_logs",
+    "pk": "id",
+    "fields": [
+      "id",
+      "service",
+      "status",
+      "latencyMs",
+      "errorMessage",
+      "checkedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": []
+  },
+  "RegistrationDocument": {
+    "table": "registration_documents",
+    "pk": "id",
+    "fields": [
+      "id",
+      "registrationId",
+      "categoryCode",
+      "title",
+      "fileName",
+      "filePath",
+      "mimeType",
+      "size",
+      "uploadedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "registration",
+        "target": "EmployeeRegistration",
+        "kind": "belongsTo",
+        "fk": "registrationId",
+        "ref": "id"
+      }
+    ]
+  },
+  "Loan": {
+    "table": "loans",
+    "pk": "id",
+    "fields": [
+      "id",
+      "reference",
+      "employeeId",
+      "category",
+      "purpose",
+      "principal",
+      "status",
+      "applicationDate",
+      "disbursementDate",
+      "firstRepaymentDate",
+      "tenure",
+      "monthlyInstallment",
+      "createdById",
+      "approvedById",
+      "approvedAt",
+      "remarks",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "installments",
+        "target": "LoanInstallment",
+        "kind": "hasMany"
+      },
+      {
+        "field": "repayments",
+        "target": "LoanRepayment",
+        "kind": "hasMany"
+      },
+      {
+        "field": "events",
+        "target": "LoanAuditEvent",
+        "kind": "hasMany"
+      },
+      {
+        "field": "documents",
+        "target": "LoanDocument",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "LoanInstallment": {
+    "table": "loan_installments",
+    "pk": "id",
+    "fields": [
+      "id",
+      "loanId",
+      "number",
+      "dueDate",
+      "principal",
+      "interest"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "loan",
+        "target": "Loan",
+        "kind": "belongsTo",
+        "fk": "loanId",
+        "ref": "id"
+      },
+      {
+        "field": "allocations",
+        "target": "LoanAllocation",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "LoanRepayment": {
+    "table": "loan_repayments",
+    "pk": "id",
+    "fields": [
+      "id",
+      "loanId",
+      "amount",
+      "paymentDate",
+      "reference",
+      "remarks",
+      "createdById",
+      "createdAt",
+      "reversedAt",
+      "reversedById",
+      "reversalReason"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "loan",
+        "target": "Loan",
+        "kind": "belongsTo",
+        "fk": "loanId",
+        "ref": "id"
+      },
+      {
+        "field": "allocations",
+        "target": "LoanAllocation",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "LoanAllocation": {
+    "table": "loan_allocations",
+    "pk": "id",
+    "fields": [
+      "id",
+      "repaymentId",
+      "installmentId",
+      "principal",
+      "interest"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "repayment",
+        "target": "LoanRepayment",
+        "kind": "belongsTo",
+        "fk": "repaymentId",
+        "ref": "id"
+      },
+      {
+        "field": "installment",
+        "target": "LoanInstallment",
+        "kind": "belongsTo",
+        "fk": "installmentId",
+        "ref": "id"
+      }
+    ]
+  },
+  "LoanAuditEvent": {
+    "table": "loan_audit_events",
+    "pk": "id",
+    "fields": [
+      "id",
+      "loanId",
+      "actorId",
+      "action",
+      "details",
+      "createdAt"
+    ],
+    "jsonFields": [
+      "details"
+    ],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "loan",
+        "target": "Loan",
+        "kind": "belongsTo",
+        "fk": "loanId",
+        "ref": "id"
+      }
+    ]
+  },
+  "LoanDocument": {
+    "table": "loan_documents",
+    "pk": "id",
+    "fields": [
+      "id",
+      "loanId",
+      "category",
+      "name",
+      "status",
+      "deletedAt",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "loan",
+        "target": "Loan",
+        "kind": "belongsTo",
+        "fk": "loanId",
+        "ref": "id"
+      },
+      {
+        "field": "versions",
+        "target": "LoanDocumentVersion",
+        "kind": "hasMany"
+      }
+    ]
+  },
+  "LoanDocumentVersion": {
+    "table": "loan_document_versions",
+    "pk": "id",
+    "fields": [
+      "id",
+      "documentId",
+      "version",
+      "path",
+      "mimeType",
+      "size",
+      "uploadedById",
+      "remarks",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "document",
+        "target": "LoanDocument",
+        "kind": "belongsTo",
+        "fk": "documentId",
+        "ref": "id"
+      }
+    ]
+  }
+}

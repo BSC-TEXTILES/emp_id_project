@@ -5,6 +5,7 @@ import { resolveGrants, MODULES, grantKey, ACTION_LABELS, type ModuleAction, typ
 import { formatDateTime } from "@bsc/backend/lib/format";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -53,17 +54,17 @@ export default async function AccessOverviewPage() {
   ]);
 
   const rows = users.map((u) => {
-    const denies = u.moduleAccess.filter((m) => m.effect === "DENY").map((m) => m.grant);
+    const denies = u.moduleAccess.filter((m: ModuleAccessRow) => m.effect === "DENY").map((m: ModuleAccessRow) => m.grant);
     const grants = new Set<Grant>(
       resolveGrants({
         isSuperAdmin: u.role.code === "SUPER_ADMIN",
-        role: u.role.moduleAccess.map((m) => m.grant),
-        teams: u.team?.isActive ? u.team.moduleAccess.map((m) => m.grant) : [],
-        userGrants: u.moduleAccess.filter((m) => m.effect === "GRANT").map((m) => m.grant),
+        role: u.role.moduleAccess.map((m: ModuleAccessRow) => m.grant),
+        teams: u.team?.isActive ? u.team.moduleAccess.map((m: ModuleAccessRow) => m.grant) : [],
+        userGrants: u.moduleAccess.filter((m: ModuleAccessRow) => m.effect === "GRANT").map((m: ModuleAccessRow) => m.grant),
         userDenies: denies,
       }),
     );
-    return { user: u, grants, denies, extras: u.moduleAccess.filter((m) => m.effect === "GRANT").map((m) => m.grant) };
+    return { user: u, grants, denies, extras: u.moduleAccess.filter((m: ModuleAccessRow) => m.effect === "GRANT").map((m: ModuleAccessRow) => m.grant) };
   });
 
   const moduleActions = (key: string) => {
@@ -169,7 +170,7 @@ export default async function AccessOverviewPage() {
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">
                     {t.moduleAccess.length
-                      ? [...new Set(t.moduleAccess.map((g) => MODULES.find((m) => m.key === g.grant.split(":")[0])?.label))].join(", ")
+                      ? [...new Set(t.moduleAccess.map((g: ModuleAccessRow) => MODULES.find((m) => m.key === g.grant.split(":")[0])?.label))].join(", ")
                       : "No team-level permissions"}
                   </p>
                 </li>

@@ -1,3 +1,4 @@
+import type { EmployeeDocumentDbRow } from "@/types/db-rows";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -173,7 +174,7 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
 
   const employeeDocs = employee.documents || [];
   const uploadedCount = employeeDocs.length;
-  const verifiedCount = employeeDocs.filter((d: any) => d.verificationStatus === "VERIFIED").length;
+  const verifiedCount = employeeDocs.filter((d: EmployeeDocumentDbRow) => d.verificationStatus === "VERIFIED").length;
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-brand-950 text-slate-100 px-4 py-8 sm:py-12 flex flex-col items-center justify-center">
@@ -351,7 +352,7 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
 
               <div className="grid gap-2 sm:grid-cols-2 text-[11px]">
                 {docCategories.map((cat) => {
-                  const matchingDoc = employeeDocs.find((d: any) =>
+                  const matchingDoc = employeeDocs.find((d: EmployeeDocumentDbRow) =>
                     (d.category?.name || "").toLowerCase().includes(cat.name.toLowerCase().split(" ")[0])
                   );
                   return (

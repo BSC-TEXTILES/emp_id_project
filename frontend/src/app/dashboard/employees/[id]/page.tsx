@@ -38,6 +38,7 @@ import { SensitiveReveal } from "@/components/employees/sensitive-reveal";
 import { BirthdayWishes } from "@/components/employees/birthday-wishes";
 import { getRegistrationOptions } from "@bsc/backend/lib/masters";
 import { composeAddress, readAddress } from "@bsc/backend/lib/address";
+import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -127,9 +128,9 @@ export default async function EmployeeProfilePage({
     prisma.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
   ]);
 
-  const currentDocs = employee.documents.filter((d) => d.isCurrent);
-  const pendingDocs = currentDocs.filter((d) => d.verificationStatus === "PENDING").length;
-  const verifiedDocs = currentDocs.filter((d) => d.verificationStatus === "VERIFIED").length;
+  const currentDocs = employee.documents.filter((d: EmployeeDocumentDbRow) => d.isCurrent);
+  const pendingDocs = currentDocs.filter((d: EmployeeDocumentDbRow) => d.verificationStatus === "PENDING").length;
+  const verifiedDocs = currentDocs.filter((d: EmployeeDocumentDbRow) => d.verificationStatus === "VERIFIED").length;
   const requestedTab = typeof search.tab === "string" ? search.tab : "personal";
   const defaultTab = showTab[requestedTab] ? requestedTab : Object.keys(showTab).find((t) => showTab[t]) ?? "birthday";
   const canEdit = can(user, "employees.edit") && sections.edit.size > 0;
@@ -466,7 +467,7 @@ export default async function EmployeeProfilePage({
               <h3 className="text-sm font-semibold text-slate-900">Department & Section Transfer History</h3>
               {employee.assignmentHistory.length ? (
                 <ul className="mt-3 space-y-3">
-                  {employee.assignmentHistory.map((entry) => (
+                  {employee.assignmentHistory.map((entry: AssignmentHistoryRow) => (
                     <li key={entry.id} className="rounded-lg border border-slate-200 px-4 py-3 text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-semibold text-slate-800">
@@ -498,7 +499,7 @@ export default async function EmployeeProfilePage({
                 delete: can(user, "documents.delete"),
                 download: can(user, "documents.download"),
               }}
-              documents={employee.documents.map((d) => ({
+              documents={employee.documents.map((d: EmployeeDocumentDbRow) => ({
                 id: d.id,
                 title: d.title,
                 description: d.description,
@@ -751,7 +752,7 @@ export default async function EmployeeProfilePage({
             </div>
             {employee.activityLogs.length ? (
               <ol className="relative space-y-4 border-l border-slate-200 pl-5">
-                {employee.activityLogs.map((log) => (
+                {employee.activityLogs.map((log: ActivityLogRow) => (
                   <li key={log.id} className="relative">
                     <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-600" />
                     <p className="text-sm font-semibold text-slate-800">{titleCase(log.action)}</p>

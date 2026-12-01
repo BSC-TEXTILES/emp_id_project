@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { Prisma } from "@prisma/client";
+import type { DbTypes as Prisma } from "../database/types";
 import { prisma } from "../lib/db";
 import { requireApiUser, handler, HttpError } from "../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
@@ -196,7 +196,7 @@ export const GET = handler(async (req: NextRequest) => {
         reviewedAt: reg.reviewedAt ? reg.reviewedAt.toISOString() : null,
         reviewedByName: reg.reviewedBy?.name,
         rejectionReason: reg.hrRemarks,
-        documents: reg.documents.map((d) => ({ title: d.title, fileName: d.fileName })),
+        documents: reg.documents.map((d: any) => ({ title: d.title, fileName: d.fileName })),
       },
     });
 
@@ -236,10 +236,10 @@ export const GET = handler(async (req: NextRequest) => {
           { header: "Documents Uploaded", key: "count", width: 80 },
         ],
         data: categories.map((cat) => {
-          const docs = employee.documents.filter((d) => d.categoryId === cat.id);
+          const docs = employee.documents.filter((d: any) => d.categoryId === cat.id);
           return {
             category: cat.name,
-            status: docs.length === 0 ? "Missing" : docs.some((d) => d.verificationStatus !== "VERIFIED") ? "Pending Verification" : "Verified",
+            status: docs.length === 0 ? "Missing" : docs.some((d: any) => d.verificationStatus !== "VERIFIED") ? "Pending Verification" : "Verified",
             count: String(docs.length),
           };
         }),
@@ -581,9 +581,9 @@ export const GET = handler(async (req: NextRequest) => {
         name: d.name,
         location: d.store?.name ?? "All Stores",
         total: String(d._count.employees),
-        active: String(d.employees.filter((e) => e.statusCode === "ACTIVE").length),
-        leave: String(d.employees.filter((e) => e.statusCode === "ON_LEAVE").length),
-        inactive: String(d.employees.filter((e) => e.statusCode === "RESIGNED" || e.statusCode === "TERMINATED").length),
+        active: String(d.employees.filter((e: any) => e.statusCode === "ACTIVE").length),
+        leave: String(d.employees.filter((e: any) => e.statusCode === "ON_LEAVE").length),
+        inactive: String(d.employees.filter((e: any) => e.statusCode === "RESIGNED" || e.statusCode === "TERMINATED").length),
       })),
     };
     title = "BSC Textiles — Department-Wise Employee Report";
@@ -609,7 +609,7 @@ export const GET = handler(async (req: NextRequest) => {
         department: s.department?.name ?? "Unassigned",
         section: s.name,
         total: String(s._count.employees),
-        active: String(s.employees.filter((e) => e.statusCode === "ACTIVE").length),
+        active: String(s.employees.filter((e: any) => e.statusCode === "ACTIVE").length),
       })),
     };
     title = "BSC Textiles — Section-Wise Employee Report";
@@ -640,7 +640,7 @@ export const GET = handler(async (req: NextRequest) => {
         phone: l.phone ?? "—",
         departments: String(l._count.departments),
         total: String(l._count.employees),
-        active: String(l.employees.filter((e) => e.statusCode === "ACTIVE").length),
+        active: String(l.employees.filter((e: any) => e.statusCode === "ACTIVE").length),
       })),
     };
     title = "BSC Textiles — Location-Wise Employee Report";
@@ -797,16 +797,16 @@ export const GET = handler(async (req: NextRequest) => {
         { header: "Missing Categories", key: "missingCategories", width: 95 },
       ],
       data: rows.map((r) => {
-        const uniqueCatCount = new Set(r.documents.map((d) => d.categoryId)).size;
+        const uniqueCatCount = new Set(r.documents.map((d: any) => d.categoryId)).size;
         return {
           employeeCode: r.employeeCode,
           fullName: r.fullName,
           department: r.department?.name ?? "",
           location: r.location?.name ?? "",
           totalDocs: String(r.documents.length),
-          verifiedDocs: String(r.documents.filter((d) => d.verificationStatus === "VERIFIED").length),
-          pendingDocs: String(r.documents.filter((d) => d.verificationStatus === "PENDING").length),
-          rejectedDocs: String(r.documents.filter((d) => d.verificationStatus === "REJECTED").length),
+          verifiedDocs: String(r.documents.filter((d: any) => d.verificationStatus === "VERIFIED").length),
+          pendingDocs: String(r.documents.filter((d: any) => d.verificationStatus === "PENDING").length),
+          rejectedDocs: String(r.documents.filter((d: any) => d.verificationStatus === "REJECTED").length),
           missingCategories: String(Math.max(0, categoriesCount - uniqueCatCount)),
         };
       }),
@@ -1007,7 +1007,7 @@ export const GET = handler(async (req: NextRequest) => {
           { header: "Missing Categories", key: "missingCategories", width: 20 },
         ],
         rows: rows.map((r) => {
-          const uniqueCats = new Set(r.documents.map((d) => d.categoryId)).size;
+          const uniqueCats = new Set(r.documents.map((d: any) => d.categoryId)).size;
           return {
             photo: "",
             employeeCode: r.employeeCode,
@@ -1017,8 +1017,8 @@ export const GET = handler(async (req: NextRequest) => {
             department: r.department?.name ?? "",
             location: r.location?.name ?? NOT_AVAILABLE,
             totalDocs: r.documents.length,
-            verifiedDocs: r.documents.filter((d) => d.verificationStatus === "VERIFIED").length,
-            pendingDocs: r.documents.filter((d) => d.verificationStatus === "PENDING").length,
+            verifiedDocs: r.documents.filter((d: any) => d.verificationStatus === "VERIFIED").length,
+            pendingDocs: r.documents.filter((d: any) => d.verificationStatus === "PENDING").length,
             missingCategories: Math.max(0, categoriesCount - uniqueCats),
           };
         }),
@@ -1343,7 +1343,7 @@ export const GET = handler(async (req: NextRequest) => {
           employeeCode: r.employeeCode,
           fullName: r.fullName,
           photo: r.photoPath ? `photos/${r.employeeCode}.${ext}` : null,
-          documents: r.documents.map((d) => {
+          documents: r.documents.map((d: any) => {
             const catName = d.category?.name?.replace(/[^a-zA-Z0-9_-]/g, "_") || "doc";
             const cleanFileName = d.fileName ? d.fileName.replace(/[^a-zA-Z0-9._-]/g, "_") : `${d.id}.pdf`;
             return `documents/${r.employeeCode}/${catName}_${cleanFileName}`;

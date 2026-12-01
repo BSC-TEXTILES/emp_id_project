@@ -140,14 +140,14 @@ export async function getOrgHierarchy(options: { includeInactive?: boolean } = {
       sortOrder: department.sortOrder,
       employeeCount: department._count.employees,
       sectionCount: department.sections.length,
-      sections: department.sections.map((section) => ({
+      sections: department.sections.map((section: any) => ({
         id: section.id,
         name: section.name,
         nameKn: section.nameKn,
         departmentId: section.departmentId,
         isActive: section.isActive,
         employeeCount: section._count.employees,
-        subsections: section.subsections.map((subsection) => ({
+        subsections: section.subsections.map((subsection: any) => ({
           id: subsection.id,
           name: subsection.name,
           nameKn: subsection.nameKn,
