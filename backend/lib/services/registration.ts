@@ -101,8 +101,8 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
       data: {
         employeeCode,
         fullName: reg.fullName,
+        guardianRelation: reg.guardianRelation ?? "FATHER",
         fatherName: reg.fatherName,
-        motherName: reg.motherName,
         dateOfBirth: reg.dateOfBirth,
         gender: reg.gender,
         mobile: reg.mobile,

@@ -55,7 +55,7 @@ const STEP_KEYS = [
 
 /** Maps server field errors back to the section that owns the field. */
 const STEP_FIELDS: string[][] = [
-  ["requestedEmployeeCode", "fullName", "fatherName", "motherName", "dateOfBirth", "gender", "maritalStatus", "bloodGroup", "photo"],
+  ["requestedEmployeeCode", "fullName", "guardianRelation", "fatherName", "dateOfBirth", "gender", "maritalStatus", "bloodGroup", "photo"],
   ["mobile", "altMobile", "email", "emergencyContactName", "emergencyContactPhone", "emergencyContactRelation"],
   ["permanentHouse", "permanentStreet", "permanentArea", "permanentVillage", "permanentCity", "permanentDistrict", "permanentState", "permanentPincode", "permanentCountry"],
   ["presentHouse", "presentStreet", "presentArea", "presentVillage", "presentCity", "presentDistrict", "presentState", "presentPincode", "presentCountry", "currentAddress", "sameAsPermanent"],
@@ -261,7 +261,9 @@ export function RegistrationForm({
         next.requestedEmployeeCode = "Employee ID may only contain uppercase letters, numbers and hyphens";
       }
       if (!values.fullName?.trim() || values.fullName.trim().length < 2) next.fullName = t("registration.fullName") + " — " + t("common.required");
-      if (!values.fatherName?.trim() || values.fatherName.trim().length < 2) next.fatherName = t("registration.fatherName") + " — " + t("common.required");
+      if (!values.fatherName?.trim() || values.fatherName.trim().length < 2) {
+        next.fatherName = (values.guardianRelation === "HUSBAND" ? "Husband Name" : "Father Name") + " — " + t("common.required");
+      }
       if (!photo) next.photo = t("registration.photo") + " — " + t("common.required");
       if (!values.dateOfBirth?.trim()) {
         next.dateOfBirth = t("registration.dob") + " — " + t("common.required");
@@ -433,7 +435,10 @@ export function RegistrationForm({
   const reviewRows: { label: string; value: string }[] = [
     { label: "Employee ID", value: values.requestedEmployeeCode ?? "—" },
     { label: t("registration.fullName"), value: values.fullName ?? "—" },
-    { label: t("registration.fatherName"), value: values.fatherName ?? "—" },
+    {
+      label: values.guardianRelation === "HUSBAND" ? "Husband Name" : "Father Name",
+      value: values.fatherName ?? "—",
+    },
     { label: t("registration.dob"), value: values.dateOfBirth ? formatDate(values.dateOfBirth) : "—" },
     { label: t("registration.gender"), value: values.gender || "—" },
     { label: t("registration.mobile"), value: values.mobile ?? "—" },
@@ -623,11 +628,38 @@ export function RegistrationForm({
               <Field label={t("registration.fullName")} required error={errors.fullName} htmlFor="fullName" className="sm:col-span-2">
                 <Input id="fullName" data-field="fullName" value={values.fullName ?? ""} onChange={(event) => set("fullName", event.target.value)} placeholder={t("registration.fullNamePlaceholder")} />
               </Field>
-              <Field label={t("registration.fatherName")} required error={errors.fatherName} htmlFor="fatherName">
-                <Input id="fatherName" data-field="fatherName" value={values.fatherName ?? ""} onChange={(event) => set("fatherName", event.target.value)} />
-              </Field>
-              <Field label={t("registration.motherName")} error={errors.motherName} htmlFor="motherName">
-                <Input id="motherName" value={values.motherName ?? ""} onChange={(event) => set("motherName", event.target.value)} />
+              <Field label={t("registration.fatherName")} required error={errors.fatherName} htmlFor="fatherName" className="sm:col-span-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label={t("registration.guardianRelation")}>
+                    {(["FATHER", "HUSBAND"] as const).map((rel) => {
+                      const active = (values.guardianRelation ?? "FATHER") === rel;
+                      return (
+                        <button
+                          key={rel}
+                          type="button"
+                          onClick={() => set("guardianRelation", rel)}
+                          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                            active ? "bg-white text-brand-700 shadow-xs ring-1 ring-slate-200" : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          {rel === "FATHER" ? t("registration.relationFather") : t("registration.relationHusband")}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <Input
+                    id="fatherName"
+                    data-field="fatherName"
+                    value={values.fatherName ?? ""}
+                    onChange={(event) => set("fatherName", event.target.value)}
+                    placeholder={
+                      (values.guardianRelation ?? "FATHER") === "HUSBAND"
+                        ? t("registration.husbandNamePlaceholder")
+                        : t("registration.fatherNamePlaceholder")
+                    }
+                    className="flex-1"
+                  />
+                </div>
               </Field>
               <Field label={t("registration.dob")} required error={errors.dateOfBirth} htmlFor="dateOfBirth">
                 <Input id="dateOfBirth" type="date" max={new Date().toISOString().slice(0, 10)} value={values.dateOfBirth ?? ""} onChange={(event) => set("dateOfBirth", event.target.value)} />

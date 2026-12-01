@@ -60,6 +60,7 @@ export default async function EmployeesPage({
         id: true,
         employeeCode: true,
         fullName: true,
+        guardianRelation: true,
         fatherName: true,
         mobile: true,
         photoPath: true,

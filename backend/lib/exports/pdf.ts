@@ -158,6 +158,7 @@ export async function createProfilePdf(options: {
   employee: {
     employeeCode: string;
     fullName: string;
+    guardianRelation?: string | null;
     fatherName: string;
     mobile: string;
     email: string | null;
@@ -234,7 +235,7 @@ export async function createProfilePdf(options: {
     {
       title: "Personal information",
       rows: [
-        ["Father's name", emp.fatherName],
+        [emp.guardianRelation === "HUSBAND" ? "Husband Name" : "Father Name", emp.fatherName],
         ["Date of birth", emp.dateOfBirth ?? "—"],
         ["Gender", emp.gender ?? "—"],
         ["Blood group", emp.bloodGroup ?? "—"],
@@ -295,8 +296,8 @@ export async function createRejectedRecordDossierPdf(options: {
   registration: {
     referenceNo: string;
     fullName: string;
+    guardianRelation?: string | null;
     fatherName: string;
-    motherName?: string | null;
     mobile: string;
     email?: string | null;
     dateOfBirth?: string | null;
@@ -404,8 +405,7 @@ export async function createRejectedRecordDossierPdf(options: {
       rows: [
         ["Reference Number", reg.referenceNo],
         ["Full Name", reg.fullName],
-        ["Father's Name", reg.fatherName],
-        ["Mother's Name", reg.motherName || "—"],
+        [reg.guardianRelation === "HUSBAND" ? "Husband Name" : "Father Name", reg.fatherName],
         ["Date of Birth", reg.dateOfBirth || "—"],
         ["Gender", reg.gender || "—"],
         ["Mobile Number", reg.mobile],
@@ -564,7 +564,7 @@ export async function createEmployeeCardPdf(options: {
     // Photo frame positioned cleanly below logo & 'SINCE 1938' without overlap
     const photoW = 64, photoH = 74;
     const photoX = (w - photoW) / 2;
-    const photoY = h - 49 - photoH;
+    const photoY = h - 52 - photoH;
     front.drawRectangle({
       x: photoX - 1.5,
       y: photoY - 1.5,
@@ -619,16 +619,25 @@ export async function createEmployeeCardPdf(options: {
   }
 
   // =========================================================================
-  // BACK PAGE: PHONE & ADDRESS ABOVE QR CODE (NO RED LINE ABOVE QR)
+  // BACK PAGE: PHONE & ADDRESS ABOVE QR CODE (CLEANLY SPACED BELOW LOGO)
   // =========================================================================
   if (back) {
-    const leftX = 12;
     const maxTextW = w - 24;
-    let curY = h - 48;
+    // Logo bottom is at h - 8 - logoH (~h - 45.5). Start well below it.
+    let curY = h - 16 - logoH;
+
+    // Subtle divider below logo
+    back.drawLine({
+      start: { x: 24, y: curY + 6 },
+      end: { x: w - 24, y: curY + 6 },
+      thickness: 0.5,
+      color: borderLight,
+    });
+    curY -= 4;
 
     // 1. Employee Phone
-    centered(back, `Employee Phone: ${options.employee.mobile || "-"}`, curY, 5.5, bold, navy);
-    curY -= 8.5;
+    centered(back, `Employee Phone: ${options.employee.mobile || "-"}`, curY, 6, bold, navy);
+    curY -= 10;
 
     // 2. Employee Address
     const addrText = `Employee Address: ${(options.employee.permanentAddress || "-").trim()}`;
@@ -637,7 +646,7 @@ export async function createEmployeeCardPdf(options: {
     let currentLine = "";
     for (const word of addrWords) {
       const test = currentLine ? `${currentLine} ${word}` : word;
-      if (font.widthOfTextAtSize(test, 5) <= maxTextW) {
+      if (font.widthOfTextAtSize(test, 5.2) <= maxTextW) {
         currentLine = test;
       } else {
         if (currentLine) addrLines.push(currentLine);
@@ -647,36 +656,39 @@ export async function createEmployeeCardPdf(options: {
     if (currentLine) addrLines.push(currentLine);
 
     for (const line of addrLines.slice(0, 3)) {
-      centered(back, line, curY, 5, font, navy);
-      curY -= 6.5;
+      centered(back, line, curY, 5.2, font, navy);
+      curY -= 7.2;
     }
 
     if (options.employee.emergencyContactPhone) {
-      centered(back, `Emergency: ${options.employee.emergencyContactPhone}`, curY, 5.2, bold, red);
-      curY -= 8;
+      curY -= 1.5;
+      centered(back, `Emergency: ${options.employee.emergencyContactPhone}`, curY, 5.5, bold, red);
+      curY -= 9;
     }
 
     // 3. BSC + Locations
-    centered(back, "BSC", curY, 6, bold, navy);
-    curY -= 7;
-    centered(back, "Davanagere | Shivamogga | Belagavi", curY, 4.8, bold, muted);
+    curY -= 3;
+    centered(back, "BSC", curY, 6.5, bold, navy);
+    curY -= 8;
+    centered(back, "Davanagere | Shivamogga | Belagavi", curY, 5, bold, muted);
 
-    // 4. Small QR Code below Phone & Address
-    const qrSize = 36;
-    const qrY = 26;
+    // 4. QR Code centered in the lower section
+    const qrSize = 46;
+    const qrY = 28;
+    centered(back, "Scan to Verify", qrY + qrSize + 5, 4.8, bold, muted);
     back.drawRectangle({
-      x: (w - qrSize) / 2 - 2,
-      y: qrY - 2,
-      width: qrSize + 4,
-      height: qrSize + 4,
+      x: (w - qrSize) / 2 - 2.5,
+      y: qrY - 2.5,
+      width: qrSize + 5,
+      height: qrSize + 5,
       color: rgb(1, 1, 1),
       borderColor: borderLight,
-      borderWidth: 0.5,
+      borderWidth: 0.6,
     });
     back.drawImage(qr, { x: (w - qrSize) / 2, y: qrY, width: qrSize, height: qrSize });
 
     // Bottom Navy Footer
-    centered(back, "BSC The Complete Family Store Since 1938", 10, 4.8, bold, navy);
+    centered(back, "BSC The Complete Family Store Since 1938", 11, 4.8, bold, navy);
   }
 
   return doc.save();

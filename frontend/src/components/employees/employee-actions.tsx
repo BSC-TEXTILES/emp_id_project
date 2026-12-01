@@ -25,8 +25,8 @@ export type EmployeeEditable = {
   id: number;
   employeeCode?: string;
   fullName: string;
+  guardianRelation?: string | null;
   fatherName: string;
-  motherName: string | null;
   dateOfBirth: string | null;
   gender: string | null;
   mobile: string;
@@ -96,8 +96,8 @@ function initialForm(employee: EmployeeEditable): Record<string, string> {
   const form: Record<string, string> = {
     employeeCode: employee.employeeCode ?? "",
     fullName: employee.fullName,
+    guardianRelation: employee.guardianRelation === "HUSBAND" ? "HUSBAND" : "FATHER",
     fatherName: employee.fatherName,
-    motherName: text(employee.motherName),
     dateOfBirth: employee.dateOfBirth?.slice(0, 10) ?? "",
     gender: employee.gender ?? "",
     mobile: employee.mobile,
@@ -353,13 +353,24 @@ export function EmployeeActions({
                 <Input value={form.fullName} onChange={(event) => set("fullName", event.target.value)} />
               </Field>
               {canEditSection("family") ? (
-              <Field label="Father's name" required>
-                <Input value={form.fatherName} onChange={(event) => set("fatherName", event.target.value)} />
-              </Field>
-              ) : null}
-              {canEditSection("family") ? (
-              <Field label="Mother's name">
-                <Input value={form.motherName} onChange={(event) => set("motherName", event.target.value)} />
+              <Field label="Father / Husband Name" required className="sm:col-span-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Select
+                    value={form.guardianRelation || "FATHER"}
+                    onChange={(event) => set("guardianRelation", event.target.value)}
+                    className="sm:w-36"
+                    aria-label="Relationship"
+                  >
+                    <option value="FATHER">Father</option>
+                    <option value="HUSBAND">Husband</option>
+                  </Select>
+                  <Input
+                    value={form.fatherName}
+                    onChange={(event) => set("fatherName", event.target.value)}
+                    placeholder={form.guardianRelation === "HUSBAND" ? "Enter husband name" : "Enter father name"}
+                    className="flex-1"
+                  />
+                </div>
               </Field>
               ) : null}
               {canEditSection("personal") ? (

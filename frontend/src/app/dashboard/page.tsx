@@ -156,6 +156,7 @@ export default async function DashboardPage({
         id: true,
         employeeCode: true,
         fullName: true,
+        guardianRelation: true,
         fatherName: true,
         photoPath: true,
         dateOfBirth: true,

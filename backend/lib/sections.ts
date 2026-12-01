@@ -44,7 +44,7 @@ export const SECTIONS: SectionDef[] = [
       "permanentHouse", "permanentStreet", "permanentArea", "permanentVillage", "permanentCity", "permanentDistrict", "permanentState", "permanentPincode", "permanentCountry", "permanentPlaceId",
     ],
   },
-  { key: "family", label: "Family Details", description: "Father's and mother's name", fields: ["fatherName", "motherName"] },
+  { key: "family", label: "Family Details", description: "Father / Husband name", fields: ["fatherName", "guardianRelation"] },
   {
     key: "employment",
     label: "Employment Details",

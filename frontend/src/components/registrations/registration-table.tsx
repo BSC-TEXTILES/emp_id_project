@@ -17,6 +17,7 @@ type Row = {
   id: number;
   referenceNo: string;
   fullName: string;
+  guardianRelation?: string | null;
   fatherName: string;
   mobile: string;
   createdAt: string;
@@ -28,7 +29,6 @@ type Row = {
 
 type Detail = Row & {
   photoUrl: string | null;
-  motherName: string | null;
   dateOfBirth: string | null;
   gender: string | null;
   altMobile: string | null;
@@ -296,7 +296,9 @@ export function RegistrationTable({
                     <td className="table-cell font-mono text-xs">{row.referenceNo}</td>
                     <td className="table-cell">
                       <p className="font-medium text-slate-900">{row.fullName}</p>
-                      <p className="text-xs text-slate-500">S/O {row.fatherName}</p>
+                      <p className="text-xs text-slate-500">
+                        {row.guardianRelation === "HUSBAND" ? "W/O" : "S/O"} {row.fatherName}
+                      </p>
                     </td>
                     <td className="table-cell">{row.mobile}</td>
                     <td className="table-cell">
@@ -371,7 +373,9 @@ export function RegistrationTable({
                     <h3 className="text-base font-semibold text-slate-900">{detail.fullName}</h3>
                     <StatusBadge status={detail.statusCode} />
                   </div>
-                  <p className="text-sm text-slate-500">S/O {detail.fatherName}</p>
+                  <p className="text-sm text-slate-500">
+                    {detail.guardianRelation === "HUSBAND" ? "W/O" : "S/O"} {detail.fatherName}
+                  </p>
                   <p className="mt-1 font-mono text-xs text-slate-500">{detail.referenceNo}</p>
                   <p className="mt-1 text-xs text-slate-500">Submitted {formatDateTime(detail.createdAt)}</p>
                 </div>

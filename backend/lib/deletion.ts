@@ -248,7 +248,6 @@ export async function deleteEmployeeCompletely(params: {
           data: {
             statusCode: "INACTIVE",
             fatherName: "-",
-            motherName: null,
             dateOfBirth: null,
             gender: null,
             mobile: "",

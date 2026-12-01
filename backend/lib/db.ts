@@ -87,6 +87,7 @@ async function syncDatabase(): Promise<void> {
     `).catch(() => undefined);
 
     for (const table of ["employees", "employee_registrations"]) {
+      await addColumn(table, "guardianRelation", "ENUM('FATHER', 'HUSBAND') NOT NULL DEFAULT 'FATHER'");
       await addColumn(table, "certifications", "TEXT NULL");
       await addColumn(table, "otherInformation", "TEXT NULL");
     }

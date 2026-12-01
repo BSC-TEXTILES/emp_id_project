@@ -10,8 +10,8 @@ describe("Rejected Records & Dossier PDF Generation", () => {
       registration: {
         referenceNo: "REG-20261130-9988",
         fullName: "Ramesh Patil",
+        guardianRelation: "FATHER",
         fatherName: "Suresh Patil",
-        motherName: "Shantha Patil",
         mobile: "9876543210",
         email: "ramesh@example.com",
         dateOfBirth: "15 May 1995",

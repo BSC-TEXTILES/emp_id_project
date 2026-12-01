@@ -150,8 +150,8 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       data: {
         ...(codeChanged ? { employeeCode: newEmployeeCode } : {}),
         fullName: data.fullName,
+        ...(data.guardianRelation ? { guardianRelation: data.guardianRelation } : {}),
         fatherName: data.fatherName,
-        motherName: data.motherName,
         dateOfBirth: data.dateOfBirth,
         gender: data.gender,
         mobile: data.mobile.replace(/^\+91[-]?/, ""),

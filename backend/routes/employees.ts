@@ -45,6 +45,7 @@ export const GET = handler(async (req: NextRequest) => {
         id: true,
         employeeCode: true,
         fullName: true,
+        guardianRelation: true,
         fatherName: true,
         mobile: true,
         photoPath: true,

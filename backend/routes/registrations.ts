@@ -88,8 +88,8 @@ export const POST = handler(async (req: NextRequest) => {
       data: {
         referenceNo: randomReference("REG"),
         fullName: data.fullName,
+        guardianRelation: data.guardianRelation,
         fatherName: data.fatherName,
-        motherName: data.motherName,
         dateOfBirth: data.dateOfBirth,
         gender: data.gender,
         mobile,
@@ -218,6 +218,7 @@ export const GET = handler(async (req: NextRequest) => {
         id: true,
         referenceNo: true,
         fullName: true,
+        guardianRelation: true,
         fatherName: true,
         mobile: true,
         createdAt: true,

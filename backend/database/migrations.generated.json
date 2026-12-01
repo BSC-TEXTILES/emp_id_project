@@ -34,5 +34,9 @@
   {
     "filename": "009_refresh_tokens.sql",
     "sql": "-- Persistent refresh-token rotation (replaces the in-memory store, which was\n-- wiped whenever the Node process restarted). Additive only.\nCREATE TABLE `refresh_tokens` (\n    `id` INTEGER NOT NULL AUTO_INCREMENT,\n    `tokenHash` VARCHAR(64) NOT NULL,\n    `familyId` VARCHAR(64) NOT NULL,\n    `sessionId` VARCHAR(191) NOT NULL,\n    `userId` INTEGER NOT NULL,\n    `used` BOOLEAN NOT NULL DEFAULT false,\n    `revoked` BOOLEAN NOT NULL DEFAULT false,\n    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n    `lastSeenAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),\n\n    UNIQUE INDEX `refresh_tokens_tokenHash_key`(`tokenHash`),\n    INDEX `refresh_tokens_familyId_idx`(`familyId`),\n    INDEX `refresh_tokens_sessionId_idx`(`sessionId`),\n    INDEX `refresh_tokens_createdAt_idx`(`createdAt`),\n    PRIMARY KEY (`id`)\n) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\n\nALTER TABLE `refresh_tokens` ADD CONSTRAINT `refresh_tokens_sessionId_fkey` FOREIGN KEY (`sessionId`) REFERENCES `sessions`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;\n\n-- Sessions now have a 1-hour absolute lifetime; drop any longer-lived leftovers.\nDELETE FROM `sessions` WHERE `expiresAt` > DATE_ADD(NOW(3), INTERVAL 1 HOUR);\n"
+  },
+  {
+    "filename": "010_guardian_relation.sql",
+    "sql": "-- Add guardianRelation (Father / Husband) to employees and employee_registrations.\n-- Existing records default to 'FATHER'. Legacy motherName column is not dropped\n-- so existing historical data is preserved safely without data loss.\nALTER TABLE `employees` ADD COLUMN `guardianRelation` ENUM('FATHER', 'HUSBAND') NOT NULL DEFAULT 'FATHER' AFTER `fatherName`;\nALTER TABLE `employee_registrations` ADD COLUMN `guardianRelation` ENUM('FATHER', 'HUSBAND') NOT NULL DEFAULT 'FATHER' AFTER `fatherName`;\n"
   }
 ]

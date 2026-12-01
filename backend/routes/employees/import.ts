@@ -208,8 +208,10 @@ export const POST = handler(async (req: NextRequest) => {
 
     // 1. Personal & Contact fields
     checkField(["Full Name", "fullName", "Name", "Employee Name"], "fullName", "Full Name", employee.fullName);
-    checkField(["Father's Name", "fatherName"], "fatherName", "Father's Name", employee.fatherName);
-    checkField(["Mother's Name", "motherName"], "motherName", "Mother's Name", employee.motherName);
+    checkField(["Guardian Relation", "Relation", "guardianRelation"], "guardianRelation", "Father / Husband Relation", employee.guardianRelation, (v) =>
+      v.trim().toUpperCase() === "HUSBAND" ? "HUSBAND" : "FATHER",
+    );
+    checkField(["Father / Husband Name", "Father Name", "Husband Name", "Father's Name", "fatherName"], "fatherName", "Father / Husband Name", employee.fatherName);
     checkField(["Mobile Number", "mobile", "Mobile", "Phone"], "mobile", "Mobile Number", employee.mobile);
     checkField(["Alternate Mobile", "altMobile"], "altMobile", "Alternate Mobile", employee.altMobile);
     checkField(["Email Address", "email", "Email"], "email", "Email Address", employee.email);

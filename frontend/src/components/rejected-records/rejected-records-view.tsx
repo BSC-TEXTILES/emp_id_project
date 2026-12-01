@@ -26,8 +26,8 @@ export type RejectedRecord = {
   id: number;
   referenceNo: string;
   fullName: string;
+  guardianRelation?: string | null;
   fatherName: string;
-  motherName: string | null;
   mobile: string;
   email: string | null;
   dateOfBirth: string | null;
@@ -385,7 +385,9 @@ export function RejectedRecordsView({
                   <span className="font-semibold text-slate-900">{selectedRecord.fullName}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500">Father&apos;s Name:</span>{" "}
+                  <span className="text-slate-500">
+                    {selectedRecord.guardianRelation === "HUSBAND" ? "Husband Name:" : "Father Name:"}
+                  </span>{" "}
                   <span className="font-semibold text-slate-900">{selectedRecord.fatherName}</span>
                 </div>
                 <div>

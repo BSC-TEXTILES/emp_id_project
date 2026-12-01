@@ -72,10 +72,15 @@ const maritalField = z.preprocess(
   z.enum(["SINGLE", "MARRIED", "DIVORCED", "WIDOWED"]).optional(),
 );
 
+const guardianRelationField = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() ? v.trim().toUpperCase() : "FATHER"),
+  z.enum(["FATHER", "HUSBAND"]).default("FATHER"),
+);
+
 export const registrationSchema = z.object({
   fullName: requiredText("Employee full name", 120),
-  fatherName: requiredText("Father's name", 120),
-  motherName: optionalText(120),
+  guardianRelation: guardianRelationField,
+  fatherName: requiredText("Father / Husband name", 120),
   dateOfBirth: birthDateField,
   gender: genderField,
   mobile: mobileField,
@@ -187,7 +192,7 @@ export const reviewRegistrationSchema = z.object({
 
 export const employeeUpdateSchema = registrationSchema.partial().extend({
   fullName: requiredText("Employee full name", 120),
-  fatherName: requiredText("Father's name", 120),
+  fatherName: requiredText("Father / Husband name", 120),
   mobile: mobileField,
   currentAddress: requiredText("Current address", 500, 5),
   statusCode: optionalText(30),

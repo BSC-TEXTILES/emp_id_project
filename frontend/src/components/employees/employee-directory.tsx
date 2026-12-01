@@ -35,6 +35,7 @@ type Row = {
   id: number;
   employeeCode: string;
   fullName: string;
+  guardianRelation?: string | null;
   fatherName: string;
   mobile: string;
   photoPath: string | null;
@@ -127,7 +128,7 @@ export function EmployeeDirectory({
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               className="pl-9"
-              placeholder="Search by employee ID, name, father's name or mobile"
+              placeholder="Search by employee ID, name, father / husband name or mobile"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && apply({ q: search })}
@@ -281,7 +282,9 @@ export function EmployeeDirectory({
                           <Link href={`/dashboard/employees/${row.id}`} className="font-medium text-slate-900 hover:text-brand-700">
                             {row.fullName}
                           </Link>
-                          <p className="text-xs text-slate-500">S/O {row.fatherName}</p>
+                          <p className="text-xs text-slate-500">
+                            {row.guardianRelation === "HUSBAND" ? "W/O" : "S/O"} {row.fatherName}
+                          </p>
                         </div>
                       </div>
                     </td>

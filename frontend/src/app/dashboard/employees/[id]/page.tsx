@@ -227,8 +227,8 @@ export default async function EmployeeProfilePage({
                   id: employee.id,
                   employeeCode: employee.employeeCode,
                   fullName: employee.fullName,
+                  guardianRelation: employee.guardianRelation ?? "FATHER",
                   fatherName: employee.fatherName,
-                  motherName: employee.motherName,
                   dateOfBirth: employee.dateOfBirth?.toISOString() ?? null,
                   gender: employee.gender,
                   mobile: employee.mobile,
@@ -335,8 +335,10 @@ export default async function EmployeeProfilePage({
             </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               <Item label="Employee Full Name" value={employee.fullName} />
-              <Item label="Father's Name" value={employee.fatherName} />
-              <Item label="Mother's Name" value={employee.motherName ?? "—"} />
+              <Item
+                label={employee.guardianRelation === "HUSBAND" ? "Husband Name" : "Father Name"}
+                value={employee.fatherName}
+              />
               <Item label="Date of Birth" value={formatDate(employee.dateOfBirth)} />
               <Item label="Gender" value={employee.gender ? titleCase(employee.gender) : "—"} />
               <Item label="Blood Group" value={employee.bloodGroup ?? "—"} />
@@ -685,7 +687,9 @@ export default async function EmployeeProfilePage({
 
                   <div className="mt-4 border-t border-slate-100 pt-3 text-left text-xs space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Father&apos;s Name:</span>
+                      <span className="text-slate-500">
+                        {employee.guardianRelation === "HUSBAND" ? "Husband Name:" : "Father Name:"}
+                      </span>
                       <span className="font-medium text-slate-800">{employee.fatherName}</span>
                     </div>
                     <div className="flex justify-between">

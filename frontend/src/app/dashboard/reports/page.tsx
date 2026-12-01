@@ -63,16 +63,16 @@ export default async function ReportsPage({
 
   const selectedEmployee = filters.employeeId
     ? await db.employee.findUnique({
-        where: { id: Number(filters.employeeId) },
-        include: {
-          department: true,
-          section: true,
-          designation: true,
-          location: true,
-          qrTokens: { where: { isActive: true }, take: 1 },
-          documents: { where: { isCurrent: true }, include: { category: true } },
-        },
-      })
+      where: { id: Number(filters.employeeId) },
+      include: {
+        department: true,
+        section: true,
+        designation: true,
+        location: true,
+        qrTokens: { where: { isActive: true }, take: 1 },
+        documents: { where: { isCurrent: true }, include: { category: true } },
+      },
+    })
     : null;
 
   const link = (report: string, format: string, extra?: Record<string, string>) => {
@@ -92,84 +92,84 @@ export default async function ReportsPage({
     formats: string[];
     extra?: Record<string, string>;
   }[] = [
-    {
-      id: 1,
-      title: "1. Employee Master Report",
-      description: "Comprehensive master report with all database fields: personal, contact, address, employment, statutory PF/ESI, bank, and documents.",
-      report: "master",
-      formats: ["csv", "xlsx", "pdf", "zip"],
-    },
-    {
-      id: 2,
-      title: "2. Employee Personal Details",
-      description: "Biographical details, emergency contacts, permanent and present residential addresses.",
-      report: "personal",
-      formats: ["csv", "xlsx", "pdf"],
-    },
-    {
-      id: 3,
-      title: "3. Employee ID Card Details",
-      description: "Strictly ID card-related fields: Photo status, ID, full name, father's name, department, section, designation, location, mobile, blood group, and QR code.",
-      report: "idcard",
-      formats: ["csv", "xlsx", "pdf", "zip"],
-    },
-    {
-      id: 4,
-      title: "4. Department-Wise Report",
-      description: "Headcount summary per department: total staff, active employees, on leave, and departures.",
-      report: "departments",
-      formats: ["csv", "xlsx", "pdf"],
-    },
-    {
-      id: 5,
-      title: "5. Section-Wise Report",
-      description: "Employee distribution by department section and subsection with active staff counts.",
-      report: "sections",
-      formats: ["csv", "xlsx", "pdf"],
-    },
-    {
-      id: 6,
-      title: "6. Location-Wise Report",
-      description: "Headcount and departmental breakdown across showrooms (BEL, DAV, SHI, HQ).",
-      report: "locations",
-      formats: ["csv", "xlsx", "pdf"],
-    },
-    {
-      id: 7,
-      title: "7. Employee Joining Report",
-      description: "Employee joining history filterable by date range, showroom, and employment type.",
-      report: "joining",
-      formats: ["csv", "xlsx", "pdf"],
-    },
-    {
-      id: 8,
-      title: "8. Registration Queue Report",
-      description: "Submitted employee registration forms with verification status and approval trail.",
-      report: "registrations",
-      formats: ["csv", "xlsx", "pdf"],
-    },
-    {
-      id: 9,
-      title: "9. Employee Document Status Report",
-      description: "Document compliance metrics: total uploaded, verified, pending review, rejected, and missing categories.",
-      report: "documents",
-      formats: ["csv", "xlsx", "pdf"],
-    },
-    {
-      id: 10,
-      title: "10. PF & ESI Statutory Status Report",
-      description: "Statutory Provident Fund UAN, Member ID, ESIC number, and compliance verification status.",
-      report: "pf-esi",
-      formats: ["csv", "xlsx", "pdf"],
-    },
-    {
-      id: 11,
-      title: "11. Employee Bank Verification Report",
-      description: "Bank details, branches, IFSC, masked account numbers, and verification audit trail.",
-      report: "bank-verification",
-      formats: ["csv", "xlsx", "pdf"],
-    },
-  ];
+      {
+        id: 1,
+        title: "1. Employee Master Report",
+        description: "Comprehensive master report with all database fields: personal, contact, address, employment, statutory PF/ESI, bank, and documents.",
+        report: "master",
+        formats: ["csv", "xlsx", "pdf", "zip"],
+      },
+      {
+        id: 2,
+        title: "2. Employee Personal Details",
+        description: "Biographical details, emergency contacts, permanent and present residential addresses.",
+        report: "personal",
+        formats: ["csv", "xlsx", "pdf"],
+      },
+      {
+        id: 3,
+        title: "3. Employee ID Card Details",
+        description: "Strictly ID card-related fields: Photo status, ID, full name, father / husband name, department, section, designation, location, mobile, blood group, and QR code.",
+        report: "idcard",
+        formats: ["csv", "xlsx", "pdf", "zip"],
+      },
+      {
+        id: 4,
+        title: "4. Department-Wise Report",
+        description: "Headcount summary per department: total staff, active employees, on leave, and departures.",
+        report: "departments",
+        formats: ["csv", "xlsx", "pdf"],
+      },
+      {
+        id: 5,
+        title: "5. Section-Wise Report",
+        description: "Employee distribution by department section and subsection with active staff counts.",
+        report: "sections",
+        formats: ["csv", "xlsx", "pdf"],
+      },
+      {
+        id: 6,
+        title: "6. Location-Wise Report",
+        description: "Headcount and departmental breakdown across showrooms (BEL, DAV, SHI, HQ).",
+        report: "locations",
+        formats: ["csv", "xlsx", "pdf"],
+      },
+      {
+        id: 7,
+        title: "7. Employee Joining Report",
+        description: "Employee joining history filterable by date range, showroom, and employment type.",
+        report: "joining",
+        formats: ["csv", "xlsx", "pdf"],
+      },
+      {
+        id: 8,
+        title: "8. Registration Queue Report",
+        description: "Submitted employee registration forms with verification status and approval trail.",
+        report: "registrations",
+        formats: ["csv", "xlsx", "pdf"],
+      },
+      {
+        id: 9,
+        title: "9. Employee Document Status Report",
+        description: "Document compliance metrics: total uploaded, verified, pending review, rejected, and missing categories.",
+        report: "documents",
+        formats: ["csv", "xlsx", "pdf"],
+      },
+      {
+        id: 10,
+        title: "10. PF & ESI Statutory Status Report",
+        description: "Statutory Provident Fund UAN, Member ID, ESIC number, and compliance verification status.",
+        report: "pf-esi",
+        formats: ["csv", "xlsx", "pdf"],
+      },
+      {
+        id: 11,
+        title: "11. Employee Bank Verification Report",
+        description: "Bank details, branches, IFSC, masked account numbers, and verification audit trail.",
+        report: "bank-verification",
+        formats: ["csv", "xlsx", "pdf"],
+      },
+    ];
 
   return (
     <div className="space-y-6">

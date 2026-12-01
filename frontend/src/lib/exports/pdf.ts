@@ -155,6 +155,7 @@ export async function createProfilePdf(options: {
   employee: {
     employeeCode: string;
     fullName: string;
+    guardianRelation?: string | null;
     fatherName: string;
     mobile: string;
     email: string | null;
@@ -231,7 +232,7 @@ export async function createProfilePdf(options: {
     {
       title: "Personal information",
       rows: [
-        ["Father's name", emp.fatherName],
+        [emp.guardianRelation === "HUSBAND" ? "Husband Name" : "Father Name", emp.fatherName],
         ["Date of birth", emp.dateOfBirth ?? "—"],
         ["Gender", emp.gender ?? "—"],
         ["Blood group", emp.bloodGroup ?? "—"],

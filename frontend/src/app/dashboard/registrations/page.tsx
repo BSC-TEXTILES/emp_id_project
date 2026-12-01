@@ -54,6 +54,7 @@ export default async function RegistrationsPage({
         id: true,
         referenceNo: true,
         fullName: true,
+        guardianRelation: true,
         fatherName: true,
         mobile: true,
         createdAt: true,
