@@ -11,6 +11,14 @@ if (process.env.NODE_ENV !== "production") globalForDb.mysqlDb = db;
 
 let syncStarted = false;
 
+async function tableExists(table: string): Promise<boolean> {
+  const rows = await prisma.$queryRawUnsafe<{ n: bigint }[]>(
+    "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+    table,
+  );
+  return Number(rows[0]?.n ?? 0) > 0;
+}
+
 async function columnExists(table: string, column: string): Promise<boolean> {
   const rows = await prisma.$queryRawUnsafe<{ n: bigint }[]>(
     "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
@@ -38,6 +46,21 @@ export async function ensureDbSynced(): Promise<void> {
   syncStarted = true;
 
   try {
+    // If the core `users` table does not exist yet (e.g. build could not reach MySQL),
+    // apply the numbered SQL migrations automatically on startup.
+    if (!(await tableExists("users"))) {
+      const { runSqlMigrations } = await import("../database/migrate");
+      await runSqlMigrations();
+    }
+
+    // Ensure auth/login columns exist even on older pre-migration schemas.
+    await addColumn("users", "employeeId", "INTEGER NULL");
+    await addColumn("users", "dataScope", "ENUM('ALL', 'DEPARTMENTS', 'SELECTED', 'OWN') NOT NULL DEFAULT 'ALL'");
+    await addColumn("users", "failedLoginCount", "INTEGER NOT NULL DEFAULT 0");
+    await addColumn("users", "lockedUntil", "DATETIME(3) NULL");
+    await addColumn("users", "passwordChangedAt", "DATETIME(3) NULL");
+    await addColumn("users", "createdById", "INTEGER NULL");
+
     // Official BSC Store Location Addresses & Contact Details
     await prisma.$executeRawUnsafe(`
       UPDATE \`locations\` SET \`address\` = 'BSC Textiles, 1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'BEL' OR \`name\` LIKE '%Belagavi%';

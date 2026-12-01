@@ -25,6 +25,10 @@ const app = path.join(standalone, 'frontend');
 fs.cpSync(path.join(dest, 'static'), path.join(app, '.next', 'static'), { recursive: true });
 const publicDir = path.join(root, 'frontend', 'public');
 if (fs.existsSync(publicDir)) fs.cpSync(publicDir, path.join(app, 'public'), { recursive: true });
+const migrationsDir = path.join(root, 'backend', 'database', 'migrations');
+if (fs.existsSync(migrationsDir)) {
+  fs.cpSync(migrationsDir, path.join(standalone, 'backend', 'database', 'migrations'), { recursive: true });
+}
 // Monorepo tracing nests the generated entry point under frontend. Expose the
 // conventional entry point used by hosting platforms without relocating it.
 fs.writeFileSync(path.join(standalone, 'server.js'), "require('./frontend/server.js');\n");

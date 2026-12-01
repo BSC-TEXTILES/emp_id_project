@@ -21,6 +21,8 @@ try {
   run("npx tsx database/seeds/seed.ts");
   console.log("[setup-db] Database ready");
 } catch (err) {
-  console.warn(`[setup-db] Notice: Database setup failed during build (${err.message}).`);
-  console.log("[setup-db] Build will continue. Run 'npm run db:setup' after deployment when MySQL is reachable.");
+  console.error(`[setup-db] Database setup failed: ${err.message}`);
+  console.error("[setup-db] Failing the build so a site with a missing or broken schema is not deployed.");
+  console.error("[setup-db] Set SKIP_DB_SETUP=true to build without a database (e.g. offline builds).");
+  process.exit(1);
 }
