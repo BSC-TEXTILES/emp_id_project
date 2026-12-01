@@ -595,29 +595,27 @@ export async function createEmployeeCardPdf(options: {
     // Red accent divider line
     front.drawLine({ start: { x: (w - 44) / 2, y: nameY - 14.5 }, end: { x: (w + 44) / 2, y: nameY - 14.5 }, thickness: 0.85, color: red });
 
-    // Key-Value Information: ID, Mobile, Blood Group (if available), Validity (if configured)
+    // Key-Value Information: ID, Team, Location (with clean vector icons)
     let metaY = nameY - 24;
-    const labelX = 18, valX = 62;
-    const rowStep = 10;
+    const iconX = 14, labelX = 24, valX = 56;
+    const rowStep = 10.5;
 
+    // Row 1: ID
+    front.drawSvgPath("M 1 0 L 7 0 L 7 8 L 1 8 Z M 3 2 L 5 2 L 5 3 L 3 3 Z", { x: iconX, y: metaY + 5.5, scale: 0.75, color: navy });
     front.drawText("ID", { x: labelX, y: metaY, size: 6.5, font: bold, color: navy });
     front.drawText(": " + options.employee.employeeCode, { x: valX, y: metaY, size: 6.5, font: bold, color: navy });
     metaY -= rowStep;
 
-    front.drawText("Mobile", { x: labelX, y: metaY, size: 6, font: bold, color: muted });
-    front.drawText(": " + (options.employee.mobile || "-"), { x: valX, y: metaY, size: 6, font, color: navy });
+    // Row 2: Team
+    front.drawSvgPath("M 4 2 A 1.5 1.5 0 1 1 3.9 2 Z M 1 7 C 1 5.5 7 5.5 7 7 Z", { x: iconX, y: metaY + 5.5, scale: 0.8, color: navy });
+    front.drawText("Team", { x: labelX, y: metaY, size: 6.2, font: bold, color: navy });
+    front.drawText(": " + truncate(options.employee.department || options.employee.role || "-", font, 6.2, 74), { x: valX, y: metaY, size: 6.2, font, color: navy });
     metaY -= rowStep;
 
-    if (options.employee.bloodGroup) {
-      front.drawText("Blood Group", { x: labelX, y: metaY, size: 6, font: bold, color: muted });
-      front.drawText(": " + options.employee.bloodGroup, { x: valX, y: metaY, size: 6, font: bold, color: red });
-      metaY -= rowStep;
-    }
-
-    if (options.employee.validity) {
-      front.drawText("Valid Thru", { x: labelX, y: metaY, size: 6, font: bold, color: muted });
-      front.drawText(": " + options.employee.validity, { x: valX, y: metaY, size: 6, font, color: navy });
-    }
+    // Row 3: Location
+    front.drawSvgPath("M 4 0 C 2 0 1 1.5 1 3 C 1 5 4 8 4 8 C 4 8 7 5 7 3 C 7 1.5 6 0 4 0 Z", { x: iconX, y: metaY + 6, scale: 0.75, color: navy });
+    front.drawText("Location", { x: labelX, y: metaY, size: 6.2, font: bold, color: navy });
+    front.drawText(": " + truncate(options.employee.location || "Davanagere", font, 6.2, 74), { x: valX, y: metaY, size: 6.2, font, color: navy });
   }
 
   // =========================================================================
@@ -630,13 +628,7 @@ export async function createEmployeeCardPdf(options: {
     const maxTextW = w - 28;
     let curY = h - 58;
 
-    // 1. Employee Mobile Number
-    back.drawText("EMPLOYEE MOBILE", { x: leftX, y: curY, size: 4.8, font: bold, color: muted });
-    curY -= 7.5;
-    back.drawText(options.employee.mobile || "-", { x: leftX, y: curY, size: 6.8, font: bold, color: navy });
-    curY -= 12;
-
-    // 2. Employee Permanent Residential Address
+    // 1. Employee Permanent Residential Address
     back.drawText("PERMANENT ADDRESS", { x: leftX, y: curY, size: 4.8, font: bold, color: muted });
     curY -= 7.5;
     const addrText = (options.employee.permanentAddress || "-").trim();

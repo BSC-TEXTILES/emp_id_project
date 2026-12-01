@@ -220,27 +220,22 @@ export function IdentityCardPreview({
 
             {/* Bottom Metadata */}
             <div className="relative z-10 w-full px-3 pb-3 text-[7.5px] text-slate-700">
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-[#082c4c] w-14 shrink-0">ID</span>
+                  <IdCard className="h-3 w-3 shrink-0 text-[#082c4c]" />
+                  <span className="font-bold text-[#082c4c] w-12 shrink-0">ID</span>
                   <span className="font-bold text-[#082c4c]">: {employee.employeeCode}</span>
                 </div>
                 <div className="flex items-center gap-1.5 truncate">
-                  <span className="font-semibold text-slate-500 w-14 shrink-0">Mobile</span>
-                  <span className="font-medium text-slate-800 truncate">: {employee.mobile || "-"}</span>
+                  <Users className="h-3 w-3 shrink-0 text-[#082c4c]" />
+                  <span className="font-semibold text-[#082c4c] w-12 shrink-0">Team</span>
+                  <span className="font-medium text-slate-800 truncate">: {employee.department || "—"}</span>
                 </div>
-                {employee.bloodGroup ? (
-                  <div className="flex items-center gap-1.5 truncate">
-                    <span className="font-semibold text-slate-500 w-14 shrink-0">Blood Group</span>
-                    <span className="font-bold text-[#cc0404] truncate">: {employee.bloodGroup}</span>
-                  </div>
-                ) : null}
-                {employee.validity ? (
-                  <div className="flex items-center gap-1.5 truncate">
-                    <span className="font-semibold text-slate-500 w-14 shrink-0">Valid Thru</span>
-                    <span className="font-medium text-slate-800 truncate">: {employee.validity}</span>
-                  </div>
-                ) : null}
+                <div className="flex items-center gap-1.5 truncate">
+                  <MapPin className="h-3 w-3 shrink-0 text-[#082c4c]" />
+                  <span className="font-semibold text-[#082c4c] w-12 shrink-0">Location</span>
+                  <span className="font-medium text-slate-800 truncate">: {employee.location || "Davanagere"}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -285,12 +280,8 @@ export function IdentityCardPreview({
               <div className="mx-auto mt-1 h-[0.75px] w-32 bg-[#cc0404]" />
             </div>
 
-            {/* Employee Contact, Permanent Address & Emergency Contact */}
+            {/* Permanent Address & Emergency Contact */}
             <div className="relative z-10 w-full space-y-2 text-left px-1">
-              <div>
-                <p className="text-[5.5px] font-bold uppercase tracking-wider text-slate-400">Employee Mobile</p>
-                <p className="text-[8px] font-bold text-[#082c4c]">{employee.mobile || "-"}</p>
-              </div>
               <div>
                 <p className="text-[5.5px] font-bold uppercase tracking-wider text-slate-400">Permanent Address</p>
                 <p className="text-[6.5px] leading-snug text-[#082c4c] line-clamp-3">
