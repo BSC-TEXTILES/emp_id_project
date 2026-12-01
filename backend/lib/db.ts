@@ -8,15 +8,7 @@ export const db = globalForDb.mysqlDb ?? new MysqlClient();
 
 if (process.env.NODE_ENV !== "production") globalForDb.mysqlDb = db;
 
-let syncStarted = false;
-
-async function tableExists(table: string): Promise<boolean> {
-  const rows = await db.$queryRawUnsafe<{ n: bigint }[]>(
-    "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
-    table,
-  );
-  return Number(rows[0]?.n ?? 0) > 0;
-}
+let syncPromise: Promise<void> | null = null;
 
 async function columnExists(table: string, column: string): Promise<boolean> {
   const rows = await db.$queryRawUnsafe<{ n: bigint }[]>(
@@ -39,17 +31,29 @@ const CHARSET = "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci";
  * Safety net for deployments where the SQL migrations could not run
  * during the build: adds missing columns and tables (never drops anything).
  * The migrations in database/migrations remain the source of truth.
+ *
+ * Concurrent callers share one run, so the first request waits for the schema
+ * instead of querying tables that are still being created.
  */
-export async function ensureDbSynced(): Promise<void> {
-  if (syncStarted) return;
-  syncStarted = true;
+export function ensureDbSynced(): Promise<void> {
+  if (!syncPromise) {
+    syncPromise = syncDatabase().catch((error) => {
+      // Allow a later request to retry after a transient database failure.
+      syncPromise = null;
+      throw error;
+    });
+  }
+  return syncPromise;
+}
 
+async function syncDatabase(): Promise<void> {
   try {
-    // If the core `users` table does not exist yet (e.g. build could not reach MySQL),
-    // apply the numbered SQL migrations automatically on startup.
-    if (!(await tableExists("users"))) {
-      const { runSqlMigrations } = await import("../database/migrate");
-      await runSqlMigrations();
+    // Always run the migration runner: it is a no-op on an up-to-date schema and
+    // replays migrations when the ledger says applied but required tables are missing.
+    const { runSqlMigrations } = await import("../database/migrate");
+    const migrations = await runSqlMigrations();
+    if (migrations.applied.length > 0) {
+      console.log(`[db] applied migrations: ${migrations.applied.join(", ")}`);
     }
 
     // Ensure auth/login columns exist even on older pre-migration schemas.
@@ -216,9 +220,12 @@ export async function ensureDbSynced(): Promise<void> {
       }
     }
   } catch (error) {
-    // Database unreachable (e.g. during build); the next server start retries.
-    syncStarted = false;
-    if (process.env.NODE_ENV !== "production") console.warn("[db] schema sync skipped:", (error as Error).message);
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[db] startup schema sync failed: ${message}`);
+    if (process.env.NODE_ENV !== "production" && error instanceof Error && error.stack) {
+      console.error(error.stack);
+    }
+    throw error;
   }
 }
 

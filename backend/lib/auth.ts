@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { db } from "./db";
+import { db, ensureDbSynced } from "./db";
 import { randomToken, sha256 } from "./crypto";
 import { grantsToPermissionKeys, resolveGrants, type Grant } from "./modules";
 import { resolveDataScope, type DataScope } from "./data-scope";
@@ -150,6 +150,7 @@ export async function destroySession(): Promise<void> {
  * inactivity expiry. Cached per request so pages/layouts don't duplicate work.
  */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+  await ensureDbSynced().catch(() => undefined);
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;

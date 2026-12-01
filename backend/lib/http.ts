@@ -2,6 +2,7 @@ import { databaseUnavailable } from "./database-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { getSessionUser, SessionUser, can } from "./auth";
+import { ensureDbSynced } from "./db";
 
 export class HttpError extends Error {
   status: number;
@@ -60,6 +61,9 @@ type Handler = (req: NextRequest, ctx: { params: Promise<Record<string, string>>
 /** Wraps route handlers with CSRF, error mapping and no-store defaults. */
 export function handler(fn: Handler): Handler {
   return async (req, ctx) => {
+    // Make the first request wait for first-run migrations/seed instead of
+    // querying tables that are still being created on a fresh deployment.
+    await ensureDbSynced().catch(() => undefined);
     try {
       assertSameOrigin(req);
       const res = await fn(req, ctx);

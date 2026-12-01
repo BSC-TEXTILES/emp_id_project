@@ -14,6 +14,7 @@
     "lint": "npm run lint -w frontend",
     "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
     "db:migrate": "npx tsx -e \"import { runSqlMigrations } from './backend/database/migrate'; runSqlMigrations().then(r => console.log(r));\"",
+    "db:bundle": "node backend/database/generate-migrations-json.mjs",
     "db:seed": "npx tsx database/seeds/seed.ts",
     "db:catalog": "npx tsx database/seeds/catalog.ts",
     "db:backup": "bash database/scripts/backup.sh",

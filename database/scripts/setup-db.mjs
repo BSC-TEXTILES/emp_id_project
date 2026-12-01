@@ -15,6 +15,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const run = (cmd) => execSync(cmd, { cwd: root, stdio: "inherit", env: process.env });
 
 try {
+  console.log("[setup-db] Bundling SQL migrations for standalone runtime...");
+  run("node backend/database/generate-migrations-json.mjs");
   console.log("[setup-db] Applying MySQL SQL migrations...");
   run("npx tsx -e \"import { runSqlMigrations } from './backend/database/migrate'; runSqlMigrations().then(r => { console.log('[setup-db] Migrations:', r); process.exit(0); }).catch(e => { console.error(e); process.exit(1); });\"");
   console.log("[setup-db] Seeding base data...");

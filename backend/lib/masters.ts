@@ -1,9 +1,10 @@
-import { db } from "./db";
+import { db, ensureDbSynced } from "./db";
 import type { RegistrationOptions } from "./registration-options";
 
 export type { RegistrationOptions };
 
 export async function getRegistrationOptions(): Promise<RegistrationOptions> {
+  await ensureDbSynced().catch(() => undefined);
   const [departments, sections, subsections, floors, designations, locations, employmentTypes, reportingManagers] =
     await Promise.all([
       db.department.findMany({
