@@ -40,7 +40,7 @@ const nextConfig = {
   poweredByHeader: false,
   outputFileTracingRoot: projectRoot,
   transpilePackages: ["@bsc/backend"],
-  serverExternalPackages: ["@node-rs/argon2", "exceljs", "pdf-lib", "qrcode"],
+  serverExternalPackages: ["@node-rs/argon2", "exceljs", "pdf-lib", "pdfkit", "qrcode"],
   async headers() {
     return [
       {

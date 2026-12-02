@@ -78,7 +78,34 @@ export function LoanExcel({ permissions, query, onSaved }: { permissions: string
 
   return (
     <details className="card p-4">
-      <summary className="cursor-pointer font-semibold">Excel import and export (EMI register)</summary>
+      <summary className="cursor-pointer font-semibold">Excel Import &amp; Export Centre</summary>
+      {permissions.includes("loans.export") && (
+      <div className="my-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <p className="text-xs font-semibold text-slate-700">Download Excel templates</p>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          {[
+            { key: "applications", label: "New Loan Applications" },
+            { key: "recovery", label: "Monthly EMI Recovery" },
+            { key: "disbursement", label: "Bulk Loan Disbursement" },
+            { key: "update", label: "Loan Data Update" },
+            { key: "register", label: "Employee Loan Register" },
+            { key: "1", label: "EMI Register (Nov→Oct)" },
+          ].map((template) => (
+            <a
+              key={template.key}
+              className="text-brand-700 underline"
+              href={`/api/loans/excel?template=${template.key}${template.key === "1" ? `&cycle=${cycle}` : ""}`}
+            >
+              {template.label}
+            </a>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-slate-500">
+          Every template carries an example row (demonstration data only) and an instructions sheet. Import validation never
+          creates a loan for an unknown employee.
+        </p>
+      </div>
+      )}
       <div className="my-4 flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-sm">
           Recovery year

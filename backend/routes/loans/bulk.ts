@@ -4,7 +4,7 @@ import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 import { assertEmployeeIdInScope } from "../../lib/scope";
 import { calendarDate, parseMoney } from "../../lib/loans/accounting";
 import { recordRepayment } from "../../lib/loans/service";
-const row = z.object({ loanId:z.number().int().positive(), amount:z.string().regex(/^\d+(\.\d{1,2})?$/), date:z.string(), reference:z.string().trim().min(1).max(100), remarks:z.string().max(2000).optional() });
+const row = z.object({ loanId:z.number().int().positive(), amount:z.string().regex(/^\d+(\.\d{1,2})?$/), date:z.string(), reference:z.string().trim().min(1).max(100), remarks:z.string().max(2000).optional(), paymentMode:z.enum(['CASH','BANK_TRANSFER','SALARY_DEDUCTION','UPI','CHEQUE','OTHER']).optional() });
 export const POST=handler(async req=>{
  const user=await requireApiUser('loans.repay');
  const input=z.object({rows:z.array(z.unknown()).min(1).max(100)}).parse(await req.json());

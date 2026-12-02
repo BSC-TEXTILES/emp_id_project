@@ -7,6 +7,7 @@ import { calendarDate, generateFullEMISchedule } from "../../../lib/loans/accoun
 import type { DbTypes } from "../../../database/types";
 import PDFDocument from "pdfkit";
 import { PassThrough } from "stream";
+import { tryReadLocal } from "../../../lib/storage";
 
 interface ScheduleItem {
   number: number;
@@ -158,6 +159,19 @@ export const GET = handler(async (req) => {
     doc.strokeColor("#1e3a5f").lineWidth(1).moveTo(40, doc.y).lineTo(555, doc.y).stroke();
     doc.moveDown(0.5);
 
+    // Employee photograph, embedded when the stored image can be read.
+    const headerBottom = doc.y;
+    const photoBytes = emp.photoPath ? await tryReadLocal(emp.photoPath) : null;
+    if (photoBytes) {
+      try {
+        doc.image(photoBytes, 475, headerBottom, { fit: [70, 84] });
+        doc.fontSize(7).fillColor("#64748b").text("Employee Photograph", 475, headerBottom + 86, { width: 70, align: "center" });
+      } catch {
+        // Unsupported or corrupt image: the statement still renders without it.
+      }
+      doc.y = headerBottom + 100;
+    }
+
     // A. EMPLOYEE PROFILE
     doc.fontSize(12).font("Helvetica-Bold").fillColor("#1e3a5f").text("A. EMPLOYEE PROFILE");
     doc.moveDown(0.3);
@@ -180,12 +194,6 @@ export const GET = handler(async (req) => {
       y += 18;
     }
     doc.y = y + 10;
-
-    // Employee photo placeholder
-    if (emp.photoPath) {
-      doc.fontSize(9).fillColor("#64748b").text("[Employee Photograph]", 40, doc.y);
-      doc.moveDown(0.5);
-    }
 
     // B. LOAN INFORMATION
     doc.fontSize(12).font("Helvetica-Bold").fillColor("#1e3a5f").text("B. LOAN INFORMATION");

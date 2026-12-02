@@ -44,13 +44,16 @@ const create = z.object({
   remarks: z.string().max(2000).optional(),
 });
 
+const paymentMode = z.enum(["CASH", "BANK_TRANSFER", "SALARY_DEDUCTION", "UPI", "CHEQUE", "OTHER"]).optional();
+
 const recover = z.object({
   action: z.literal("REPAY"),
   loanId: z.number().int().positive(),
   amount,
   date,
   reference: z.string().trim().min(1).max(100),
-  remarks: z.string().max(2000).optional()
+  remarks: z.string().max(2000).optional(),
+  paymentMode,
 });
 
 const reversal = z.object({
@@ -130,12 +133,20 @@ export const GET = handler(async req => {
   const page = Math.max(1, Number(p.get("page")) || 1);
   const q = p.get("q")?.trim();
   const locationId = p.get("locationId");
+  const employeeIdParam = p.get("employeeId");
 
   const employeeWhere: DbTypes.EmployeeWhereInput = employeeWhereFor(user);
   if (!managed) {
     const account = await db.user.findUnique({ where: { id: user.id }, select: { employee: { select: { id: true } } } });
     if (!account?.employee) return json({ loans: [], total: 0, page });
     employeeWhere.id = account.employee.id;
+  } else if (employeeIdParam) {
+    // Admin/HR can filter by specific employee ID
+    const empId = z.coerce.number().int().positive().parse(employeeIdParam);
+    // Verify the employee is within scope
+    const { assertEmployeeIdInScope } = await import("../../lib/scope");
+    await assertEmployeeIdInScope(user, empId);
+    employeeWhere.id = empId;
   }
 
   if (locationId) {
@@ -176,6 +187,12 @@ export const GET = handler(async req => {
         installments: { orderBy: { number: "asc" }, include: { allocations: { where: { repayment: { reversedAt: null } } } } },
         repayments: { orderBy: { paymentDate: "asc" } },
         events: { orderBy: { createdAt: "desc" }, take: 20 },
+        documents: {
+          where: { deletedAt: null },
+          include: {
+            versions: { orderBy: { version: "desc" }, take: 1 }
+          }
+        },
       },
     }),
     db.loan.count({ where }),
@@ -197,7 +214,7 @@ export const GET = handler(async req => {
         amount: Number(a.principal + a.interest)
       }))
     );
-    return { ...loan, summary: loanSummary(schedule, allocations, today) };
+    return { ...loan, summary: loanSummary(schedule, allocations, today), documents: loan.documents || [] };
   });
 
   return json(serializable({ loans, total, page }));

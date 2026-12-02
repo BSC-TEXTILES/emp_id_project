@@ -2567,6 +2567,7 @@
       "amount",
       "paymentDate",
       "reference",
+      "paymentMode",
       "remarks",
       "createdById",
       "createdAt",

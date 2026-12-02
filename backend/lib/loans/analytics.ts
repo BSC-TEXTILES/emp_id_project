@@ -29,8 +29,14 @@ export function loanAnalytics(loans: AnalyticsLoan[], today: string) {
 
   const totals = {
     employeesTakenLoan: 0,
+    totalLoans: 0,
+    pendingLoans: 0,
+    approvedLoans: 0,
+    rejectedLoans: 0,
     totalDisbursed: 0,
     totalRepaid: 0,
+    principalRecovered: 0,
+    interestRecovered: 0,
     outstanding: 0,
     monthlyRecovery: 0,
     pendingInstallments: 0,
@@ -84,6 +90,8 @@ export function loanAnalytics(loans: AnalyticsLoan[], today: string) {
 
       const summary = loanSummary(loan.schedule, loan.allocations, today);
       totals.totalRepaid += summary.totalRepaid;
+      totals.principalRecovered += loan.allocations.reduce((sum, a) => sum + a.principal, 0);
+      totals.interestRecovered += loan.allocations.reduce((sum, a) => sum + a.interest, 0);
       totals.outstanding += summary.outstanding;
       totals.pendingInstallments += summary.pendingInstallments;
       totals.overdueInstallments += summary.overdueInstallments;
@@ -129,6 +137,10 @@ export function loanAnalytics(loans: AnalyticsLoan[], today: string) {
 
   totals.employeesTakenLoan = borrowers.size;
   totals.employeesWithLoans = currentBorrowers.size;
+  totals.totalLoans = loans.length;
+  totals.pendingLoans = statuses.PENDING ?? 0;
+  totals.approvedLoans = statuses.APPROVED ?? 0;
+  totals.rejectedLoans = statuses.REJECTED ?? 0;
 
   // Build sorted last 12 months array
   const sortedMonths = Object.values(months).sort((a, b) => a.month.localeCompare(b.month));

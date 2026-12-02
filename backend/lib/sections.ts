@@ -21,7 +21,8 @@ export type SectionKey =
   | "documents"
   | "qr"
   | "history"
-  | "additional";
+  | "additional"
+  | "loans";
 
 export type SectionDef = { key: SectionKey; label: string; description: string; fields: string[] };
 
@@ -83,6 +84,12 @@ export const SECTIONS: SectionDef[] = [
     label: "Qualifications & Additional Information",
     description: "Education, skills, certifications, notes",
     fields: ["highestQualification", "educationDetails", "skills", "certifications", "otherInformation"],
+  },
+  {
+    key: "loans",
+    label: "Loan Details",
+    description: "Employee loans, EMI schedules, repayment history and loan statements",
+    fields: ["loans", "loanInstallments", "loanRepayments", "loanDocuments"],
   },
 ];
 

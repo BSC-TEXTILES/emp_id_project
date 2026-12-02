@@ -200,7 +200,17 @@ export async function importDisbursedLoan(input: {
   }, { isolationLevel: DbTypes.TransactionIsolationLevel.Serializable });
 }
 
-export async function recordRepayment(input: { loanId: number; actorId: number; amount: number; date: string; reference: string; remarks?: string }) {
+export type PaymentMode = "CASH" | "BANK_TRANSFER" | "SALARY_DEDUCTION" | "UPI" | "CHEQUE" | "OTHER";
+
+export async function recordRepayment(input: {
+  loanId: number;
+  actorId: number;
+  amount: number;
+  date: string;
+  reference: string;
+  remarks?: string;
+  paymentMode?: PaymentMode;
+}) {
   const paymentDate = calendarDate(input.date);
   if (!input.reference.trim()) throw new HttpError(422, "Payment reference is required");
 
@@ -253,6 +263,7 @@ export async function recordRepayment(input: { loanId: number; actorId: number; 
         amount: BigInt(input.amount),
         paymentDate,
         reference: input.reference.trim(),
+        paymentMode: input.paymentMode ?? null,
         remarks: input.remarks,
         createdById: input.actorId,
         allocations: {
@@ -624,6 +635,7 @@ export async function adjustRepayment(input: {
         amount: BigInt(input.newAmount),
         paymentDate: newPaymentDate,
         reference: adjustedReference,
+        paymentMode: oldPayment.paymentMode ?? null,
         remarks: `Correction for ${oldPayment.reference}: ${input.reason}`,
         createdById: input.actorId,
         allocations: {

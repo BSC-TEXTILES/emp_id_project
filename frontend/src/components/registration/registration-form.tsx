@@ -41,7 +41,7 @@ type Errors = Record<string, string>;
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
-const STEP_KEYS = [
+const FULL_STEP_KEYS = [
   "personal",
   "contact",
   "permanent",
@@ -53,18 +53,36 @@ const STEP_KEYS = [
   "review",
 ] as const;
 
+type StepKey = (typeof FULL_STEP_KEYS)[number];
+
+/**
+ * The external employee request form collects six data-entry sections and then
+ * goes straight to Review & Submit. Identification/bank documents and
+ * additional (education/experience) details stay with HR, who capture them on
+ * the employee profile from the dashboard after registration.
+ */
+const PUBLIC_STEP_KEYS: readonly StepKey[] = [
+  "personal",
+  "contact",
+  "permanent",
+  "present",
+  "employment",
+  "assignment",
+  "review",
+] as const;
+
 /** Maps server field errors back to the section that owns the field. */
-const STEP_FIELDS: string[][] = [
-  ["requestedEmployeeCode", "fullName", "guardianRelation", "fatherName", "dateOfBirth", "gender", "maritalStatus", "bloodGroup", "photo"],
-  ["mobile", "altMobile", "email", "emergencyContactName", "emergencyContactPhone", "emergencyContactRelation"],
-  ["permanentHouse", "permanentStreet", "permanentArea", "permanentVillage", "permanentCity", "permanentDistrict", "permanentState", "permanentPincode", "permanentCountry"],
-  ["presentHouse", "presentStreet", "presentArea", "presentVillage", "presentCity", "presentDistrict", "presentState", "presentPincode", "presentCountry", "currentAddress", "sameAsPermanent"],
-  ["designationId", "employmentTypeId", "reportingManagerId", "joiningDate", "requestedEmployeeCode"],
-  ["locationId", "departmentId", "sectionId", "subsectionId"],
-  ["aadhaarNumber", "panNumber", "bankName", "accountHolderName", "accountNumber", "ifscCode", "branch"],
-  ["highestQualification", "totalExperience", "previousCompany", "previousExperience", "educationDetails", "skills"],
-  ["declaration"],
-];
+const STEP_FIELDS: Record<StepKey, string[]> = {
+  personal: ["requestedEmployeeCode", "fullName", "guardianRelation", "fatherName", "dateOfBirth", "gender", "maritalStatus", "bloodGroup", "photo"],
+  contact: ["mobile", "altMobile", "email", "emergencyContactName", "emergencyContactPhone", "emergencyContactRelation"],
+  permanent: ["permanentHouse", "permanentStreet", "permanentArea", "permanentVillage", "permanentCity", "permanentDistrict", "permanentState", "permanentPincode", "permanentCountry"],
+  present: ["presentHouse", "presentStreet", "presentArea", "presentVillage", "presentCity", "presentDistrict", "presentState", "presentPincode", "presentCountry", "currentAddress", "sameAsPermanent"],
+  employment: ["designationId", "employmentTypeId", "reportingManagerId", "joiningDate", "requestedEmployeeCode"],
+  assignment: ["locationId", "departmentId", "sectionId", "subsectionId"],
+  documents: ["aadhaarNumber", "panNumber", "bankName", "accountHolderName", "accountNumber", "ifscCode", "branch"],
+  additional: ["highestQualification", "totalExperience", "previousCompany", "previousExperience", "educationDetails", "skills"],
+  review: ["declaration"],
+};
 
 const DRAFT_KEY = "bsc-registration-draft-v2";
 
@@ -117,10 +135,23 @@ export function RegistrationForm({
     }, 400);
   }
 
-  const steps = STEP_KEYS.map((key) => ({
+  // The dashboard (HR) form keeps all nine steps; the external request form has six.
+  const stepKeys: readonly StepKey[] = mode === "public" ? PUBLIC_STEP_KEYS : FULL_STEP_KEYS;
+  const steps = stepKeys.map((key) => ({
     title: t(`registration.step.${key}`),
     description: t(`registration.step.${key}Desc`),
   }));
+  const dataEntrySteps = stepKeys.filter((key) => key !== "review").length;
+  const currentKey = stepKeys[step] ?? "review";
+  // The external form counts only its six data-entry sections; the HR form keeps
+  // its original nine-step counter (eight data-entry sections plus review).
+  const sectionCount = mode === "public" ? dataEntrySteps : steps.length;
+  const completion =
+    mode === "public"
+      ? dataEntrySteps === 0
+        ? 0
+        : Math.min(100, Math.round((Math.min(step + 1, dataEntrySteps) / dataEntrySteps) * 100))
+      : Math.round(((step + 1) / steps.length) * 100);
 
   // Restore a text-only draft; photographs are never stored in the browser.
   useEffect(() => {
@@ -253,8 +284,9 @@ export function RegistrationForm({
 
   function validateStep(index: number): boolean {
     const next: Errors = {};
+    const key = stepKeys[index];
 
-    if (index === 0) {
+    if (key === "personal") {
       if (!values.requestedEmployeeCode?.trim() || values.requestedEmployeeCode.trim().length < 2) {
         next.requestedEmployeeCode = "Employee ID is required (e.g. BSC0004)";
       } else if (!/^[A-Z0-9][A-Z0-9-]{1,29}$/.test(values.requestedEmployeeCode.trim())) {
@@ -277,7 +309,7 @@ export function RegistrationForm({
       }
     }
 
-    if (index === 1) {
+    if (key === "contact") {
       if (!/^(\+91[-]?)?[6-9]\d{9}$/.test(values.mobile?.trim() ?? "")) next.mobile = "Enter a valid 10-digit mobile number";
       if (values.altMobile && !/^(\+91[-]?)?[6-9]\d{9}$/.test(values.altMobile)) next.altMobile = "Enter a valid 10-digit mobile number";
       if (values.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(values.email)) next.email = "Enter a valid email address";
@@ -285,11 +317,11 @@ export function RegistrationForm({
         next.emergencyContactPhone = "Enter a valid 10-digit mobile number";
     }
 
-    if (index === 2 && values.permanentPincode && !/^\d{4,10}$/.test(values.permanentPincode)) {
+    if (key === "permanent" && values.permanentPincode && !/^\d{4,10}$/.test(values.permanentPincode)) {
       next.permanentPincode = "PIN code must be numeric";
     }
 
-    if (index === 3) {
+    if (key === "present") {
       if (values.sameAsPermanent !== "true") {
         if (!values.presentCity?.trim()) next.presentCity = t("registration.required");
         if (!values.presentState?.trim()) next.presentState = t("registration.required");
@@ -297,11 +329,11 @@ export function RegistrationForm({
       }
     }
 
-    if (index === 4 && values.joiningDate && new Date(values.joiningDate) > new Date()) {
+    if (key === "employment" && values.joiningDate && new Date(values.joiningDate) > new Date()) {
       next.joiningDate = "Joining date cannot be in the future";
     }
 
-    if (index === 6) {
+    if (key === "documents") {
       if (values.aadhaarNumber && !/^\d{12}$/.test(values.aadhaarNumber.replace(/\s+/g, ""))) {
         next.aadhaarNumber = "Aadhaar number must be exactly 12 digits";
       }
@@ -313,7 +345,7 @@ export function RegistrationForm({
       }
     }
 
-    if (index === STEP_KEYS.length - 1 && values.declaration !== "yes") next.declaration = t("registration.declaration");
+    if (key === "review" && values.declaration !== "yes") next.declaration = t("registration.declaration");
 
     setErrors(next);
     if (Object.keys(next).length) {
@@ -404,7 +436,10 @@ export function RegistrationForm({
         if (data.fieldErrors) {
           setErrors(data.fieldErrors);
           const firstField = Object.keys(data.fieldErrors)[0];
-          const targetStep = STEP_FIELDS.findIndex((fields) => firstField && fields.includes(firstField));
+          const targetKey = (Object.keys(STEP_FIELDS) as StepKey[]).find((stepKey) =>
+            firstField ? STEP_FIELDS[stepKey].includes(firstField) : false,
+          );
+          const targetStep = targetKey ? stepKeys.indexOf(targetKey) : -1;
           if (targetStep >= 0) setStep(targetStep);
         }
         toast.error(data.error ?? t("login.failed"));
@@ -451,10 +486,16 @@ export function RegistrationForm({
     { label: t("registration.subsection"), value: filteredSubsections.find((item) => String(item.id) === values.subsectionId)?.name ?? "—" },
     { label: t("registration.designation"), value: options.designations.find((item) => String(item.id) === values.designationId)?.name ?? "—" },
     { label: t("registration.manager"), value: options.reportingManagers.find((item) => String(item.id) === values.reportingManagerId)?.name ?? "—" },
-    { label: "Highest Qualification", value: values.highestQualification || "—" },
-    { label: "Total Experience", value: values.totalExperience || "—" },
-    { label: "Bank Name", value: values.bankName || "—" },
   ];
+  // The external request form does not collect the HR-only document and
+  // additional-information fields, so they stay out of its review summary.
+  if (mode !== "public") {
+    reviewRows.push(
+      { label: "Highest Qualification", value: values.highestQualification || "—" },
+      { label: "Total Experience", value: values.totalExperience || "—" },
+      { label: "Bank Name", value: values.bankName || "—" },
+    );
+  }
 
   if (result) {
     return (
@@ -560,20 +601,26 @@ export function RegistrationForm({
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-brand-700">
-                {t("registration.section")} {step + 1} {t("registration.of")} {steps.length}
+                {currentKey === "review" ? (
+                  t("registration.step.review")
+                ) : (
+                  <>
+                    {t("registration.section")} {step + 1} {t("registration.of")} {sectionCount}
+                  </>
+                )}
               </p>
               <h2 className="mt-1 text-lg font-semibold text-slate-900">{steps[step].title}</h2>
             </div>
             <span className="text-xs text-slate-500">
-              {Math.round(((step + 1) / steps.length) * 100)}% {t("registration.complete")}
+              {completion}% {t("registration.complete")}
             </span>
           </div>
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${completion}%` }} />
           </div>
         </div>
 
-        {showDraftNotice && step === 0 ? (
+        {showDraftNotice && currentKey === "personal" ? (
           <div className="mb-5 flex items-start justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
             <span>{t("registration.draftRestored")}</span>
             <button
@@ -590,7 +637,7 @@ export function RegistrationForm({
           </div>
         ) : null}
 
-        {step === 0 ? (
+        {currentKey === "personal" ? (
           <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
@@ -733,7 +780,7 @@ export function RegistrationForm({
           </div>
         ) : null}
 
-        {step === 1 ? (
+        {currentKey === "contact" ? (
           <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t("registration.mobile")} required error={errors.mobile} htmlFor="mobile">
@@ -763,7 +810,7 @@ export function RegistrationForm({
           </div>
         ) : null}
 
-        {step === 2 ? (
+        {currentKey === "permanent" ? (
           <AddressSection
             prefix={"permanent" satisfies AddressPrefix}
             title={t("address.permanentTitle")}
@@ -774,7 +821,7 @@ export function RegistrationForm({
           />
         ) : null}
 
-        {step === 3 ? (
+        {currentKey === "present" ? (
           <div className="space-y-4">
             <label className="flex items-start gap-3 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
               <input
@@ -802,7 +849,7 @@ export function RegistrationForm({
           </div>
         ) : null}
 
-        {step === 4 ? (
+        {currentKey === "employment" ? (
           <div className="space-y-5">
             {mode === "hr" ? (
               <div className="rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-xs text-brand-800">
@@ -859,7 +906,7 @@ export function RegistrationForm({
           </div>
         ) : null}
 
-        {step === 5 ? (
+        {currentKey === "assignment" ? (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={"Location"} error={errors.locationId} htmlFor="locationId">
@@ -915,7 +962,7 @@ export function RegistrationForm({
           </div>
         ) : null}
 
-        {step === 6 ? (
+        {currentKey === "documents" ? (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Aadhaar Number" error={errors.aadhaarNumber} htmlFor="aadhaarNumber">
@@ -991,7 +1038,7 @@ export function RegistrationForm({
           </div>
         ) : null}
 
-        {step === 7 ? (
+        {currentKey === "additional" ? (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Highest qualification" error={errors.highestQualification} htmlFor="highestQualification">
@@ -1056,7 +1103,7 @@ export function RegistrationForm({
           </div>
         ) : null}
 
-        {step === STEP_KEYS.length - 1 ? (
+        {currentKey === "review" ? (
           <div className="space-y-5">
             <p className="rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-xs text-brand-800">{t("registration.reviewNote")}</p>
             <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">

@@ -277,7 +277,15 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
         </p>
       </header>
 
-      <LoanAnalyticsPanel query={new URLSearchParams({ q, status, locationId: locationFilter }).toString()} revision={revision} />
+      <LoanAnalyticsPanel
+        query={new URLSearchParams({ q, locationId: locationFilter }).toString()}
+        revision={revision}
+        activeStatus={status}
+        onFilterStatus={(next) => {
+          setStatus(next);
+          setPage(1);
+        }}
+      />
 
       {error && (
         <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-red-700">

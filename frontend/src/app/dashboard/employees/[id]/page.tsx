@@ -36,6 +36,7 @@ import { DocumentsPanel } from "@/components/employees/documents-panel";
 import { QrPanel } from "@/components/employees/qr-panel";
 import { SensitiveReveal } from "@/components/employees/sensitive-reveal";
 import { BirthdayWishes } from "@/components/employees/birthday-wishes";
+import { LoanDetails } from "@/components/employees/loan-details";
 import { getRegistrationOptions } from "@bsc/backend/lib/masters";
 import { composeAddress, readAddress } from "@bsc/backend/lib/address";
 import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
@@ -119,6 +120,7 @@ export default async function EmployeeProfilePage({
     idCard: sections.view.has("qr"),
     activity: sections.view.has("history"),
     additional: sections.view.has("additional"),
+    loans: sections.view.has("loans") && can(user, "loans.view"),
     birthday: true,
   };
 
@@ -324,6 +326,7 @@ export default async function EmployeeProfilePage({
             {showTab.idCard ? <TabsTrigger value="idCard">8. Employee ID Card</TabsTrigger> : null}
             {showTab.activity ? <TabsTrigger value="activity">9. Activity History</TabsTrigger> : null}
             {showTab.additional ? <TabsTrigger value="additional">10. Additional Information</TabsTrigger> : null}
+            {showTab.loans ? <TabsTrigger value="loans">11. Loan Details</TabsTrigger> : null}
             <TabsTrigger value="birthday">🎂 Birthday Wishes</TabsTrigger>
           </TabsList>
 
@@ -450,6 +453,13 @@ export default async function EmployeeProfilePage({
               canSend={can(user, "employees.edit")}
             />
           </TabsContent>
+
+          {/* Loans Tab */}
+          {showTab.loans && (
+            <TabsContent value="loans" className="p-6">
+              <LoanDetails employeeId={employee.id} permissions={user.permissions} />
+            </TabsContent>
+          )}
 
           {/* Tab 4: Department & Section */}
           <TabsContent value="organization" className="p-6">

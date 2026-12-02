@@ -106,8 +106,168 @@ const today = () =>
     day: "2-digit",
   }).format(new Date());
 
+type TemplateColumn = { header: string; width?: number; numFmt?: string; example: string | number };
+type TemplateSpec = { file: string; sheet: string; columns: TemplateColumn[]; instructions: string[] };
+
+const LOAN_TEMPLATES: Record<string, TemplateSpec> = {
+  applications: {
+    file: "BSC-Loan-Applications-Template.xlsx",
+    sheet: "Loan Applications",
+    columns: [
+      { header: "Employee ID", width: 16, example: "BSC-BLG-0010" },
+      { header: "Employee Name", width: 26, example: "Demonstration Employee" },
+      { header: "Loan Category", width: 18, example: "PERSONAL" },
+      { header: "Purpose of Loan", width: 34, example: "Family medical treatment (sample row)" },
+      { header: "Requested Amount (INR)", width: 20, numFmt: INR, example: 50000 },
+      { header: "Tenure (Months)", width: 14, example: 12 },
+      { header: "Interest Rate (%)", width: 16, numFmt: "0.00", example: 0 },
+      { header: "Interest Method", width: 18, example: "ZERO_INTEREST" },
+      { header: "Application Date", width: 16, example: "2026-04-01" },
+      { header: "First Repayment Date", width: 20, example: "2026-05-01" },
+      { header: "Guarantor Employee ID", width: 20, example: "" },
+      { header: "Guarantor Name", width: 24, example: "" },
+      { header: "Relationship", width: 16, example: "" },
+      { header: "Remarks", width: 30, example: "" },
+    ],
+    instructions: [
+      "Employee ID and Employee Name must match the same employee record; a mismatch is rejected, never reassigned.",
+      "Loan Category: PERSONAL, MEDICAL, EMERGENCY, EDUCATION, HOUSE_REPAIR, FESTIVAL_ADVANCE, SALARY_ADVANCE, VEHICLE or OTHER.",
+      "Interest Method: ZERO_INTEREST, FLAT or REDUCING. Enter the annual rate as a percentage (12 = 12%).",
+      "Dates use YYYY-MM-DD. The first repayment date cannot precede the application date.",
+      "The row shown above is demonstration data. Delete it before importing real applications.",
+    ],
+  },
+  recovery: {
+    file: "BSC-Monthly-Recovery-Template.xlsx",
+    sheet: "Monthly Recovery",
+    columns: [
+      { header: "Month", width: 12, example: "2026-04" },
+      { header: "Employee ID", width: 16, example: "BSC-BLG-0010" },
+      { header: "Employee Name", width: 26, example: "Demonstration Employee" },
+      { header: "Loan Number", width: 24, example: "LN-00000000-0000-0000-0000-000000000000" },
+      { header: "Amount Recovered (INR)", width: 22, numFmt: INR, example: 4166.67 },
+      { header: "Recovery Date", width: 16, example: "2026-04-05" },
+      { header: "Payment Mode", width: 20, example: "SALARY_DEDUCTION" },
+      { header: "Transaction Reference", width: 26, example: "REC-202604-BSC-BLG-0010" },
+      { header: "Remarks", width: 30, example: "" },
+    ],
+    instructions: [
+      "Month is the recovery month in YYYY-MM format.",
+      "Payment Mode: CASH, BANK_TRANSFER, SALARY_DEDUCTION, UPI, CHEQUE or OTHER.",
+      "Transaction Reference must be unique per loan. Re-importing the same reference is rejected, so a sheet can be re-uploaded safely.",
+      "An amount greater than the remaining outstanding balance is rejected.",
+      "The row shown above is demonstration data.",
+    ],
+  },
+  disbursement: {
+    file: "BSC-Bulk-Disbursement-Template.xlsx",
+    sheet: "Disbursement",
+    columns: [
+      { header: "Employee ID", width: 16, example: "BSC-BLG-0010" },
+      { header: "Employee Name", width: 26, example: "Demonstration Employee" },
+      { header: "Loan Number", width: 24, example: "LN-00000000-0000-0000-0000-000000000000" },
+      { header: "Approved Amount (INR)", width: 20, numFmt: INR, example: 50000 },
+      { header: "Disbursement Date", width: 18, example: "2026-04-02" },
+      { header: "Payment Mode", width: 20, example: "BANK_TRANSFER" },
+      { header: "Bank Reference", width: 22, example: "" },
+      { header: "Remarks", width: 30, example: "" },
+    ],
+    instructions: [
+      "Only APPROVED loans can be disbursed. The employee and loan number must belong together.",
+      "Disbursement date cannot precede the application date or follow the first scheduled repayment.",
+      "The row shown above is demonstration data.",
+    ],
+  },
+  update: {
+    file: "BSC-Loan-Data-Update-Template.xlsx",
+    sheet: "Loan Update",
+    columns: [
+      { header: "Employee ID", width: 16, example: "BSC-BLG-0010" },
+      { header: "Employee Name", width: 26, example: "Demonstration Employee" },
+      { header: "Loan Number", width: 24, example: "LN-00000000-0000-0000-0000-000000000000" },
+      { header: "Loan Category", width: 18, example: "PERSONAL" },
+      { header: "Approved Amount (INR)", width: 20, numFmt: INR, example: 50000 },
+      { header: "Tenure (Months)", width: 14, example: 12 },
+      { header: "Interest Rate (%)", width: 16, numFmt: "0.00", example: 0 },
+      { header: "Interest Method", width: 18, example: "ZERO_INTEREST" },
+      { header: "First Repayment Date", width: 20, example: "2026-05-01" },
+      { header: "Remarks", width: 30, example: "" },
+    ],
+    instructions: [
+      "Used to correct loan terms before disbursement; every change is written to the loan audit history.",
+      "Only PENDING or APPROVED loans can have their core terms updated.",
+      "The row shown above is demonstration data.",
+    ],
+  },
+  register: {
+    file: "BSC-Employee-Loan-Register-Template.xlsx",
+    sheet: "Loan Register",
+    columns: [
+      { header: "Employee ID", width: 16, example: "BSC-BLG-0010" },
+      { header: "Employee Name", width: 26, example: "Demonstration Employee" },
+      { header: "Loan Number", width: 24, example: "LN-00000000-0000-0000-0000-000000000000" },
+      { header: "Loan Category", width: 18, example: "PERSONAL" },
+      { header: "Application Date", width: 16, example: "2026-04-01" },
+      { header: "Approved Amount (INR)", width: 20, numFmt: INR, example: 50000 },
+      { header: "Disbursed Amount (INR)", width: 20, numFmt: INR, example: 50000 },
+      { header: "Interest Rate (%)", width: 16, numFmt: "0.00", example: 0 },
+      { header: "Tenure (Months)", width: 14, example: 12 },
+      { header: "Monthly EMI (INR)", width: 18, numFmt: INR, example: 4166.67 },
+      { header: "Amount Repaid (INR)", width: 18, numFmt: INR, example: 0 },
+      { header: "Outstanding (INR)", width: 18, numFmt: INR, example: 50000 },
+      { header: "Paid Installments", width: 16, example: 0 },
+      { header: "Remaining Installments", width: 18, example: 12 },
+      { header: "Next Due Date", width: 16, example: "2026-05-01" },
+      { header: "Status", width: 14, example: "APPROVED" },
+      { header: "Guarantor Name", width: 24, example: "" },
+      { header: "Location", width: 16, example: "BEL" },
+    ],
+    instructions: [
+      "Reference layout for the employee loan register export. Values are calculated by the application.",
+      "The row shown above is demonstration data and is never imported.",
+    ],
+  },
+};
+
+/** Builds a downloadable workbook: a styled header row, one demonstration row and an instructions sheet. */
+async function buildTemplateWorkbook(spec: TemplateSpec): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "BSC Textiles";
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet(spec.sheet);
+  sheet.columns = spec.columns.map((c) => ({ header: c.header, key: c.header, width: c.width ?? 18, style: c.numFmt ? { numFmt: c.numFmt } : undefined }));
+  sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+  sheet.getRow(1).height = 22;
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+
+  const exampleRow = sheet.addRow(spec.columns.map((c) => c.example));
+  exampleRow.font = { italic: true, color: { argb: "FF64748B" } };
+  exampleRow.eachCell((cell) => {
+    cell.note = "Demonstration row — delete before importing real data.";
+  });
+
+  const info = workbook.addWorksheet("Instructions");
+  info.getColumn(1).width = 110;
+  const lines = [`${spec.sheet} — BSC Textiles Loan Management`, "", ...spec.instructions, "", "All dates use YYYY-MM-DD. Amounts are in Indian Rupees with up to two decimal places."];
+  lines.forEach((text, index) => {
+    const cell = info.getCell(index + 1, 1);
+    cell.value = text;
+    if (index === 0) cell.font = { bold: true, size: 14 };
+  });
+
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
 export const GET = handler(async (req) => {
   const user = await requireApiUser("loans.export");
+
+  const templateKey = req.nextUrl.searchParams.get("template");
+  if (templateKey && templateKey !== "1" && LOAN_TEMPLATES[templateKey]) {
+    const spec = LOAN_TEMPLATES[templateKey];
+    return xlsxResponse(await buildTemplateWorkbook(spec), spec.file);
+  }
 
   // Template download: the monthly EMI register layout.
   if (req.nextUrl.searchParams.get("template") === "1") {

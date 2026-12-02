@@ -49,7 +49,12 @@ export const GET = handler(async (req) => {
       const from = p.get("from") ? calendarDate(p.get("from")!) : undefined;
       const to = p.get("to") ? calendarDate(p.get("to")!) : undefined;
       if (from && to && from > to) throw Error();
-      where.disbursementDate = { gte: from, lte: to };
+      // A date window covers loans applied or disbursed inside it, so pending
+      // applications (which have no disbursement date) are still counted.
+      where.OR = [
+        { applicationDate: { gte: from, lte: to } },
+        { disbursementDate: { gte: from, lte: to } },
+      ];
     } catch {
       throw new HttpError(422, "Invalid date range");
     }
