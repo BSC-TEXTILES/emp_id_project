@@ -15,6 +15,7 @@ backend/storage/
 .env*.local
 .BSC_BSC-DVG-1604_Gagan_C_B_ID_Card (1).pdf
 .BSC_BSC-DVG-1604_Gagan_C_B_ID_Card.pdf
+.Freebuff
 
 storage/
 !storage/.gitkeep
