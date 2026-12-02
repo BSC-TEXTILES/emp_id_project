@@ -27,7 +27,7 @@ export interface ValidatedFile {
 
 // Module-specific strict allowed types
 export const MODULE_ALLOWED_TYPES: Record<AllowedModuleType, string[]> = {
-  photos: ["image/jpeg", "image/png"],
+  photos: ["image/jpeg", "image/png", "image/webp"],
   documents: ["application/pdf", "image/jpeg", "image/png", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
   loans: ["application/pdf", "image/jpeg", "image/png", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv"],
   imports: ["application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "application/zip"],
