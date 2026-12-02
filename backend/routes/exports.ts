@@ -1180,18 +1180,18 @@ export const GET = handler(async (req: NextRequest) => {
       : table.columns.map((c) => ({ header: c.header, key: c.key, width: c.width, numFmt: c.numFmt }));
     const data = withIdentity
       ? table.data.map((row, idx) => {
-          const employee = rows[idx];
-          return {
-            photo: photosById.has(employee.id) ? "" : NOT_AVAILABLE,
-            qrCode: qrData.has(idx + 1) ? "" : "QR Unavailable",
-            employeeCode: employee.employeeCode,
-            fullName: employee.fullName,
-            mobile: employee.mobile || NOT_AVAILABLE,
-            fullAddress: employeeAddress(employee as unknown as Record<string, unknown>),
-            location: employee.location?.name || NOT_AVAILABLE,
-            ...row,
-          };
-        })
+        const employee = rows[idx];
+        return {
+          photo: photosById.has(employee.id) ? "" : NOT_AVAILABLE,
+          qrCode: qrData.has(idx + 1) ? "" : "QR Unavailable",
+          employeeCode: employee.employeeCode,
+          fullName: employee.fullName,
+          mobile: employee.mobile || NOT_AVAILABLE,
+          fullAddress: employeeAddress(employee as unknown as Record<string, unknown>),
+          location: employee.location?.name || NOT_AVAILABLE,
+          ...row,
+        };
+      })
       : table.data;
 
     const buffer = await createWorkbook(
@@ -1215,12 +1215,23 @@ export const GET = handler(async (req: NextRequest) => {
 
   if (format === "zip") {
     // Complete ZIP export: CSV + Excel + Photos + Documents + Manifest
-    const archiverModule = (await import("archiver")) as unknown as {
-      default: (format: string, options: { zlib: { level: number } }) => any;
+    const archiverMod = (await import("archiver")) as unknown as {
+      default?: (format: string, options: { zlib: { level: number } }) => any;
     };
-    const archive = archiverModule.default("zip", { zlib: { level: 9 } });
+    const archiverFn = archiverMod.default ?? (archiverMod as unknown as (format: string, options: { zlib: { level: number } }) => any);
+    if (typeof archiverFn !== "function") {
+      throw new HttpError(500, "ZIP archiver module is unavailable");
+    }
+    const archive = archiverFn("zip", { zlib: { level: 9 } });
     const { PassThrough } = await import("stream");
     const stream = new PassThrough();
+    const chunks: Buffer[] = [];
+    const zipBufferPromise = new Promise<Buffer>((resolve, reject) => {
+      stream.on("data", (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      stream.on("end", () => resolve(Buffer.concat(chunks)));
+      stream.on("error", reject);
+      archive.on("error", reject);
+    });
 
     archive.pipe(stream);
 
@@ -1372,7 +1383,7 @@ export const GET = handler(async (req: NextRequest) => {
         try {
           const [qrPng, photo] = await Promise.all([
             generateQrPng(qrVerifyUrl(token.token), 400),
-            tryReadLocal(r.photoPath),
+            r.photoPath ? tryReadLocal(r.photoPath) : Promise.resolve(null),
           ]);
           const pdf = await createEmployeeCardPdf({
             company: settings.companyName,
@@ -1444,16 +1455,18 @@ export const GET = handler(async (req: NextRequest) => {
     };
     archive.append(JSON.stringify(manifest, null, 2), { name: "manifest.json" });
 
-    archive.finalize();
+    await archive.finalize();
+    const zipBuffer = await zipBufferPromise;
 
-    return new Response(stream as unknown as ReadableStream, {
+    return new Response(new Uint8Array(zipBuffer), {
       headers: {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${baseFilename}_${dateStamp}_Complete_Export.zip"`,
+        "Content-Length": String(zipBuffer.length),
         "Cache-Control": "no-store",
       },
     });
   }
-  
+
   return tablePdfResponse(title, `${table.data.length} record(s) · ${dateStamp}`, table, settings, `${baseFilename}_${dateStamp}.pdf`);
 });
