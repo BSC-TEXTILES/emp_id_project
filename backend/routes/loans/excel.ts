@@ -1,15 +1,22 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
+import { Readable } from "node:stream";
 import { importCellText, employeeMatches } from "../../lib/loans/import-validation";
 import ExcelJS from "exceljs";
 import type { DbTypes } from "../../database/types";
 import { db } from "../../lib/db";
-import { handler, requireApiUser, json, HttpError } from "../../lib/http";
+import { handler, requireApiUser, json, HttpError, clientIp } from "../../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope } from "../../lib/scope";
 import { createWorkbook, xlsxResponse } from "../../lib/exports/xlsx";
+import { createCsv, csvResponse } from "../../lib/exports/csv";
 import { parseMoney, calendarDate, loanSummary } from "../../lib/loans/accounting";
 import { recordRepayment } from "../../lib/loans/service";
 import { formatEmployeeDisplay } from "../../lib/employee-code";
 import { composeAddress, readAddress } from "../../lib/address";
-import { tryReadLocal } from "../../lib/storage";
+import { STORAGE_ROOT, tryReadLocal } from "../../lib/storage";
+import { writeAudit } from "../../lib/audit";
+import { broadcast } from "../../lib/realtime";
 import {
   addRegisterSheet,
   currentCycleStartYear,
@@ -17,7 +24,7 @@ import {
   parseRegisterSheetName,
   registerRows,
 } from "../../lib/loans/emi-register";
-import { importRegisterSheet } from "../../lib/loans/register-import";
+import { importRegisterSheetDetailed, type RegisterImportResult } from "../../lib/loans/register-import";
 
 /** Reads ?cycle=2025 (November year of the Nov→Oct cycle); defaults to the current cycle. */
 function cycleParam(value: string | null): number {
@@ -262,8 +269,75 @@ async function buildTemplateWorkbook(spec: TemplateSpec): Promise<Buffer> {
 
 export const GET = handler(async (req) => {
   const user = await requireApiUser("loans.export");
+  const sp = req.nextUrl.searchParams;
 
-  const templateKey = req.nextUrl.searchParams.get("template");
+  // Import history list
+  if (sp.get("history") === "1") {
+    const batches = await db.loanImportBatch.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      include: {
+        uploadedBy: { select: { id: true, name: true, email: true } },
+      },
+    });
+    return json({
+      batches: batches.map((b) => ({
+        id: b.id,
+        batchCode: b.batchCode,
+        fileName: b.fileName,
+        fileSize: b.fileSize,
+        sheetName: b.sheetName,
+        cycleStartYear: b.cycleStartYear,
+        totalRows: b.totalRows,
+        validRows: b.validRows,
+        importedRows: b.importedRows,
+        updatedRows: b.updatedRows,
+        rejectedRows: b.rejectedRows,
+        status: b.status,
+        errorSummary: b.errorSummary,
+        uploadedBy: b.uploadedBy?.name ?? "Unknown",
+        createdAt: b.createdAt,
+        hasSourceFile: Boolean(b.storedPath),
+      })),
+    });
+  }
+
+  // Download stored source workbook for a batch
+  if (sp.get("batchId") && sp.get("downloadSource") === "1") {
+    const batchId = Number(sp.get("batchId"));
+    if (!Number.isInteger(batchId) || batchId < 1) throw new HttpError(422, "Invalid batch ID");
+    const batch = await db.loanImportBatch.findUnique({ where: { id: batchId } });
+    if (!batch || !batch.storedPath) throw new HttpError(404, "Source file not found");
+    const buf = await tryReadLocal(batch.storedPath);
+    if (!buf) throw new HttpError(404, "Source file is no longer available on disk");
+    const safeName = batch.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+    return new Response(new Uint8Array(buf), {
+      headers: {
+        "Content-Type": batch.mimeType || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="${safeName}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  // Download CSV error report for a batch
+  if (sp.get("batchId") && sp.get("errorReport") === "1") {
+    const batchId = Number(sp.get("batchId"));
+    if (!Number.isInteger(batchId) || batchId < 1) throw new HttpError(422, "Invalid batch ID");
+    const batch = await db.loanImportBatch.findUnique({ where: { id: batchId } });
+    if (!batch) throw new HttpError(404, "Import batch not found");
+    const errors = await db.loanImportError.findMany({
+      where: { batchId },
+      orderBy: { rowNumber: "asc" },
+    });
+    const csv = createCsv(
+      ["Row", "Employee ID", "Employee Name", "Error Details"],
+      errors.map((e) => [String(e.rowNumber), e.employeeCode ?? "", e.employeeName ?? "", e.errorMessage]),
+    );
+    return csvResponse(csv, `loan-import-errors-${batch.batchCode}.csv`);
+  }
+
+  const templateKey = sp.get("template");
   if (templateKey && templateKey !== "1" && LOAN_TEMPLATES[templateKey]) {
     const spec = LOAN_TEMPLATES[templateKey];
     return xlsxResponse(await buildTemplateWorkbook(spec), spec.file);
@@ -517,40 +591,245 @@ export const GET = handler(async (req) => {
   );
 });
 
+async function loadWorkbookFromFile(file: File, buffer: Buffer): Promise<ExcelJS.Workbook> {
+  const workbook = new ExcelJS.Workbook();
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith(".csv") || file.type === "text/csv") {
+    await workbook.csv.read(Readable.from(buffer));
+    return workbook;
+  }
+  await workbook.xlsx.load(buffer as never);
+  return workbook;
+}
+
+async function storeImportSourceFile(file: File, buffer: Buffer): Promise<string> {
+  const ext = path.extname(file.name).toLowerCase().replace(/[^a-z0-9.]/g, "") || ".xlsx";
+  const relDir = "loans/imports";
+  const dir = path.join(STORAGE_ROOT, relDir);
+  await fs.mkdir(dir, { recursive: true });
+  const filename = `${Date.now()}-${crypto.randomUUID()}${ext}`;
+  await fs.writeFile(path.join(dir, filename), buffer, { mode: 0o600 });
+  return `${relDir}/${filename}`;
+}
+
 export const POST = handler(async (req) => {
   const user = await requireApiUser("loans.repay");
   const form = await req.formData();
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0 || file.size > 15 * 1024 * 1024) {
-    throw new HttpError(422, "Select an XLSX workbook up to 15 MB");
+  const rawFiles = [...form.getAll("files"), form.get("file")].filter(
+    (entry): entry is File => entry instanceof File && entry.size > 0,
+  );
+  // Deduplicate if both "file" and "files" were not sent, or keep all uploaded files
+  if (rawFiles.length === 0) {
+    throw new HttpError(422, "Select one or more Excel (.xlsx, .xls) or CSV files up to 15 MB each");
+  }
+  for (const f of rawFiles) {
+    if (f.size > 15 * 1024 * 1024) {
+      throw new HttpError(422, `File '${f.name}' exceeds the 15 MB limit`);
+    }
   }
 
   const commit = form.get("commit") === "true";
-  const workbook = new ExcelJS.Workbook();
-  try {
-    await workbook.xlsx.load(Buffer.from(await file.arrayBuffer()) as never);
-  } catch {
-    throw new HttpError(422, "Invalid XLSX workbook");
+  const cycleField = String(form.get("cycle") ?? "").trim();
+
+  type FileSummary = {
+    fileName: string;
+    fileSize: number;
+    sheetName: string;
+    cycle: number;
+    notices: string[];
+    detectedMonths: { key: string; label: string }[];
+    skippedSummaryRows: number;
+    totalRows: number;
+    validRows: number;
+    invalidRows: number;
+    importedRows: number;
+    updatedRows: number;
+    batchId?: number;
+    batchCode?: string;
+    results: RegisterImportResult[];
+  };
+
+  // If a single non-register legacy template file is uploaded, handle it seamlessly
+  if (rawFiles.length === 1) {
+    const file = rawFiles[0];
+    const buffer = Buffer.from(await file.arrayBuffer());
+    let workbook: ExcelJS.Workbook;
+    try {
+      workbook = await loadWorkbookFromFile(file, buffer);
+    } catch {
+      throw new HttpError(422, `Invalid spreadsheet '${file.name}'. Please upload a valid .xlsx or .csv file.`);
+    }
+    const hasRegister = workbook.worksheets.some((ws) => findRegisterHeader(ws));
+    if (!hasRegister) {
+      // Fall through to legacy Loan Recovery Template parser below
+      return handleLegacyTemplateImport(workbook, file, commit, user);
+    }
   }
 
-  // Monthly EMI register (MONTH | EMP NO | NAME | LOAN AMT | EMI AMT | NOV … OCT | …).
-  const registerSheet = workbook.worksheets.find((ws) => findRegisterHeader(ws));
-  if (registerSheet) {
-    if (registerSheet.rowCount > 2005) throw new HttpError(422, "Import supports up to 2,000 rows");
-    const cycleField = String(form.get("cycle") ?? "").trim();
+  const fileSummaries: FileSummary[] = [];
+  const allResults: Array<RegisterImportResult & { fileName: string }> = [];
+  const allNotices = new Set<string>();
+  const detectedMonthsMap = new Map<string, string>();
+  let totalSkippedSummaryRows = 0;
+  let lastCycle = cycleParam(cycleField || null);
+
+  for (const file of rawFiles) {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    let workbook: ExcelJS.Workbook;
+    try {
+      workbook = await loadWorkbookFromFile(file, buffer);
+    } catch {
+      throw new HttpError(422, `Invalid spreadsheet '${file.name}'. Please upload a valid .xlsx or .csv file.`);
+    }
+
+    const registerSheet = workbook.worksheets.find((ws) => findRegisterHeader(ws));
+    if (!registerSheet) {
+      throw new HttpError(
+        422,
+        `Workbook '${file.name}' does not contain a recognised Loan / EMI Register header row (MONTH / MONTHS, EMP NO, NAME, LOAN AMT, EMI AMT).`,
+      );
+    }
+    if (registerSheet.rowCount > 2505) {
+      throw new HttpError(422, `File '${file.name}' has more than 2,500 rows; split it into smaller batches.`);
+    }
+
     const startYear = parseRegisterSheetName(registerSheet.name) ?? cycleParam(cycleField || null);
-    const results = await importRegisterSheet({ sheet: registerSheet, startYear, user, commit, today: today() });
-    return json({
-      mode: commit ? "commit" : "preview",
-      format: "emi-register",
-      cycle: startYear,
-      totalRows: results.length,
-      validRows: results.filter((r) => r.valid).length,
-      invalidRows: results.filter((r) => !r.valid).length,
-      results,
+    lastCycle = startYear;
+    const report = await importRegisterSheetDetailed({
+      sheet: registerSheet,
+      startYear,
+      user,
+      commit,
+      today: today(),
     });
+
+    report.notices.forEach((n) => allNotices.add(n));
+    report.detectedMonths.forEach((m) => detectedMonthsMap.set(m.key, m.label));
+    totalSkippedSummaryRows += report.skippedSummaryRows;
+
+    const validCount = report.results.filter((r) => r.valid).length;
+    const invalidCount = report.results.filter((r) => !r.valid).length;
+    const importedCount = commit ? report.results.filter((r) => r.saved && r.isNewLoan).length : 0;
+    const updatedCount = commit ? report.results.filter((r) => r.saved && !r.isNewLoan).length : 0;
+
+    let batchId: number | undefined;
+    let batchCode: string | undefined;
+    if (commit) {
+      const storedPath = await storeImportSourceFile(file, buffer).catch(() => null);
+      batchCode = `IMP-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+      const status = invalidCount === 0 ? "COMPLETED" : validCount > 0 ? "PARTIAL" : "FAILED";
+      const batch = await db.loanImportBatch.create({
+        data: {
+          batchCode,
+          fileName: file.name.slice(0, 255),
+          storedPath,
+          fileSize: file.size,
+          mimeType: file.type || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          sheetName: report.sheetName.slice(0, 120),
+          cycleStartYear: startYear,
+          totalRows: report.results.length,
+          validRows: validCount,
+          importedRows: importedCount,
+          updatedRows: updatedCount,
+          rejectedRows: invalidCount,
+          status,
+          errorSummary:
+            invalidCount > 0
+              ? report.results
+                  .filter((r) => !r.valid)
+                  .slice(0, 5)
+                  .map((r) => `Row ${r.row}: ${r.error}`)
+                  .join(" | ")
+              : null,
+          resultsJson: report.results.slice(0, 500),
+          uploadedById: user.id,
+        },
+      });
+      batchId = batch.id;
+      const errRows = report.results.filter((r) => !r.valid);
+      if (errRows.length > 0) {
+        await db.loanImportError.createMany({
+          data: errRows.map((r) => ({
+            batchId: batch.id,
+            rowNumber: r.row,
+            employeeCode: r.employeeCode ?? null,
+            employeeName: r.employeeName ?? null,
+            errorMessage: r.error ?? "Validation error",
+            rawRowJson: r,
+          })),
+        });
+      }
+    }
+
+    fileSummaries.push({
+      fileName: file.name,
+      fileSize: file.size,
+      sheetName: report.sheetName,
+      cycle: startYear,
+      notices: report.notices,
+      detectedMonths: report.detectedMonths,
+      skippedSummaryRows: report.skippedSummaryRows,
+      totalRows: report.results.length,
+      validRows: validCount,
+      invalidRows: invalidCount,
+      importedRows: importedCount,
+      updatedRows: updatedCount,
+      batchId,
+      batchCode,
+      results: report.results,
+    });
+
+    for (const r of report.results) {
+      allResults.push({ ...r, fileName: file.name });
+    }
   }
 
+  if (commit) {
+    await writeAudit({
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: user.roleCode,
+      action: "LOAN_EXCEL_IMPORT",
+      entity: "loan_import_batch",
+      details: `Imported ${fileSummaries.length} file(s): ${allResults.filter((r) => r.saved).length} saved, ${allResults.filter((r) => !r.valid).length} rejected`,
+      ip: clientIp(req),
+    });
+    broadcast("LOAN_UPDATED", { files: fileSummaries.length });
+    broadcast("METRICS_UPDATED", {});
+  }
+
+  const totalLoanAmt = allResults.reduce((s, r) => s + (r.loanAmount ?? 0), 0);
+  const totalDeduction = allResults.reduce((s, r) => s + (r.totalDeduction ?? 0), 0);
+
+  return json({
+    mode: commit ? "commit" : "preview",
+    format: "emi-register",
+    cycle: lastCycle,
+    notices: [...allNotices],
+    detectedMonths: [...detectedMonthsMap.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, label]) => ({ key, label })),
+    skippedSummaryRows: totalSkippedSummaryRows,
+    totals: {
+      loanAmount: totalLoanAmt,
+      deduction: totalDeduction,
+      balance: totalDeduction - totalLoanAmt,
+    },
+    files: fileSummaries,
+    batchIds: fileSummaries.map((f) => f.batchId).filter(Boolean),
+    totalRows: allResults.length,
+    validRows: allResults.filter((r) => r.valid).length,
+    invalidRows: allResults.filter((r) => !r.valid).length,
+    results: allResults,
+  });
+});
+
+async function handleLegacyTemplateImport(
+  workbook: ExcelJS.Workbook,
+  _file: File,
+  commit: boolean,
+  user: Awaited<ReturnType<typeof requireApiUser>>,
+) {
   const sheet =
     workbook.getWorksheet("Loan Recovery Template") ??
     workbook.getWorksheet("Monthly Recovery") ??
@@ -694,7 +973,7 @@ export const POST = handler(async (req) => {
     invalidRows: results.filter((r) => !r.valid).length,
     results,
   });
-});
+}
 
 function addInstructionsSheet(workbook: ExcelJS.Workbook, startYear: number) {
   const sheet = workbook.addWorksheet("Instructions");

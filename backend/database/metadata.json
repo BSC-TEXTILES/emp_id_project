@@ -2489,9 +2489,19 @@
       "guarantorDocuments",
       "guarantorConfirmed"
     ],
-    "jsonFields": ["guarantorDocuments"],
-    "boolFields": ["guarantorConfirmed"],
-    "decimalFields": ["interestRate", "principal", "monthlyInstallment", "totalInterest", "totalRepayment"],
+    "jsonFields": [
+      "guarantorDocuments"
+    ],
+    "boolFields": [
+      "guarantorConfirmed"
+    ],
+    "decimalFields": [
+      "interestRate",
+      "principal",
+      "monthlyInstallment",
+      "totalInterest",
+      "totalRepayment"
+    ],
     "relations": [
       {
         "field": "employee",
@@ -2725,8 +2735,13 @@
       "updatedAt"
     ],
     "jsonFields": [],
-    "boolFields": ["isActive"],
-    "decimalFields": ["defaultInterestRate", "maxAmount"],
+    "boolFields": [
+      "isActive"
+    ],
+    "decimalFields": [
+      "defaultInterestRate",
+      "maxAmount"
+    ],
     "relations": []
   },
   "LoanSetting": {
@@ -2750,22 +2765,27 @@
     "pk": "id",
     "fields": [
       "id",
-      "batchName",
+      "batchCode",
       "fileName",
+      "storedPath",
       "fileSize",
-      "importType",
-      "status",
+      "mimeType",
+      "sheetName",
+      "cycleStartYear",
       "totalRows",
       "validRows",
-      "invalidRows",
-      "duplicateRows",
-      "cycleYear",
+      "importedRows",
+      "updatedRows",
+      "rejectedRows",
+      "status",
+      "errorSummary",
+      "resultsJson",
       "uploadedById",
-      "uploadedAt",
-      "completedAt",
-      "errorSummary"
+      "createdAt"
     ],
-    "jsonFields": [],
+    "jsonFields": [
+      "resultsJson"
+    ],
     "boolFields": [],
     "decimalFields": [],
     "relations": [
@@ -2777,8 +2797,8 @@
         "ref": "id"
       },
       {
-        "field": "rows",
-        "target": "LoanImportRow",
+        "field": "errors",
+        "target": "LoanImportError",
         "kind": "hasMany"
       }
     ]
@@ -2802,8 +2822,13 @@
       "createdAt"
     ],
     "jsonFields": [],
-    "boolFields": ["isValid", "isDuplicate"],
-    "decimalFields": ["loanAmount"],
+    "boolFields": [
+      "isValid",
+      "isDuplicate"
+    ],
+    "decimalFields": [
+      "loanAmount"
+    ],
     "relations": [
       {
         "field": "batch",
@@ -2824,6 +2849,34 @@
         "target": "LoanRepayment",
         "kind": "belongsTo",
         "fk": "savedRepaymentId",
+        "ref": "id"
+      }
+    ]
+  },
+  "LoanImportError": {
+    "table": "loan_import_errors",
+    "pk": "id",
+    "fields": [
+      "id",
+      "batchId",
+      "rowNumber",
+      "employeeCode",
+      "employeeName",
+      "errorMessage",
+      "rawRowJson",
+      "createdAt"
+    ],
+    "jsonFields": [
+      "rawRowJson"
+    ],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "batch",
+        "target": "LoanImportBatch",
+        "kind": "belongsTo",
+        "fk": "batchId",
         "ref": "id"
       }
     ]

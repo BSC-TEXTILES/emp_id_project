@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 type Result = {
@@ -78,7 +79,15 @@ export function LoanExcel({ permissions, query, onSaved }: { permissions: string
 
   return (
     <details className="card p-4">
-      <summary className="cursor-pointer font-semibold">Excel Import &amp; Export Centre</summary>
+      <summary className="flex cursor-pointer items-center justify-between gap-3 font-semibold">
+        <span>Excel Import &amp; Export Centre</span>
+        <Link
+          href="/dashboard/loans/import"
+          className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+        >
+          Open Full Import &amp; Export Centre →
+        </Link>
+      </summary>
       {permissions.includes("loans.export") && (
       <div className="my-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
         <p className="text-xs font-semibold text-slate-700">Download Excel templates</p>

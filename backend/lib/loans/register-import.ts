@@ -5,28 +5,45 @@ import type { SessionUser } from "../auth";
 import { assertEmployeeIdInScope } from "../scope";
 import { importDisbursedLoan, recordRepayment } from "./service";
 import {
-  REGISTER_MONTHS,
-  cycleMonths,
-  emiReference,
   findRegisterHeader,
   formatMonthLabel,
   lastDayOfMonth,
   parseRegisterAmount,
-  parseRegisterMonth,
+  parseRegisterCell,
   registerText,
+  resolveDynamicMonthColumns,
   tenureFor,
+  tryParseRegisterMonth,
+  emiReference,
 } from "./emi-register";
 
 export type RegisterImportResult = {
   row: number;
   valid: boolean;
   saved: boolean;
+  reviewRequired?: boolean;
+  isNewLoan?: boolean;
+  loanMonth?: string;
   employeeCode?: string;
   employeeName?: string;
   loanReference?: string;
+  loanAmount?: number;
+  emiAmount?: number;
+  totalDeduction?: number;
+  balance?: number; // DEDUCTION - LOAN AMT
+  loanStatus?: "CLEAR LOAN" | "NOT CLEAR";
   amount?: number;
+  remarks?: string;
   message?: string;
   error?: string;
+};
+
+export type RegisterImportReport = {
+  sheetName: string;
+  notices: string[];
+  detectedMonths: { key: string; label: string }[];
+  skippedSummaryRows: number;
+  results: RegisterImportResult[];
 };
 
 type Repay = { reference: string; amount: bigint | number; paymentDate: Date; reversedAt: Date | null };
@@ -41,81 +58,159 @@ function addMonths(key: string, n: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-/** Imports (or previews) one EMI register sheet. Each month column becomes one repayment `EMI-YYYY-MM`. */
-export async function importRegisterSheet(input: {
+function isSummaryRow(empNo: string, name: string, loanAmtText: string, dedText: string): boolean {
+  const e = empNo.toUpperCase();
+  const n = name.toUpperCase();
+  if (/^(GRAND\s+)?TOTAL\b|^SUB\s*TOTAL\b|^SUMMARY\b/.test(e)) return true;
+  if (/^(GRAND\s+)?TOTAL\b|^SUB\s*TOTAL\b|^SUMMARY\b/.test(n)) return true;
+  if (!e && !n && (loanAmtText || dedText)) return true;
+  return false;
+}
+
+/**
+ * Intelligent EMI register importer supporting:
+ * - MONTH / MONTHS / LOAN MONTH column aliases
+ * - Date-based monthly section-heading rows in column A
+ * - Dynamic multi-year monthly sequences (FEB..DEC..JAN..OCT)
+ * - Summary/total row exclusion & CLEAR / SHORT PERIOD text statuses
+ * - Multiple loans per employee & idempotent re-imports
+ * - Accounting convention: BALANCE = DEDUCTION - LOAN AMT
+ */
+export async function importRegisterSheetDetailed(input: {
   sheet: ExcelJS.Worksheet;
   startYear: number;
   user: SessionUser;
   commit: boolean;
   today: string; // YYYY-MM-DD, India time
-}): Promise<RegisterImportResult[]> {
+}): Promise<RegisterImportReport> {
   const { sheet, startYear, user, commit, today } = input;
   const header = findRegisterHeader(sheet);
-  if (!header) throw new HttpError(422, "Header row with 'EMP NO' and 'LOAN AMT' was not found");
+  if (!header) {
+    throw new HttpError(
+      422,
+      "Header row with 'EMP NO' (or 'Employee ID') and 'LOAN AMT' was not found in the first 15 rows.",
+    );
+  }
   const col = (name: string) => header.cols.get(name);
   for (const required of ["MONTH", "EMP NO", "NAME", "LOAN AMT", "EMI AMT"]) {
-    if (!col(required)) throw new HttpError(422, `Required column '${required}' is missing`);
-  }
-
-  // Month columns: headers NOV…OCT (also "NOV-25", "NOVEMBER").
-  const months = cycleMonths(startYear);
-  const monthCols: { col: number; key: string; label: string }[] = [];
-  for (const [text, c] of header.cols) {
-    if (text === "MONTH") continue;
-    const idx = REGISTER_MONTHS.indexOf(text.slice(0, 3) as (typeof REGISTER_MONTHS)[number]);
-    if (idx >= 0 && /^[A-Z]{3,9}([\s\-'/]*\d{2,4})?$/.test(text)) {
-      monthCols.push({ col: c, key: months[idx].key, label: formatMonthLabel(months[idx].key) });
+    if (!col(required)) {
+      throw new HttpError(422, `Required column '${required}' is missing (also accepts MONTHS / LOAN MONTH).`);
     }
   }
-  if (monthCols.length === 0) throw new HttpError(422, "No month columns (NOV … OCT) were found");
-  monthCols.sort((a, b) => a.key.localeCompare(b.key));
-  const currentMonth = today.slice(0, 7);
 
+  const notices: string[] = [];
+  if (header.monthHeaderAlias) {
+    notices.push(
+      `The uploaded workbook contains '${header.monthHeaderAlias}'. The system recognises this as an equivalent month heading.`,
+    );
+  }
+
+  // First pass: find the earliest section/row month to anchor plain month headers (e.g. "FEB" -> "2026-02")
+  let firstSectionMonth: string | null = null;
+  for (let r = header.row + 1; r <= sheet.rowCount; r++) {
+    const m = tryParseRegisterMonth(sheet.getRow(r).getCell(col("MONTH")!).value);
+    if (m) {
+      firstSectionMonth = m;
+      break;
+    }
+  }
+
+  const monthCols = resolveDynamicMonthColumns(header.orderedCols, startYear, {
+    monthCol: col("MONTH"),
+    firstSectionMonth,
+  });
+  if (monthCols.length === 0) {
+    throw new HttpError(422, "No monthly repayment columns (e.g. FEB, MAR, ..., NOV, DEC, JAN) were found.");
+  }
+
+  const currentMonth = today.slice(0, 7);
   const results: RegisterImportResult[] = [];
   const seen = new Set<string>();
+  let activeSectionMonth: string | null = firstSectionMonth;
+  let skippedSummaryRows = 0;
 
   for (let r = header.row + 1; r <= sheet.rowCount; r++) {
     const row = sheet.getRow(r);
-    const cell = (name: string) => row.getCell(col(name)!).value;
+    const cell = (name: string) => (col(name) ? row.getCell(col(name)!).value : null);
+    const rawMonth = cell("MONTH");
     const empNo = registerText(cell("EMP NO")).toUpperCase();
     const name = registerText(cell("NAME"));
     const loanAmtText = registerText(cell("LOAN AMT"));
-    if (!empNo && !name && !loanAmtText) continue; // blank template row
+    const dedText = registerText(cell("DEDUCTION"));
+
+    const parsedSectionMonth = tryParseRegisterMonth(rawMonth);
+
+    // 1. Section-heading row: date/month in col A, no employee or loan amount
+    if (parsedSectionMonth && !empNo && !name && !loanAmtText) {
+      activeSectionMonth = parsedSectionMonth;
+      continue;
+    }
+
+    // 2. Blank template row
+    if (!empNo && !name && !loanAmtText && !dedText) continue;
+
+    // 3. Summary / Total row
+    if (isSummaryRow(empNo, name, loanAmtText, dedText)) {
+      skippedSummaryRows++;
+      continue;
+    }
 
     try {
-      if (!empNo) throw new Error("EMP NO is required");
+      const loanMonth = parsedSectionMonth ?? activeSectionMonth;
+      if (!loanMonth) {
+        throw new Error("Month is missing and no monthly section heading was found above this row");
+      }
+      if (!empNo || empNo === "WITHOUT EMP" || empNo === "WITHOUT_EMP" || empNo === "NA" || empNo === "-") {
+        throw new Error(`Employee ID is missing or marked '${empNo || "blank"}' — requires manual review`);
+      }
       if (!name) throw new Error("NAME is required");
-      const loanMonth = parseRegisterMonth(cell("MONTH"));
+
       const principal = parseRegisterAmount(cell("LOAN AMT"), "LOAN AMT");
       const emi = parseRegisterAmount(cell("EMI AMT"), "EMI AMT");
       const tenure = tenureFor(principal, emi);
-      const remarks = col("REMARKS") ? registerText(cell("REMARKS")).slice(0, 500) : "";
+      const rawRemarks = col("REMARKS") ? registerText(cell("REMARKS")).slice(0, 500) : "";
 
-      const deductions = monthCols
-        .map((m) => ({ ...m, amount: parseRegisterAmount(row.getCell(m.col).value, m.label) }))
-        .filter((m) => m.amount > 0);
-      for (const d of deductions) {
-        if (d.key < loanMonth) throw new Error(`${d.label} deduction is before the loan MONTH ${formatMonthLabel(loanMonth)}`);
-        if (d.key > currentMonth) throw new Error(`${d.label} is a future month; deductions can only be recorded up to the current month`);
+      const statusNotes: string[] = [];
+      const deductions: Array<{ col: number; key: string; label: string; amount: number }> = [];
+      for (const m of monthCols) {
+        const parsed = parseRegisterCell(row.getCell(m.col).value, m.label);
+        if (parsed.statusText) statusNotes.push(`${m.label}: ${parsed.statusText}`);
+        if (parsed.amount > 0) deductions.push({ ...m, amount: parsed.amount });
       }
 
-      const dupKey = `${empNo}|${loanMonth}|${principal}`;
-      if (seen.has(dupKey)) throw new Error("The same employee, MONTH and LOAN AMT appear twice in this sheet");
+      for (const d of deductions) {
+        if (d.key < loanMonth) {
+          throw new Error(`${d.label} deduction is before the loan month ${formatMonthLabel(loanMonth)}`);
+        }
+        if (d.key > currentMonth) {
+          throw new Error(`${d.label} is a future month; deductions can only be recorded up to ${formatMonthLabel(currentMonth)}`);
+        }
+      }
+
+      const dupKey = `${empNo}|${loanMonth}|${principal}|${emi}`;
+      if (seen.has(dupKey)) {
+        throw new Error("The same employee, month, LOAN AMT and EMI AMT appear twice in this sheet");
+      }
       seen.add(dupKey);
 
       const employee = await db.employee.findFirst({
         where: { employeeCode: empNo },
         select: { id: true, employeeCode: true, fullName: true },
       });
-      if (!employee) throw new Error(`Employee '${empNo}' not found`);
+      if (!employee) throw new Error(`Employee '${empNo}' not found in master database`);
       await assertEmployeeIdInScope(user, employee.id);
       if (normName(employee.fullName) !== normName(name)) {
         throw new Error(`NAME '${name}' does not match employee ${employee.employeeCode} (${employee.fullName})`);
       }
 
-      // Find the loan this row describes: same employee and amount, preferring the same disbursement month.
+      // Match existing loan: prefer same disbursement month + principal, then open loan of same principal.
+      // Multiple loans of different amounts or months for the same employee are supported.
       const candidates = await db.loan.findMany({
-        where: { employeeId: employee.id, principal: BigInt(principal), status: { in: ["PENDING", "APPROVED", "ACTIVE", "CLOSED"] } },
+        where: {
+          employeeId: employee.id,
+          principal: BigInt(principal),
+          status: { in: ["PENDING", "APPROVED", "ACTIVE", "CLOSED"] },
+        },
         orderBy: { id: "desc" },
       });
       const sameMonth = candidates.filter((l) => l.disbursementDate?.toISOString().slice(0, 7) === loanMonth);
@@ -125,9 +220,7 @@ export async function importRegisterSheet(input: {
       const repayments: Repay[] = loan
         ? ((await db.loanRepayment.findMany({ where: { loanId: loan.id } })) as unknown as Repay[])
         : [];
-      // Which deductions are new, and which are already in the system. A month counts as
-      // recorded when the live repayments dated in that month already add up to the sheet
-      // amount (whatever their reference); a higher sheet amount records the difference.
+
       const toRecord: { key: string; label: string; amount: number; reference: string }[] = [];
       let alreadyRecorded = 0;
       for (const d of deductions) {
@@ -138,7 +231,9 @@ export async function importRegisterSheet(input: {
           continue;
         }
         if (recorded > d.amount) {
-          throw new Error(`${d.label} is already recorded as ${inr(recorded)}, more than ${inr(d.amount)}. Correct it from the loan's repayment history.`);
+          throw new Error(
+            `${d.label} is already recorded as ${inr(recorded)}, more than ${inr(d.amount)}. Correct it from repayment history.`,
+          );
         }
         const base = emiReference(d.key);
         const used = new Set(repayments.map((p) => p.reference));
@@ -148,35 +243,35 @@ export async function importRegisterSheet(input: {
       }
 
       const newTotal = toRecord.reduce((n, d) => n + d.amount, 0);
+      const priorPaid = repayments.filter((p) => !p.reversedAt).reduce((n, p) => n + Number(p.amount), 0);
       if (loan) {
         if (newTotal > 0 && loan.status !== "ACTIVE") {
-          throw new Error(`Loan ${loan.reference} is ${loan.status}; only active (disbursed) loans accept deductions`);
+          throw new Error(`Loan ${loan.reference} is ${loan.status}; only ACTIVE loans accept deductions`);
         }
-        const paid = repayments.filter((p) => !p.reversedAt).reduce((n, p) => n + Number(p.amount), 0);
-        if (newTotal > principal - paid) {
-          throw new Error(`Deductions (${inr(newTotal)}) exceed the outstanding balance (${inr(principal - paid)})`);
+        if (newTotal > principal - priorPaid) {
+          throw new Error(`Deductions (${inr(newTotal)}) exceed the outstanding balance (${inr(principal - priorPaid)})`);
         }
         if (loan.disbursementDate) {
-          const first = toRecord.find((d) => lastDayOfMonth(...(d.key.split("-").map(Number) as [number, number])) < loan.disbursementDate!.toISOString().slice(0, 10));
+          const first = toRecord.find(
+            (d) => lastDayOfMonth(...(d.key.split("-").map(Number) as [number, number])) < loan.disbursementDate!.toISOString().slice(0, 10),
+          );
           if (first) throw new Error(`${first.label} deduction is before the loan's disbursement date`);
         }
-      } else {
-        if (newTotal > principal) throw new Error(`Deductions (${inr(newTotal)}) exceed LOAN AMT (${inr(principal)})`);
-        if (open.length > 1) throw new Error("Employee has several open loans of this amount; enter the deductions from the loan screen");
-        const otherOpen = await db.loan.findFirst({
-          where: { employeeId: employee.id, status: { in: ["PENDING", "APPROVED", "ACTIVE"] } },
-          select: { reference: true, principal: true },
-        });
-        if (otherOpen) {
-          throw new Error(`Employee already has an open loan of ${inr(Number(otherOpen.principal))}; LOAN AMT ${inr(principal)} does not match it`);
-        }
+      } else if (newTotal > principal) {
+        throw new Error(`Deductions (${inr(newTotal)}) exceed LOAN AMT (${inr(principal)})`);
       }
+
+      const combinedRemarks = [rawRemarks, ...statusNotes].filter(Boolean).join(" | ").slice(0, 500);
+      const totalDeductionPaise = priorPaid + newTotal;
+      // Accounting convention: BALANCE = DEDUCTION - LOAN AMT
+      const balancePaise = totalDeductionPaise - principal;
+      const loanStatus: "CLEAR LOAN" | "NOT CLEAR" = totalDeductionPaise >= principal ? "CLEAR LOAN" : "NOT CLEAR";
 
       const parts: string[] = [];
       if (!loan) parts.push(`new loan ${inr(principal)} @ ${inr(emi)} x ${tenure}`);
       if (toRecord.length) parts.push(`${toRecord.length} deduction(s) ${inr(newTotal)}`);
       if (alreadyRecorded) parts.push(`${alreadyRecorded} already recorded`);
-      if (!parts.length) parts.push("nothing to change");
+      if (!parts.length) parts.push("up to date (no new deductions)");
 
       let reference = loan?.reference ?? "(new loan)";
       if (commit) {
@@ -192,7 +287,7 @@ export async function importRegisterSheet(input: {
             tenure,
             disbursementDate: `${loanMonth}-01`,
             firstDate: lastDayOfMonth(fy, fm),
-            remarks: remarks || undefined,
+            remarks: combinedRemarks || undefined,
           });
           loanId = created.id;
           reference = created.reference;
@@ -206,7 +301,7 @@ export async function importRegisterSheet(input: {
             amount: d.amount,
             date: date > today ? today : date,
             reference: d.reference,
-            remarks: `EMI register ${d.label}${remarks ? ` — ${remarks}` : ""}`,
+            remarks: `EMI register ${d.label}${combinedRemarks ? ` — ${combinedRemarks}` : ""}`,
           });
         }
       }
@@ -215,10 +310,18 @@ export async function importRegisterSheet(input: {
         row: r,
         valid: true,
         saved: commit,
+        isNewLoan: !loan,
+        loanMonth,
         employeeCode: employee.employeeCode,
         employeeName: employee.fullName,
         loanReference: reference,
+        loanAmount: rupees(principal),
+        emiAmount: rupees(emi),
+        totalDeduction: rupees(totalDeductionPaise),
+        balance: rupees(balancePaise),
+        loanStatus,
         amount: rupees(newTotal),
+        remarks: combinedRemarks || undefined,
         message: parts.join("; "),
       });
     } catch (error) {
@@ -226,11 +329,32 @@ export async function importRegisterSheet(input: {
         row: r,
         valid: false,
         saved: false,
+        reviewRequired: true,
+        loanMonth: parsedSectionMonth ?? activeSectionMonth ?? undefined,
         employeeCode: empNo || undefined,
         employeeName: name || undefined,
         error: error instanceof Error ? error.message : "Invalid row data",
       });
     }
   }
-  return results;
+
+  return {
+    sheetName: sheet.name,
+    notices,
+    detectedMonths: monthCols.map((m) => ({ key: m.key, label: m.label })),
+    skippedSummaryRows,
+    results,
+  };
+}
+
+/** Backward-compatible wrapper returning only the row results array. */
+export async function importRegisterSheet(input: {
+  sheet: ExcelJS.Worksheet;
+  startYear: number;
+  user: SessionUser;
+  commit: boolean;
+  today: string;
+}): Promise<RegisterImportResult[]> {
+  const report = await importRegisterSheetDetailed(input);
+  return report.results;
 }

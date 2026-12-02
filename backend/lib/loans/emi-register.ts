@@ -115,6 +115,12 @@ export function parseRegisterMonth(value: ExcelJS.CellValue): string {
   if (v === null || v === undefined || v === "") throw new Error("MONTH is required (for example Feb-26)");
   if (v instanceof Date) {
     if (!Number.isFinite(v.getTime())) throw new Error("MONTH is not a valid date");
+    if (v.getUTCHours() === 0 && v.getUTCMinutes() === 0) {
+      return monthKey(v.getUTCFullYear(), v.getUTCMonth() + 1);
+    }
+    if (v.getHours() === 0 && v.getMinutes() === 0) {
+      return monthKey(v.getFullYear(), v.getMonth() + 1);
+    }
     return monthKey(v.getUTCFullYear(), v.getUTCMonth() + 1);
   }
   if (typeof v === "number") {
@@ -139,6 +145,49 @@ export function parseRegisterMonth(value: ExcelJS.CellValue): string {
   throw new Error(`MONTH '${s}' is not recognised; use a format like Feb-26`);
 }
 
+const MONTH_NAME_MAP: Record<string, number> = {
+  JAN: 1, JANUARY: 1,
+  FEB: 2, FEBRUARY: 2,
+  MAR: 3, MARCH: 3,
+  APR: 4, APRIL: 4,
+  MAY: 5,
+  JUN: 6, JUNE: 6,
+  JUL: 7, JULY: 7,
+  AUG: 8, AUGUST: 8,
+  SEP: 9, SEPT: 9, SEPTEMBER: 9,
+  OCT: 10, OCTOBER: 10,
+  NOV: 11, NOVEMBER: 11,
+  DEC: 12, DECEMBER: 12,
+};
+
+const TEXT_STATUS_TOKENS = new Set([
+  "CLEAR",
+  "NOT CLEAR",
+  "CLEAR LOAN",
+  "SHORT PERIOD",
+  "SHORTPERIOD",
+  "NIL",
+  "NA",
+  "N/A",
+  "PENDING",
+  "UNREPORTED",
+]);
+
+/** Parses a monthly cell value into paise plus optional preserved text status (CLEAR, SHORT PERIOD, etc.). */
+export function parseRegisterCell(
+  value: ExcelJS.CellValue,
+  column: string,
+): { amount: number; statusText?: string } {
+  const v = plain(value);
+  if (v === null || v === undefined) return { amount: 0 };
+  if (typeof v === "string") {
+    const upper = v.trim().toUpperCase().replace(/\s+/g, " ");
+    if (!upper || upper === "-") return { amount: 0 };
+    if (TEXT_STATUS_TOKENS.has(upper)) return { amount: 0, statusText: upper };
+  }
+  return { amount: parseRegisterAmount(value, column) };
+}
+
 /** Parses an amount cell into paise. Blank, "-" and 0 return 0. */
 export function parseRegisterAmount(value: ExcelJS.CellValue, column: string): number {
   const v = plain(value);
@@ -148,13 +197,88 @@ export function parseRegisterAmount(value: ExcelJS.CellValue, column: string): n
   else {
     const s = String(v).replace(/[₹,\s]/g, "").replace(/^rs\.?/i, "");
     if (s === "" || s === "-") return 0;
-    if (!/^\d+(\.\d+)?$/.test(s)) throw new Error(`${column}: '${String(v).trim()}' is not an amount`);
+    if (!/^-?\d+(\.\d+)?$/.test(s)) throw new Error(`${column}: '${String(v).trim()}' is not an amount`);
     n = Number(s);
   }
   if (!Number.isFinite(n) || n < 0) throw new Error(`${column}: amount cannot be negative`);
   const paise = Math.round(n * 100);
   if (!Number.isSafeInteger(paise) || paise > 100_000_000_000) throw new Error(`${column}: amount is too large`);
   return paise;
+}
+
+/** Tries to parse a cell into "YYYY-MM", returning null instead of throwing when empty or non-month. */
+export function tryParseRegisterMonth(value: ExcelJS.CellValue): string | null {
+  try {
+    const text = registerText(value);
+    if (!text) return null;
+    return parseRegisterMonth(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves dynamic monthly columns from a header row, supporting both 12-month
+ * NOV..OCT cycles and multi-year sequences (e.g. FEB..DEC..JAN..OCT).
+ */
+export function resolveDynamicMonthColumns(
+  orderedCols: Array<{ col: number; text: string; raw: ExcelJS.CellValue }>,
+  baseStartYear: number,
+  options?: { monthCol?: number; firstSectionMonth?: string | null },
+): Array<{ col: number; key: string; label: string; rawHeader: string }> {
+  const result: Array<{ col: number; key: string; label: string; rawHeader: string }> = [];
+  let currentYear: number | null = null;
+  let prevMonthNum = 0;
+
+  // Determine initial year from first section month if present, else from cycle startYear.
+  const firstSectionYear = options?.firstSectionMonth ? Number(options.firstSectionMonth.slice(0, 4)) : null;
+
+  for (const entry of orderedCols) {
+    if (options?.monthCol && entry.col === options.monthCol) continue;
+    const text = entry.text;
+
+    // 1. Header is a Date or explicit month+year (e.g. "FEB-26", "2026-02", Excel Date)
+    if (entry.raw instanceof Date || (typeof entry.raw === "number" && entry.raw > 20000 && entry.raw < 80000)) {
+      const key = tryParseRegisterMonth(entry.raw);
+      if (key) {
+        const [y, m] = key.split("-").map(Number);
+        currentYear = y;
+        prevMonthNum = m;
+        result.push({ col: entry.col, key, label: formatMonthLabel(key), rawHeader: text });
+        continue;
+      }
+    }
+
+    const explicitMatch = /^([A-Za-z]{3,9})[\s\-/.']*(\d{2}|\d{4})$/.exec(text);
+    if (explicitMatch && MONTH_NAME_MAP[explicitMatch[1].toUpperCase()] !== undefined) {
+      const mNum = MONTH_NAME_MAP[explicitMatch[1].toUpperCase()];
+      const yNum = explicitMatch[2].length === 2 ? 2000 + Number(explicitMatch[2]) : Number(explicitMatch[2]);
+      const key = monthKey(yNum, mNum);
+      currentYear = yNum;
+      prevMonthNum = mNum;
+      result.push({ col: entry.col, key, label: formatMonthLabel(key), rawHeader: text });
+      continue;
+    }
+
+    // 2. Plain month name without year (e.g. "FEB", "APRIL", "JULY", "JAN")
+    const mNum = MONTH_NAME_MAP[text.toUpperCase()];
+    if (mNum !== undefined) {
+      if (currentYear === null) {
+        if (firstSectionYear) {
+          currentYear = firstSectionYear;
+        } else {
+          // Standard BSC cycle starts in Nov/Dec of baseStartYear, Jan..Oct of baseStartYear + 1
+          currentYear = mNum >= 11 ? baseStartYear : baseStartYear + 1;
+        }
+      } else if (mNum < prevMonthNum) {
+        currentYear += 1;
+      }
+      prevMonthNum = mNum;
+      const key = monthKey(currentYear, mNum);
+      result.push({ col: entry.col, key, label: formatMonthLabel(key), rawHeader: text });
+    }
+  }
+  return result;
 }
 
 /** Number of monthly installments needed to repay `principal` at `emi` per month. */
@@ -333,15 +457,54 @@ export function addRegisterSheet(
   return sheet;
 }
 
-/** Locates the header row (first 10 rows) of a register sheet; returns column indexes by header. */
-export function findRegisterHeader(sheet: ExcelJS.Worksheet): { row: number; cols: Map<string, number> } | null {
-  for (let r = 1; r <= Math.min(10, sheet.rowCount); r++) {
+export type RegisterHeaderMatch = {
+  row: number;
+  cols: Map<string, number>;
+  orderedCols: Array<{ col: number; text: string; raw: ExcelJS.CellValue }>;
+  monthHeaderAlias?: string;
+};
+
+const HEADER_ALIASES: Record<string, string[]> = {
+  MONTH: ["MONTH", "MONTHS", "LOAN MONTH", "RECOVERY MONTH", "DISBURSEMENT MONTH"],
+  "EMP NO": ["EMP NO", "EMP ID", "EMPLOYEE ID", "EMPLOYEE NO", "EMP CODE", "EMPLOYEE CODE"],
+  NAME: ["NAME", "EMPLOYEE NAME", "FULL NAME", "EMP NAME"],
+  "LOAN AMT": ["LOAN AMT", "LOAN AMOUNT", "PRINCIPAL"],
+  "EMI AMT": ["EMI AMT", "EMI AMOUNT", "EMI", "MONTHLY EMI", "INSTALLMENT"],
+  DEDUCTION: ["DEDUCTION", "TOTAL DEDUCTION", "DEDUCTIONS"],
+  BALANCE: ["BALANCE", "BAL", "OUTSTANDING"],
+  REMARKS: ["REMARKS", "REMARK", "NOTES", "STATUS"],
+};
+
+/** Locates the header row (first 15 rows) of a register sheet; returns column indexes by canonical header and ordered list. */
+export function findRegisterHeader(sheet: ExcelJS.Worksheet): RegisterHeaderMatch | null {
+  for (let r = 1; r <= Math.min(15, sheet.rowCount); r++) {
     const cols = new Map<string, number>();
+    const orderedCols: Array<{ col: number; text: string; raw: ExcelJS.CellValue }> = [];
+    let monthHeaderAlias: string | undefined;
+
     sheet.getRow(r).eachCell((cell, c) => {
       const text = registerText(cell.value).toUpperCase().replace(/\s+/g, " ").trim();
-      if (text) cols.set(text, c);
+      if (!text) return;
+      orderedCols.push({ col: c, text, raw: cell.value });
+      if (!cols.has(text)) cols.set(text, c);
     });
-    if (cols.has("EMP NO") && cols.has("LOAN AMT")) return { row: r, cols };
+
+    for (const [canonical, aliases] of Object.entries(HEADER_ALIASES)) {
+      if (!cols.has(canonical)) {
+        for (const alias of aliases) {
+          const found = cols.get(alias);
+          if (found !== undefined) {
+            cols.set(canonical, found);
+            if (canonical === "MONTH" && alias !== "MONTH") monthHeaderAlias = alias;
+            break;
+          }
+        }
+      }
+    }
+
+    if (cols.has("EMP NO") && cols.has("LOAN AMT")) {
+      return { row: r, cols, orderedCols, monthHeaderAlias };
+    }
   }
   return null;
 }
