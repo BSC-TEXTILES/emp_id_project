@@ -206,9 +206,9 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
 
   // Load locations for filter
   useEffect(() => {
-    fetch("/api/locations?active=true")
+    fetch("/api/masters/locations")
       .then(r => r.json())
-      .then(data => setLocations(data.locations || []))
+      .then(data => setLocations(data || []))
       .catch(() => {});
   }, []);
 
