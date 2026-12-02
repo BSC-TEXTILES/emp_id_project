@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { MasterLoanRegisterTable } from "./master-loan-register-table";
 
 type PreviewRow = {
   fileName?: string;
@@ -87,7 +88,7 @@ function currentCycle(): number {
     .format(new Date())
     .split("-")
     .map(Number);
-  return m >= 11 ? y : y - 1;
+  return m >= 2 ? y : y - 1;
 }
 
 const yy = (y: number) => String(y % 100).padStart(2, "0");
@@ -125,6 +126,15 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
 
   const [history, setHistory] = useState<BatchHistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [registerRefreshKey, setRegisterRefreshKey] = useState(0);
+  const [columnMappingPrompt, setColumnMappingPrompt] = useState<{
+    fileName: string;
+    sheetName: string;
+    headers: string[];
+    sampleRows: string[][];
+    expectedColumns: string[];
+  } | null>(null);
+  const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
 
   const loadHistory = useCallback(async () => {
     setLoadingHistory(true);
@@ -164,6 +174,8 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
       setPreviewReady(false);
       setResults([]);
       setFileSummaries([]);
+      setColumnMappingPrompt(null);
+      setColumnMapping({});
       setError("");
       setBanner("");
     }
@@ -174,6 +186,8 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
     setPreviewReady(false);
     setResults([]);
     setFileSummaries([]);
+    setColumnMappingPrompt(null);
+    setColumnMapping({});
   }
 
   async function runImport(commit: boolean) {
@@ -186,6 +200,9 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
       files.forEach((f) => form.append("files", f));
       form.set("commit", String(commit));
       form.set("cycle", String(cycle));
+      if (columnMappingPrompt && Object.keys(columnMapping).length > 0) {
+        form.set("columnMapping", JSON.stringify(columnMapping));
+      }
 
       const res = await fetch("/api/loans/excel", {
         method: "POST",
@@ -195,6 +212,29 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Import failed");
 
+      if (data.needsColumnMapping) {
+        const expectedCols: string[] = Array.isArray(data.expectedColumns) ? data.expectedColumns : [];
+        const foundHeaders: string[] = Array.isArray(data.headers) ? data.headers : [];
+        const guessed: Record<string, string> = {};
+        for (const h of foundHeaders) {
+          const upper = h.toUpperCase().trim();
+          const exact = expectedCols.find((e) => e.toUpperCase() === upper);
+          if (exact) guessed[h] = exact;
+        }
+        setColumnMapping(guessed);
+        setColumnMappingPrompt({
+          fileName: String(data.fileName ?? ""),
+          sheetName: String(data.sheetName ?? "Sheet1"),
+          headers: foundHeaders,
+          sampleRows: Array.isArray(data.sampleRows) ? data.sampleRows : [],
+          expectedColumns: expectedCols,
+        });
+        setBanner("Different file format detected. Map the columns below and click Validate & Preview.");
+        setPreviewReady(false);
+        return;
+      }
+
+      setColumnMappingPrompt(null);
       setNotices(Array.isArray(data.notices) ? data.notices : []);
       setDetectedMonths(Array.isArray(data.detectedMonths) ? data.detectedMonths : []);
       setSkippedSummaryRows(Number(data.skippedSummaryRows ?? 0));
@@ -210,6 +250,7 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
       if (commit) {
         setBanner(`Import completed: ${validCount} valid record(s) saved, ${invalidCount} rejected.`);
         setPreviewReady(false);
+        setRegisterRefreshKey((k) => k + 1);
         await loadHistory();
         router.refresh();
       } else {
@@ -306,7 +347,7 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
             >
               {cycles.map((c) => (
                 <option key={c} value={c}>
-                  Cycle: Nov-{yy(c)} to Oct-{yy(c + 1)}
+                  Cycle: Feb-{yy(c)} to Oct-{yy(c + 1)}
                 </option>
               ))}
             </Select>
@@ -327,7 +368,7 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
             <p className="text-xs font-semibold text-slate-700">Download Excel Templates</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {[
-                { key: "1", label: `EMI Register (Nov-${yy(cycle)} → Oct-${yy(cycle + 1)})` },
+                { key: "1", label: `29-Col Master Register (Feb-${yy(cycle)} → Oct-${yy(cycle + 1)})` },
                 { key: "applications", label: "New Loan Applications" },
                 { key: "recovery", label: "Monthly EMI Recovery" },
                 { key: "disbursement", label: "Bulk Loan Disbursement" },
@@ -596,6 +637,86 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
                 </div>
               ) : null}
             </div>
+          ) : null}
+
+          {columnMappingPrompt ? (
+            <div className="card p-5 space-y-4 border-amber-300 bg-amber-50/40">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Column Mapping &amp; Validation — {columnMappingPrompt.fileName} ({columnMappingPrompt.sheetName})
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    This workbook uses a different column layout. Map its columns to the 29-column BSC master register without modifying your original file.
+                  </p>
+                </div>
+                <Button size="sm" onClick={() => void runImport(false)} disabled={busy}>
+                  Apply Mapping &amp; Preview
+                </Button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {columnMappingPrompt.headers.map((srcHeader) => (
+                  <div key={srcHeader} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+                    <span className="font-semibold text-slate-800 truncate" title={srcHeader}>
+                      {srcHeader}
+                    </span>
+                    <Select
+                      value={columnMapping[srcHeader] ?? ""}
+                      onChange={(e) =>
+                        setColumnMapping((prev) => ({
+                          ...prev,
+                          [srcHeader]: e.target.value,
+                        }))
+                      }
+                      className="h-8 w-40 text-xs"
+                    >
+                      <option value="">-- Ignore --</option>
+                      {columnMappingPrompt.expectedColumns.map((target, idx) => (
+                        <option key={`${target}-${idx}`} value={target}>
+                          {target}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                ))}
+              </div>
+              {columnMappingPrompt.sampleRows.length > 0 ? (
+                <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-100 text-[11px] font-semibold">
+                      <tr>
+                        {columnMappingPrompt.headers.map((h) => (
+                          <th key={h} className="px-2.5 py-1.5 border-b border-slate-200">{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {columnMappingPrompt.sampleRows.map((sr, i) => (
+                        <tr key={i} className="border-b border-slate-100">
+                          {sr.map((cell, j) => (
+                            <td key={j} className="px-2.5 py-1 text-slate-700">{cell || "—"}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {(tab === "register" || tab === "recovery" || tab === "update") ? (
+            <MasterLoanRegisterTable
+              title={
+                tab === "register"
+                  ? "Employee Loan Register (29-Column Master Format)"
+                  : tab === "recovery"
+                    ? "Monthly EMI Recovery Register (29-Column Master Format)"
+                    : "Live Loan Data Register (29-Column Master Format)"
+              }
+              defaultCycle={cycle}
+              refreshKey={registerRefreshKey}
+            />
           ) : null}
         </>
       ) : null}

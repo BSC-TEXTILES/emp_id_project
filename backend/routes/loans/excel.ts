@@ -20,8 +20,11 @@ import { broadcast } from "../../lib/realtime";
 import {
   addRegisterSheet,
   currentCycleStartYear,
+  cycleMonths,
   findRegisterHeader,
   parseRegisterSheetName,
+  REGISTER_HEADERS,
+  REGISTER_MONTHS,
   registerRows,
 } from "../../lib/loans/emi-register";
 import { importRegisterSheetDetailed, type RegisterImportResult } from "../../lib/loans/register-import";
@@ -355,6 +358,55 @@ export const GET = handler(async (req) => {
     return xlsxResponse(buffer, `BSC-Loan-EMI-Register-Template-${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}.xlsx`);
   }
 
+  // Live 29-column master register JSON for screen tables, reports & statements
+  if (sp.get("format") === "register-json") {
+    const startYear = cycleParam(sp.get("cycle"));
+    const employeeWhere = employeeWhereFor(user);
+    if (sp.get("q")) {
+      employeeWhere.OR = [
+        { employeeCode: { contains: sp.get("q")! } },
+        { fullName: { contains: sp.get("q")! } },
+        { mobile: { contains: sp.get("q")! } },
+      ];
+    }
+    const where: DbTypes.LoanWhereInput = { employee: employeeWhere };
+    if (sp.get("status")) where.status = sp.get("status")!;
+    if (sp.get("employeeId")) {
+      const empId = Number(sp.get("employeeId"));
+      if (Number.isInteger(empId) && empId > 0) where.employeeId = empId;
+    }
+    const loans = await db.loan.findMany({
+      where,
+      include: {
+        employee: true,
+        repayments: { orderBy: { paymentDate: "asc" } },
+      },
+      orderBy: [{ disbursementDate: "asc" }, { id: "asc" }],
+    });
+    const rows = registerRows(loans, startYear);
+    const months = cycleMonths(startYear);
+    const totalLoanAmt = rows.reduce((s, r) => s + r.loanAmt, 0);
+    const totalEmiAmt = rows.reduce((s, r) => s + r.emiAmt, 0);
+    const totalDeduction = rows.reduce(
+      (s, r) => s + r.deductions.reduce<number>((a, v) => a + (typeof v === "number" ? v : 0), 0) + (r.priorRecovered ?? 0),
+      0,
+    );
+    return json({
+      startYear,
+      headers: REGISTER_HEADERS,
+      months,
+      monthNames: REGISTER_MONTHS,
+      rows,
+      totals: {
+        count: rows.length,
+        loanAmt: totalLoanAmt,
+        emiAmt: totalEmiAmt,
+        deduction: totalDeduction,
+        balance: totalDeduction - totalLoanAmt,
+      },
+    });
+  }
+
   const p = req.nextUrl.searchParams;
   const employeeWhere = employeeWhereFor(user);
   if (p.get("q")) {
@@ -472,7 +524,7 @@ export const GET = handler(async (req) => {
       const paidPaise = inst.allocations.reduce((sum: any, a: any) => sum + Number(a.principal + a.interest), 0);
       return {
         ...employeeFields(l),
-      "Loan ID": l.reference,
+        "Loan ID": l.reference,
         "Employee Display": empDisplay,
         "Employee ID": l.employee.employeeCode,
         "Employee Name": l.employee.fullName,
@@ -630,6 +682,15 @@ export const POST = handler(async (req) => {
 
   const commit = form.get("commit") === "true";
   const cycleField = String(form.get("cycle") ?? "").trim();
+  const columnMappingRaw = form.get("columnMapping");
+  let columnMapping: Record<string, string> | null = null;
+  if (typeof columnMappingRaw === "string" && columnMappingRaw.trim()) {
+    try {
+      columnMapping = JSON.parse(columnMappingRaw) as Record<string, string>;
+    } catch {
+      throw new HttpError(422, "Invalid columnMapping JSON");
+    }
+  }
 
   type FileSummary = {
     fileName: string;
@@ -649,7 +710,56 @@ export const POST = handler(async (req) => {
     results: RegisterImportResult[];
   };
 
-  // If a single non-register legacy template file is uploaded, handle it seamlessly
+  // Helper to extract headers & sample rows when a file has a non-standard format
+  const inspectNonStandardSheet = (ws: ExcelJS.Worksheet) => {
+    const headerRow = ws.getRow(1);
+    const headers: string[] = [];
+    headerRow.eachCell((cell, col) => {
+      const txt = String(cell.value ?? "").trim();
+      headers[col - 1] = txt || `Column ${col}`;
+    });
+    const sampleRows: string[][] = [];
+    for (let r = 2; r <= Math.min(6, ws.rowCount); r++) {
+      const row = ws.getRow(r);
+      const vals: string[] = [];
+      for (let c = 1; c <= headers.length; c++) {
+        vals.push(String(row.getCell(c).value ?? "").trim());
+      }
+      if (vals.some(Boolean)) sampleRows.push(vals);
+    }
+    return { headers: headers.filter(Boolean), sampleRows };
+  };
+
+  // Helper to apply user-supplied column mapping onto a temporary worksheet
+  const applyColumnMappingToSheet = (sourceWs: ExcelJS.Worksheet, mapping: Record<string, string>): ExcelJS.Worksheet => {
+    const tmpWb = new ExcelJS.Workbook();
+    const mappedWs = tmpWb.addWorksheet(sourceWs.name);
+    const srcHeaderMap = new Map<number, string>();
+    sourceWs.getRow(1).eachCell((cell, c) => {
+      const h = String(cell.value ?? "").trim();
+      if (h && mapping[h]) srcHeaderMap.set(c, mapping[h]);
+    });
+    const targetHeaders = [...REGISTER_HEADERS];
+    mappedWs.addRow(targetHeaders);
+    for (let r = 2; r <= sourceWs.rowCount; r++) {
+      const srcRow = sourceWs.getRow(r);
+      const outRow: unknown[] = new Array(targetHeaders.length).fill(null);
+      let hasVal = false;
+      srcRow.eachCell((cell, c) => {
+        const targetName = srcHeaderMap.get(c);
+        if (!targetName) return;
+        const idx = targetHeaders.indexOf(targetName as (typeof REGISTER_HEADERS)[number]);
+        if (idx >= 0) {
+          outRow[idx] = cell.value;
+          if (cell.value !== null && cell.value !== undefined && String(cell.value).trim() !== "") hasVal = true;
+        }
+      });
+      if (hasVal) mappedWs.addRow(outRow);
+    }
+    return mappedWs;
+  };
+
+  // If a single non-register file is uploaded, check for legacy template or return column-mapping prompt
   if (rawFiles.length === 1) {
     const file = rawFiles[0];
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -660,9 +770,25 @@ export const POST = handler(async (req) => {
       throw new HttpError(422, `Invalid spreadsheet '${file.name}'. Please upload a valid .xlsx or .csv file.`);
     }
     const hasRegister = workbook.worksheets.some((ws) => findRegisterHeader(ws));
-    if (!hasRegister) {
-      // Fall through to legacy Loan Recovery Template parser below
-      return handleLegacyTemplateImport(workbook, file, commit, user);
+    if (!hasRegister && !columnMapping) {
+      const firstWs = workbook.worksheets[0];
+      const headerTexts: string[] = [];
+      firstWs?.getRow(1).eachCell((cell) => headerTexts.push(String(cell.value ?? "").trim().toLowerCase()));
+      const isLegacyRecovery = headerTexts.includes("actual recovered amount") || headerTexts.includes("loan id");
+      if (isLegacyRecovery) {
+        return handleLegacyTemplateImport(workbook, file, commit, user);
+      }
+      if (firstWs) {
+        const { headers: foundHeaders, sampleRows } = inspectNonStandardSheet(firstWs);
+        return json({
+          needsColumnMapping: true,
+          fileName: file.name,
+          sheetName: firstWs.name,
+          headers: foundHeaders,
+          sampleRows,
+          expectedColumns: REGISTER_HEADERS,
+        });
+      }
     }
   }
 
@@ -682,105 +808,123 @@ export const POST = handler(async (req) => {
       throw new HttpError(422, `Invalid spreadsheet '${file.name}'. Please upload a valid .xlsx or .csv file.`);
     }
 
-    const registerSheet = workbook.worksheets.find((ws) => findRegisterHeader(ws));
-    if (!registerSheet) {
+    let registerSheets = workbook.worksheets.filter((ws) => findRegisterHeader(ws));
+    if (registerSheets.length === 0 && columnMapping && workbook.worksheets[0]) {
+      registerSheets = [applyColumnMappingToSheet(workbook.worksheets[0], columnMapping)];
+    }
+    if (registerSheets.length === 0) {
+      const firstWs = workbook.worksheets[0];
+      if (firstWs) {
+        const { headers: foundHeaders, sampleRows } = inspectNonStandardSheet(firstWs);
+        return json({
+          needsColumnMapping: true,
+          fileName: file.name,
+          sheetName: firstWs.name,
+          headers: foundHeaders,
+          sampleRows,
+          expectedColumns: REGISTER_HEADERS,
+        });
+      }
       throw new HttpError(
         422,
-        `Workbook '${file.name}' does not contain a recognised Loan / EMI Register header row (MONTH / MONTHS, EMP NO, NAME, LOAN AMT, EMI AMT).`,
+        `Workbook '${file.name}' does not contain a recognised Loan / EMI Register header row (MONTHS / MONTH, EMP NO, NAME, LOAN AMT, EMI AMT).`,
       );
     }
-    if (registerSheet.rowCount > 2505) {
-      throw new HttpError(422, `File '${file.name}' has more than 2,500 rows; split it into smaller batches.`);
-    }
 
-    const startYear = parseRegisterSheetName(registerSheet.name) ?? cycleParam(cycleField || null);
-    lastCycle = startYear;
-    const report = await importRegisterSheetDetailed({
-      sheet: registerSheet,
-      startYear,
-      user,
-      commit,
-      today: today(),
-    });
+    for (const registerSheet of registerSheets) {
+      if (registerSheet.rowCount > 2505) {
+        throw new HttpError(422, `Sheet '${registerSheet.name}' in '${file.name}' has more than 2,500 rows; split it into smaller batches.`);
+      }
 
-    report.notices.forEach((n) => allNotices.add(n));
-    report.detectedMonths.forEach((m) => detectedMonthsMap.set(m.key, m.label));
-    totalSkippedSummaryRows += report.skippedSummaryRows;
+      const startYear = parseRegisterSheetName(registerSheet.name) ?? cycleParam(cycleField || null);
+      lastCycle = startYear;
+      const report = await importRegisterSheetDetailed({
+        sheet: registerSheet,
+        startYear,
+        user,
+        commit,
+        today: today(),
+      });
 
-    const validCount = report.results.filter((r) => r.valid).length;
-    const invalidCount = report.results.filter((r) => !r.valid).length;
-    const importedCount = commit ? report.results.filter((r) => r.saved && r.isNewLoan).length : 0;
-    const updatedCount = commit ? report.results.filter((r) => r.saved && !r.isNewLoan).length : 0;
+      report.notices.forEach((n) => allNotices.add(n));
+      report.detectedMonths.forEach((m) => detectedMonthsMap.set(m.key, m.label));
+      totalSkippedSummaryRows += report.skippedSummaryRows;
 
-    let batchId: number | undefined;
-    let batchCode: string | undefined;
-    if (commit) {
-      const storedPath = await storeImportSourceFile(file, buffer).catch(() => null);
-      batchCode = `IMP-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
-      const status = invalidCount === 0 ? "COMPLETED" : validCount > 0 ? "PARTIAL" : "FAILED";
-      const batch = await db.loanImportBatch.create({
-        data: {
-          batchCode,
-          fileName: file.name.slice(0, 255),
-          storedPath,
-          fileSize: file.size,
-          mimeType: file.type || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          sheetName: report.sheetName.slice(0, 120),
-          cycleStartYear: startYear,
-          totalRows: report.results.length,
-          validRows: validCount,
-          importedRows: importedCount,
-          updatedRows: updatedCount,
-          rejectedRows: invalidCount,
-          status,
-          errorSummary:
-            invalidCount > 0
-              ? report.results
+      const validCount = report.results.filter((r) => r.valid).length;
+      const invalidCount = report.results.filter((r) => !r.valid).length;
+      const importedCount = commit ? report.results.filter((r) => r.saved && r.isNewLoan).length : 0;
+      const updatedCount = commit ? report.results.filter((r) => r.saved && !r.isNewLoan).length : 0;
+
+      let batchId: number | undefined;
+      let batchCode: string | undefined;
+      if (commit) {
+        const storedPath = await storeImportSourceFile(file, buffer).catch(() => null);
+        batchCode = `IMP-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+        const status = invalidCount === 0 ? "COMPLETED" : validCount > 0 ? "PARTIAL" : "FAILED";
+        const batch = await db.loanImportBatch.create({
+          data: {
+            batchCode,
+            fileName: file.name.slice(0, 255),
+            storedPath,
+            fileSize: file.size,
+            mimeType: file.type || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            sheetName: report.sheetName.slice(0, 120),
+            cycleStartYear: startYear,
+            totalRows: report.results.length,
+            validRows: validCount,
+            importedRows: importedCount,
+            updatedRows: updatedCount,
+            rejectedRows: invalidCount,
+            status,
+            errorSummary:
+              invalidCount > 0
+                ? report.results
                   .filter((r) => !r.valid)
                   .slice(0, 5)
                   .map((r) => `Row ${r.row}: ${r.error}`)
                   .join(" | ")
-              : null,
-          resultsJson: report.results.slice(0, 500),
-          uploadedById: user.id,
-        },
-      });
-      batchId = batch.id;
-      const errRows = report.results.filter((r) => !r.valid);
-      if (errRows.length > 0) {
-        await db.loanImportError.createMany({
-          data: errRows.map((r) => ({
-            batchId: batch.id,
-            rowNumber: r.row,
-            employeeCode: r.employeeCode ?? null,
-            employeeName: r.employeeName ?? null,
-            errorMessage: r.error ?? "Validation error",
-            rawRowJson: r,
-          })),
+                : null,
+            resultsJson: report.results.slice(0, 500),
+            uploadedById: user.id,
+          },
         });
+        batchId = batch.id;
+        const errRows = report.results.filter((r) => !r.valid);
+        if (errRows.length > 0) {
+          await db.loanImportError.createMany({
+            data: errRows.map((r) => ({
+              batchId: batch.id,
+              rowNumber: r.row,
+              employeeCode: r.employeeCode ?? null,
+              employeeName: r.employeeName ?? null,
+              errorMessage: r.error ?? "Validation error",
+              rawRowJson: r,
+            })),
+          });
+        }
       }
-    }
 
-    fileSummaries.push({
-      fileName: file.name,
-      fileSize: file.size,
-      sheetName: report.sheetName,
-      cycle: startYear,
-      notices: report.notices,
-      detectedMonths: report.detectedMonths,
-      skippedSummaryRows: report.skippedSummaryRows,
-      totalRows: report.results.length,
-      validRows: validCount,
-      invalidRows: invalidCount,
-      importedRows: importedCount,
-      updatedRows: updatedCount,
-      batchId,
-      batchCode,
-      results: report.results,
-    });
+      fileSummaries.push({
+        fileName: file.name,
+        fileSize: file.size,
+        sheetName: report.sheetName,
+        cycle: startYear,
+        notices: report.notices,
+        detectedMonths: report.detectedMonths,
+        skippedSummaryRows: report.skippedSummaryRows,
+        totalRows: report.results.length,
+        validRows: validCount,
+        invalidRows: invalidCount,
+        importedRows: importedCount,
+        updatedRows: updatedCount,
+        batchId,
+        batchCode,
+        results: report.results,
+      });
 
-    for (const r of report.results) {
-      allResults.push({ ...r, fileName: file.name });
+      for (const r of report.results) {
+        allResults.push({ ...r, fileName: file.name });
+      }
     }
   }
 
@@ -936,13 +1080,13 @@ async function handleLegacyTemplateImport(
 
       const payment = commit
         ? await recordRepayment({
-            loanId: loan.id,
-            actorId: user.id,
-            amount,
-            date,
-            reference: paymentRef,
-            remarks: keys.has("Remarks") ? get("Remarks") : undefined,
-          })
+          loanId: loan.id,
+          actorId: user.id,
+          amount,
+          date,
+          reference: paymentRef,
+          remarks: keys.has("Remarks") ? get("Remarks") : undefined,
+        })
         : null;
 
       results.push({

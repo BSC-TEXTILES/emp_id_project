@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { format } from "date-fns";
 import { Download, FileText, Search, User, Building2 } from "lucide-react";
+import { MasterLoanRegisterTable } from "./master-loan-register-table";
 
 type Employee = { id: number; fullName: string; employeeCode: string; mobile: string; photoPath?: string; location?: { name: string }; department?: { name: string }; designation?: { name: string }; section?: { name: string }; joiningDate?: string; };
 type LoanEmployee = Employee & { photoPath?: string };
@@ -233,6 +234,12 @@ export function EmployeeLoanStatementsClient({ permissions }: { permissions: str
               </div>
             </div>
           </Card>
+
+          <MasterLoanRegisterTable
+            title={`29-Column Master Loan Register — ${loans[0].employee.fullName} (${loans[0].employee.employeeCode})`}
+            employeeId={employee.id}
+            compact
+          />
 
           {/* Loans List */}
           {loading ? (

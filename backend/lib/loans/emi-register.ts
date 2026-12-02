@@ -1,19 +1,40 @@
 import type ExcelJS from "exceljs";
 
 /**
- * Monthly EMI register — the BSC loan sheet layout:
+ * Monthly EMI register — the BSC Textiles permanent 29-column master layout (A..AC):
  *
- *   MONTH | EMP NO | NAME | LOAN AMT | EMI AMT | NOV … OCT | DEDUCTION | BALANCE | REMARKS
+ *   MONTHS | EMP NO | NAME | LOAN AMT | EMI AMT | FEB..OCT (Yellow) | NOV..OCT (Grey) | DEDUCTION | BALANCE | REMARKS
  *
- * One sheet covers one recovery cycle, November of `startYear` to October of
- * `startYear + 1`. The cycle is carried in the sheet name ("EMI Nov-25 to Oct-26")
- * so an exported/filled sheet can be imported back without asking for it again.
- * All amounts handled here are integer paise unless stated otherwise.
+ * One sheet covers 21 months: February of `startYear` through October of `startYear + 1`.
+ * All amounts handled internally are integer paise unless stated otherwise.
  */
 
-export const REGISTER_MONTHS = ["NOV", "DEC", "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT"] as const;
+export const REGISTER_MONTHS = [
+  "FEB",
+  "MAR",
+  "APRIL",
+  "MAY",
+  "JUN",
+  "JULY",
+  "AUG",
+  "SEP",
+  "OCT",
+  "NOV",
+  "DEC",
+  "JAN",
+  "FEB",
+  "MAR",
+  "APR",
+  "MAY",
+  "JUN",
+  "JUL",
+  "AUG",
+  "SEP",
+  "OCT",
+] as const;
+
 export const REGISTER_HEADERS = [
-  "MONTH",
+  "MONTHS",
   "EMP NO",
   "NAME",
   "LOAN AMT",
@@ -31,9 +52,12 @@ const COL = {
   loanAmt: 4,
   emiAmt: 5,
   firstMonth: 6,
-  deduction: 6 + REGISTER_MONTHS.length, // 18
-  balance: 7 + REGISTER_MONTHS.length, // 19
-  remarks: 8 + REGISTER_MONTHS.length, // 20
+  yellowEnd: 14, // Col N (OCT)
+  greyStart: 15, // Col O (NOV)
+  greyEnd: 26,   // Col Z (OCT)
+  deduction: 6 + REGISTER_MONTHS.length, // 27 (AA)
+  balance: 7 + REGISTER_MONTHS.length,   // 28 (AB)
+  remarks: 8 + REGISTER_MONTHS.length,   // 29 (AC)
 } as const;
 export const REGISTER_COLUMNS = COL;
 
@@ -45,9 +69,9 @@ export function monthKey(year: number, month: number): string {
   return `${year}-${pad2(month)}`;
 }
 
-/** The cycle (Nov→Oct) that contains the given calendar month; returns the November year. */
+/** The 21-month master cycle (Feb of startYear -> Oct of startYear+1) that contains the given calendar month. */
 export function cycleStartYear(year: number, month: number): number {
-  return month >= 11 ? year : year - 1;
+  return month >= 2 ? year : year - 1;
 }
 
 /** Current cycle in India time. */
@@ -59,23 +83,23 @@ export function currentCycleStartYear(now = new Date()): number {
   return cycleStartYear(y, m);
 }
 
-/** Calendar months of a cycle, in column order (NOV of startYear … OCT of startYear+1). */
+/** Calendar months of the 21-month master register, in column order (FEB of startYear … OCT of startYear+1). */
 export function cycleMonths(startYear: number): { label: string; year: number; month: number; key: string }[] {
   return REGISTER_MONTHS.map((label, i) => {
-    const month = ((10 + i) % 12) + 1;
-    const year = i < 2 ? startYear : startYear + 1;
+    const month = ((1 + i) % 12) + 1; // i=0 -> 2 (FEB), i=10 -> 12 (DEC), i=11 -> 1 (JAN), i=20 -> 10 (OCT)
+    const year = i < 11 ? startYear : startYear + 1;
     return { label, year, month, key: monthKey(year, month) };
   });
 }
 
 export function registerSheetName(startYear: number): string {
   const yy = (y: number) => pad2(y % 100);
-  return `EMI Nov-${yy(startYear)} to Oct-${yy(startYear + 1)}`;
+  return `EMI Feb-${yy(startYear)} to Oct-${yy(startYear + 1)}`;
 }
 
-/** Reads the cycle back from a sheet name produced by `registerSheetName`. */
+/** Reads the cycle back from a sheet name produced by `registerSheetName` (supports Feb-..to Oct-.. and legacy Nov-..to Oct-..). */
 export function parseRegisterSheetName(name: string): number | null {
-  const match = /nov[\s-]*(\d{4}|\d{2})\s*(?:to|-|–)\s*oct[\s-]*(\d{4}|\d{2})/i.exec(name);
+  const match = /(?:feb|nov)[\s-]*(\d{4}|\d{2})\s*(?:to|-|–)\s*oct[\s-]*(\d{4}|\d{2})/i.exec(name);
   if (!match) return null;
   const full = (v: string) => (v.length === 2 ? 2000 + Number(v) : Number(v));
   const start = full(match[1]);
@@ -264,12 +288,7 @@ export function resolveDynamicMonthColumns(
     const mNum = MONTH_NAME_MAP[text.toUpperCase()];
     if (mNum !== undefined) {
       if (currentYear === null) {
-        if (firstSectionYear) {
-          currentYear = firstSectionYear;
-        } else {
-          // Standard BSC cycle starts in Nov/Dec of baseStartYear, Jan..Oct of baseStartYear + 1
-          currentYear = mNum >= 11 ? baseStartYear : baseStartYear + 1;
-        }
+        currentYear = firstSectionYear ?? baseStartYear;
       } else if (mNum < prevMonthNum) {
         currentYear += 1;
       }
@@ -315,6 +334,14 @@ export function registerRows(loans: RegisterLoan[], startYear: number): Register
   const months = cycleMonths(startYear);
   const first = months[0].key;
   const last = months[months.length - 1].key;
+  const todayMonth = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+  })
+    .format(new Date())
+    .slice(0, 7);
+
   return loans
     .filter((l) => l.disbursementDate && l.disbursementDate.toISOString().slice(0, 7) <= last)
     .map((l) => {
@@ -334,21 +361,41 @@ export function registerRows(loans: RegisterLoan[], startYear: number): Register
         a.l.disbursementDate!.getTime() - b.l.disbursementDate!.getTime() ||
         a.l.employee.employeeCode.localeCompare(b.l.employee.employeeCode),
     )
-    .map(({ l, byMonth, prior }) => ({
-      month: l.disbursementDate!.toISOString().slice(0, 7),
-      empNo: l.employee.employeeCode,
-      name: l.employee.fullName,
-      loanAmt: Number(l.principal) / 100,
-      emiAmt: Number(l.monthlyInstallment) / 100,
-      deductions: months.map((m) => (byMonth.has(m.key) ? byMonth.get(m.key)! / 100 : null)),
-      priorRecovered: prior / 100,
-      remarks: l.remarks ?? "",
-    }));
+    .map(({ l, byMonth, prior }) => {
+      const loanAmt = Number(l.principal) / 100;
+      const startMonth = l.disbursementDate!.toISOString().slice(0, 7);
+      let cumulative = prior / 100;
+      const deductions: RegisterCellValue[] = months.map((m) => {
+        if (m.key < startMonth) return null;
+        if (cumulative >= loanAmt && loanAmt > 0) return "CLEAR";
+        if (byMonth.has(m.key)) {
+          const amt = byMonth.get(m.key)! / 100;
+          cumulative += amt;
+          return amt;
+        }
+        if (m.key <= todayMonth) return 0;
+        return null;
+      });
+      const totalDeducted = cumulative;
+      const defaultRemark = totalDeducted >= loanAmt && loanAmt > 0 ? "CLEAR LOAN" : "NOT CLEAR";
+      return {
+        month: startMonth,
+        empNo: l.employee.employeeCode,
+        name: l.employee.fullName,
+        loanAmt,
+        emiAmt: Number(l.monthlyInstallment) / 100,
+        deductions,
+        priorRecovered: prior / 100,
+        remarks: l.remarks && l.remarks.trim() ? l.remarks.trim() : defaultRemark,
+      };
+    });
 }
 
 // ---------------------------------------------------------------------------
-// Sheet builder
+// Sheet builder — exact 29-column BSC Textiles master template (A..AC)
 // ---------------------------------------------------------------------------
+
+export type RegisterCellValue = number | "CLEAR" | null;
 
 export type RegisterRow = {
   month: string; // YYYY-MM
@@ -356,13 +403,14 @@ export type RegisterRow = {
   name: string;
   loanAmt: number; // rupees
   emiAmt: number; // rupees
-  deductions: (number | null)[]; // rupees, 12 entries in column order
+  deductions: RegisterCellValue[]; // rupees or "CLEAR", 21 entries (F..Z)
   priorRecovered?: number; // rupees recovered before this cycle
   remarks?: string;
 };
 
 const FILL = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
-const HEADER_GREY = FILL("FFD9D9D9");
+const HEADER_LIGHT = FILL("FFF2F2F2");
+const HEADER_GREY = FILL("FFA6A6A6");
 const YELLOW = FILL("FFFFFF00");
 const RED = FILL("FFFF0000");
 const BLUE = FILL("FF00B0F0");
@@ -373,14 +421,15 @@ const THIN: Partial<ExcelJS.Borders> = {
   bottom: { style: "thin" },
   right: { style: "thin" },
 };
-const AMOUNT_FMT = "#,##0.00;-#,##0.00;\"\"";
+const AMOUNT_FMT = "#,##0;-#,##0;0";
+const INT_FMT = "#,##0;-#,##0;\"\"";
 
 function monthDate(key: string): Date {
   const [y, m] = key.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, 1));
 }
 
-/** Adds the EMI register sheet in the BSC layout. With no rows it adds `blankRows` empty yellow rows. */
+/** Adds the EMI register sheet in the exact 29-column BSC master layout (A..AC). */
 export function addRegisterSheet(
   workbook: ExcelJS.Workbook,
   startYear: number,
@@ -390,68 +439,150 @@ export function addRegisterSheet(
   const sheet = workbook.addWorksheet(registerSheetName(startYear), {
     views: [{ state: "frozen", xSplit: 3, ySplit: 1 }],
   });
-  const widths = [10, 12, 28, 12, 11, ...REGISTER_MONTHS.map(() => 9), 13, 13, 24];
+  const widths = [11, 11, 24, 12, 10, ...REGISTER_MONTHS.map(() => 9.5), 13, 13, 16];
   sheet.columns = REGISTER_HEADERS.map((header, i) => ({ header, key: header, width: widths[i] }));
 
   const head = sheet.getRow(1);
-  head.height = 30;
+  head.height = 28;
   head.eachCell((cell, col) => {
-    cell.font = { bold: true, color: { argb: col === COL.balance ? "FFFFFFFF" : "FF000000" } };
+    cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: col === COL.balance ? "FFFFFFFF" : "FF000000" } };
     cell.alignment = { vertical: "middle", horizontal: col === COL.name ? "left" : "center", wrapText: true };
     cell.border = THIN;
-    cell.fill = col === COL.deduction ? BLUE : col === COL.balance ? RED : col === COL.remarks ? ORANGE : HEADER_GREY;
+    if (col >= COL.firstMonth && col <= COL.yellowEnd) cell.fill = YELLOW;
+    else if (col >= COL.greyStart && col <= COL.greyEnd) cell.fill = HEADER_GREY;
+    else if (col === COL.deduction) cell.fill = BLUE;
+    else if (col === COL.balance) cell.fill = RED;
+    else cell.fill = HEADER_LIGHT;
   });
 
   const L = (col: number) => sheet.getColumn(col).letter;
   const firstMonthL = L(COL.firstMonth);
   const lastMonthL = L(COL.deduction - 1);
 
-  const writeRow = (r: number, data: RegisterRow | null) => {
+  const writeSectionRow = (r: number, sectionMonth: string) => {
     const row = sheet.getRow(r);
-    if (data) {
-      row.getCell(COL.month).value = monthDate(data.month);
-      row.getCell(COL.empNo).value = data.empNo;
-      row.getCell(COL.name).value = data.name;
-      row.getCell(COL.loanAmt).value = data.loanAmt;
-      row.getCell(COL.emiAmt).value = data.emiAmt;
-      data.deductions.forEach((amount, i) => {
-        if (amount) row.getCell(COL.firstMonth + i).value = amount;
-      });
-      if (data.remarks) row.getCell(COL.remarks).value = data.remarks;
-    }
-    const total = data ? data.deductions.reduce<number>((n, v) => n + (v ?? 0), 0) : 0;
-    const prior = data?.priorRecovered ?? 0;
-    row.getCell(COL.deduction).value = {
-      formula: `SUM(${firstMonthL}${r}:${lastMonthL}${r})`,
-      result: total,
-    } as ExcelJS.CellFormulaValue;
-    row.getCell(COL.balance).value = {
-      formula: `IF(${L(COL.loanAmt)}${r}="","",${L(COL.loanAmt)}${r}-${L(COL.deduction)}${r}${prior ? `-${prior}` : ""})`,
-      result: data ? data.loanAmt - total - prior : "",
-    } as ExcelJS.CellFormulaValue;
-
+    row.height = 20;
+    row.getCell(COL.month).value = monthDate(sectionMonth);
+    row.getCell(COL.deduction).value = 0;
+    row.getCell(COL.balance).value = 0;
+    row.getCell(COL.remarks).value = "CLEAR LOAN";
     for (let c = 1; c <= REGISTER_HEADERS.length; c++) {
       const cell = row.getCell(c);
       cell.border = THIN;
       if (c === COL.month) {
         cell.fill = RED;
         cell.numFmt = "mmm-yy";
-        cell.font = { color: { argb: "FF000000" } };
-        cell.alignment = { horizontal: "right" };
-      } else if (c === COL.empNo || c === COL.name) {
+        cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF000000" } };
+        cell.alignment = { vertical: "middle", horizontal: "left" };
+      } else if (c <= COL.greyEnd) {
         cell.fill = YELLOW;
-        cell.numFmt = "@";
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF008000" } };
+      } else if (c === COL.deduction || c === COL.balance) {
+        cell.numFmt = INT_FMT;
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF000000" } };
+        cell.alignment = { vertical: "middle", horizontal: "right" };
       } else if (c === COL.remarks) {
-        // Remarks stay white, as in the BSC sheet.
-      } else {
-        cell.fill = YELLOW;
-        cell.numFmt = AMOUNT_FMT;
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF000000" } };
+        cell.alignment = { vertical: "middle", horizontal: "left" };
       }
     }
   };
 
-  rows.forEach((data, i) => writeRow(i + 2, data));
-  for (let i = 0; i < blankRows; i++) writeRow(rows.length + 2 + i, null);
+  const writeDataRow = (r: number, data: RegisterRow | null) => {
+    const row = sheet.getRow(r);
+    row.height = 20;
+    let total = 0;
+    if (data) {
+      row.getCell(COL.empNo).value = data.empNo;
+      row.getCell(COL.name).value = data.name;
+      row.getCell(COL.loanAmt).value = data.loanAmt;
+      row.getCell(COL.emiAmt).value = data.emiAmt;
+      data.deductions.forEach((val, i) => {
+        const cell = row.getCell(COL.firstMonth + i);
+        if (val === "CLEAR") {
+          cell.value = "CLEAR";
+        } else if (typeof val === "number") {
+          cell.value = val;
+          total += val;
+        }
+      });
+      if (data.remarks) row.getCell(COL.remarks).value = data.remarks;
+    }
+    const prior = data?.priorRecovered ?? 0;
+    const balanceVal = data ? total + prior - data.loanAmt : 0;
+    row.getCell(COL.deduction).value = {
+      formula: `SUM(${firstMonthL}${r}:${lastMonthL}${r})`,
+      result: total,
+    } as ExcelJS.CellFormulaValue;
+    row.getCell(COL.balance).value = {
+      formula: `IF(${L(COL.loanAmt)}${r}="","",${L(COL.deduction)}${r}${prior ? `+${prior}` : ""}-${L(COL.loanAmt)}${r})`,
+      result: data ? balanceVal : "",
+    } as ExcelJS.CellFormulaValue;
+
+    for (let c = 1; c <= REGISTER_HEADERS.length; c++) {
+      const cell = row.getCell(c);
+      cell.border = THIN;
+      if (c === COL.empNo) {
+        cell.numFmt = "@";
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF000000" } };
+        cell.alignment = { vertical: "middle", horizontal: "center" };
+      } else if (c === COL.name) {
+        cell.numFmt = "@";
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF000000" } };
+        cell.alignment = { vertical: "middle", horizontal: "left" };
+      } else if (c === COL.loanAmt) {
+        cell.fill = ORANGE;
+        cell.numFmt = AMOUNT_FMT;
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF000000" } };
+        cell.alignment = { vertical: "middle", horizontal: "right" };
+      } else if (c === COL.emiAmt) {
+        cell.numFmt = AMOUNT_FMT;
+        cell.font = { name: "Calibri", size: 10, color: { argb: "FF000000" } };
+        cell.alignment = { vertical: "middle", horizontal: "right" };
+      } else if (c >= COL.firstMonth && c <= COL.greyEnd) {
+        const val = data?.deductions[c - COL.firstMonth] ?? null;
+        if (val === "CLEAR") {
+          cell.fill = ORANGE;
+          cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF000000" } };
+          cell.alignment = { vertical: "middle", horizontal: "center" };
+        } else {
+          cell.numFmt = INT_FMT;
+          cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF008000" } };
+          cell.alignment = { vertical: "middle", horizontal: "right" };
+        }
+      } else if (c === COL.deduction) {
+        cell.numFmt = INT_FMT;
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0070C0" } };
+        cell.alignment = { vertical: "middle", horizontal: "right" };
+      } else if (c === COL.balance) {
+        cell.numFmt = AMOUNT_FMT;
+        cell.font = {
+          name: "Calibri",
+          size: 10,
+          bold: true,
+          color: { argb: balanceVal < 0 ? "FFFF0000" : "FF000000" },
+        };
+        cell.alignment = { vertical: "middle", horizontal: "right" };
+      } else if (c === COL.remarks) {
+        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF000000" } };
+        cell.alignment = { vertical: "middle", horizontal: "left" };
+      }
+    }
+  };
+
+  let nextRow = 2;
+  let activeSection: string | null = null;
+  for (const data of rows) {
+    if (data.month !== activeSection) {
+      activeSection = data.month;
+      writeSectionRow(nextRow++, activeSection);
+    }
+    writeDataRow(nextRow++, data);
+  }
+  if (rows.length === 0 && blankRows > 0) {
+    writeSectionRow(nextRow++, `${startYear}-02`);
+    for (let i = 0; i < blankRows; i++) writeDataRow(nextRow++, null);
+  }
 
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: REGISTER_HEADERS.length } };
   return sheet;

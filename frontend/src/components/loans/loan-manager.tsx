@@ -4,6 +4,7 @@ import Link from "next/link";
 import { LoanExcel } from "./loan-excel";
 import { BulkRecovery } from "./bulk-recovery";
 import { LoanAnalyticsPanel } from "./loan-analytics-panel";
+import { MasterLoanRegisterTable } from "./master-loan-register-table";
 import { EmployeePicker, type PickedEmployee } from "@/components/employees/employee-picker";
 import { toast } from "sonner";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -351,6 +352,11 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
           }}
         />
       )}
+
+      <MasterLoanRegisterTable
+        title="BSC Textiles — Master Loan Register, Outstanding & Clearance Report (29 Columns)"
+        refreshKey={revision}
+      />
 
       {/* Add New Loan Application */}
       {allowed("loans.create") && (

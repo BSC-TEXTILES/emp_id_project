@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import ExcelJS from 'exceljs';
 import { importCellText, employeeMatches } from '../lib/loans/import-validation';
 import {
+  addRegisterSheet,
   findRegisterHeader,
+  REGISTER_HEADERS,
   resolveDynamicMonthColumns,
   parseRegisterCell,
   tryParseRegisterMonth,
@@ -123,5 +125,49 @@ describe('BSC Textiles loan register parser', () => {
     expect(tryParseRegisterMonth('APRIL 2027')).toBe('2027-04');
     expect(tryParseRegisterMonth('TOTAL')).toBeNull();
     expect(tryParseRegisterMonth('WITHOUT EMP')).toBeNull();
+  });
+
+  it('builds exact 29-column master Excel sheet with section rows and round-trips cleanly', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = addRegisterSheet(wb, 2026, [
+      {
+        month: '2026-02',
+        empNo: '1404',
+        name: 'VIVEK M',
+        loanAmt: 16000,
+        emiAmt: 2000,
+        deductions: [2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 'CLEAR', 'CLEAR', 'CLEAR'],
+        remarks: 'CLEAR LOAN',
+      },
+      {
+        month: '2026-03',
+        empNo: '1142',
+        name: 'K NINGAPPA',
+        loanAmt: 130000,
+        emiAmt: 10000,
+        deductions: [null, 10000, 10000, 10000, 10000],
+        remarks: 'NOT CLEAR',
+      },
+    ]);
+
+    expect(ws.columnCount).toBe(29);
+    const row1Values = Array.from({ length: 29 }, (_, i) => String(ws.getRow(1).getCell(i + 1).value));
+    expect(row1Values).toEqual([...REGISTER_HEADERS]);
+
+    // Round-trip through xlsx buffer
+    const loaded = new ExcelJS.Workbook();
+    await loaded.xlsx.load(await wb.xlsx.writeBuffer());
+    const parsedWs = loaded.worksheets[0];
+    const hdr = findRegisterHeader(parsedWs);
+    expect(hdr).not.toBeNull();
+    const cols = resolveDynamicMonthColumns(hdr!.orderedCols, 2026);
+    expect(cols).toHaveLength(21);
+    expect(cols[0].key).toBe('2026-02');
+    expect(cols[20].key).toBe('2027-10');
+    // Section rows inserted before Feb-26 (row 2) and Mar-26 (row 4)
+    expect(tryParseRegisterMonth(parsedWs.getRow(2).getCell(1).value)).toBe('2026-02');
+    expect(String(parsedWs.getRow(3).getCell(2).value)).toBe('1404');
+    expect(tryParseRegisterMonth(parsedWs.getRow(4).getCell(1).value)).toBe('2026-03');
+    expect(String(parsedWs.getRow(5).getCell(2).value)).toBe('1142');
   });
 });
