@@ -186,6 +186,7 @@ export function Shell({
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               title={isCollapsed ? label : undefined}
               onClick={() => setMobileOpen(false)}
               className={cn(
@@ -253,6 +254,7 @@ export function Shell({
             {user.permissions.includes("notifications.view") ? (
               <Link
                 href="/dashboard/notifications"
+                prefetch={false}
                 className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100"
                 aria-label="Notifications"
               >
