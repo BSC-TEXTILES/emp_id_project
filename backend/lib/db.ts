@@ -311,6 +311,169 @@ async function syncDatabase(): Promise<void> {
         INDEX \`loan_import_errors_batchId_idx\`(\`batchId\`),
         PRIMARY KEY (\`id\`)
       ) ${CHARSET}`);
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`salary_sheet_configs\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`name\` VARCHAR(160) NOT NULL,
+        \`spreadsheetId\` VARCHAR(160) NOT NULL,
+        \`spreadsheetUrl\` VARCHAR(500) NULL,
+        \`sheetName\` VARCHAR(120) NOT NULL DEFAULT 'Sheet1',
+        \`authMode\` VARCHAR(30) NOT NULL DEFAULT 'SERVICE_ACCOUNT',
+        \`serviceAccountEmail\` VARCHAR(200) NULL,
+        \`encryptedCredentials\` TEXT NULL,
+        \`encryptedApiKey\` TEXT NULL,
+        \`syncDirection\` VARCHAR(30) NOT NULL DEFAULT 'SHEET_TO_HRMS',
+        \`syncSchedule\` VARCHAR(30) NOT NULL DEFAULT 'MANUAL',
+        \`autoSyncEnabled\` BOOLEAN NOT NULL DEFAULT false,
+        \`lastSyncAt\` DATETIME(3) NULL,
+        \`lastSyncStatus\` VARCHAR(30) NOT NULL DEFAULT 'NEVER',
+        \`lastSyncMessage\` TEXT NULL,
+        \`isActive\` BOOLEAN NOT NULL DEFAULT true,
+        \`createdById\` INTEGER NOT NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        INDEX \`salary_sheet_configs_isActive_idx\`(\`isActive\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`employee_salary_structures\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`employeeId\` INTEGER NOT NULL,
+        \`effectiveFrom\` DATE NOT NULL,
+        \`basicPay\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`hra\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`da\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`specialAllowance\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`otherAllowances\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`allowancesJson\` JSON NULL,
+        \`pfDeduction\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`esiDeduction\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`ptDeduction\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`tdsDeduction\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`loanDeduction\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`otherDeductions\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`deductionsJson\` JSON NULL,
+        \`grossSalary\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`totalDeductions\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`netSalary\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`revisionReason\` VARCHAR(255) NULL,
+        \`isCurrent\` BOOLEAN NOT NULL DEFAULT true,
+        \`createdById\` INTEGER NOT NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        UNIQUE INDEX \`employee_salary_structures_emp_eff_key\`(\`employeeId\`, \`effectiveFrom\`),
+        INDEX \`employee_salary_structures_employeeId_isCurrent_idx\`(\`employeeId\`, \`isCurrent\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`salary_records\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`employeeId\` INTEGER NOT NULL,
+        \`employeeCode\` VARCHAR(40) NOT NULL,
+        \`salaryMonth\` VARCHAR(7) NOT NULL,
+        \`financialYear\` VARCHAR(9) NOT NULL,
+        \`basicPay\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`allowances\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`grossSalary\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`deductions\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`netSalary\` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+        \`allowancesJson\` JSON NULL,
+        \`deductionsJson\` JSON NULL,
+        \`paymentStatus\` VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+        \`paymentDate\` DATE NULL,
+        \`paymentReference\` VARCHAR(120) NULL,
+        \`documentationStatus\` VARCHAR(20) NOT NULL DEFAULT 'INCOMPLETE',
+        \`syncStatus\` VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+        \`syncSource\` VARCHAR(30) NOT NULL DEFAULT 'HRMS',
+        \`sheetRowNumber\` INTEGER NULL,
+        \`sheetUpdatedAt\` DATETIME(3) NULL,
+        \`hrmsUpdatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`remarks\` TEXT NULL,
+        \`version\` INTEGER NOT NULL DEFAULT 1,
+        \`updatedById\` INTEGER NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        UNIQUE INDEX \`salary_records_emp_month_key\`(\`employeeId\`, \`salaryMonth\`),
+        INDEX \`salary_records_employeeCode_idx\`(\`employeeCode\`),
+        INDEX \`salary_records_salaryMonth_idx\`(\`salaryMonth\`),
+        INDEX \`salary_records_financialYear_idx\`(\`financialYear\`),
+        INDEX \`salary_records_documentationStatus_idx\`(\`documentationStatus\`),
+        INDEX \`salary_records_syncStatus_idx\`(\`syncStatus\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`salary_documents\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`employeeId\` INTEGER NOT NULL,
+        \`salaryRecordId\` INTEGER NULL,
+        \`financialYear\` VARCHAR(9) NOT NULL,
+        \`salaryMonth\` VARCHAR(7) NULL,
+        \`docType\` VARCHAR(40) NOT NULL DEFAULT 'SUPPORTING_DOC',
+        \`title\` VARCHAR(200) NOT NULL,
+        \`fileName\` VARCHAR(255) NOT NULL,
+        \`filePath\` VARCHAR(500) NOT NULL,
+        \`mimeType\` VARCHAR(120) NOT NULL,
+        \`fileSize\` INTEGER NOT NULL DEFAULT 0,
+        \`notes\` TEXT NULL,
+        \`uploadedById\` INTEGER NOT NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        INDEX \`salary_documents_employeeId_fy_idx\`(\`employeeId\`, \`financialYear\`),
+        INDEX \`salary_documents_salaryRecordId_idx\`(\`salaryRecordId\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`salary_sync_logs\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`configId\` INTEGER NULL,
+        \`direction\` VARCHAR(30) NOT NULL,
+        \`triggerType\` VARCHAR(20) NOT NULL DEFAULT 'MANUAL',
+        \`status\` VARCHAR(20) NOT NULL DEFAULT 'RUNNING',
+        \`totalRows\` INTEGER NOT NULL DEFAULT 0,
+        \`createdCount\` INTEGER NOT NULL DEFAULT 0,
+        \`updatedCount\` INTEGER NOT NULL DEFAULT 0,
+        \`skippedCount\` INTEGER NOT NULL DEFAULT 0,
+        \`conflictCount\` INTEGER NOT NULL DEFAULT 0,
+        \`failedCount\` INTEGER NOT NULL DEFAULT 0,
+        \`conflictsJson\` JSON NULL,
+        \`errorsJson\` JSON NULL,
+        \`backupSnapshotJson\` JSON NULL,
+        \`triggeredById\` INTEGER NOT NULL,
+        \`startedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`completedAt\` DATETIME(3) NULL,
+        INDEX \`salary_sync_logs_configId_startedAt_idx\`(\`configId\`, \`startedAt\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`salary_folders\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`name\` VARCHAR(160) NOT NULL,
+        \`parentId\` INTEGER NULL,
+        \`purpose\` VARCHAR(40) NOT NULL DEFAULT 'CUSTOM',
+        \`salaryMonth\` VARCHAR(7) NULL,
+        \`financialYear\` VARCHAR(9) NULL,
+        \`locationCode\` VARCHAR(20) NULL,
+        \`employeeId\` INTEGER NULL,
+        \`description\` TEXT NULL,
+        \`isArchived\` BOOLEAN NOT NULL DEFAULT false,
+        \`archivedAt\` DATETIME(3) NULL,
+        \`createdById\` INTEGER NOT NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        INDEX \`salary_folders_parentId_idx\`(\`parentId\`),
+        INDEX \`salary_folders_salaryMonth_idx\`(\`salaryMonth\`),
+        INDEX \`salary_folders_financialYear_idx\`(\`financialYear\`),
+        INDEX \`salary_folders_employeeId_idx\`(\`employeeId\`),
+        INDEX \`salary_folders_isArchived_idx\`(\`isArchived\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+    await addColumn("salary_documents", "folderId", "INTEGER NULL");
+    await addColumn("salary_documents", "versionGroupId", "VARCHAR(40) NULL");
+    await addColumn("salary_documents", "version", "INTEGER NOT NULL DEFAULT 1");
+    await addColumn("salary_documents", "isCurrent", "BOOLEAN NOT NULL DEFAULT true");
+    await addColumn("salary_documents", "isArchived", "BOOLEAN NOT NULL DEFAULT false");
+    await addColumn("salary_documents", "archivedAt", "DATETIME(3) NULL");
+    await addColumn("salary_documents", "description", "TEXT NULL");
 
     // If roles have never been given module access (seed did not run), carry
     // over their previous permissions so nobody loses access.

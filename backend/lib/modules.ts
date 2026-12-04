@@ -42,6 +42,20 @@ export const MODULE_GROUPS = ["Dashboard", "Employee Management", "Employee Prof
 export const MODULES: ModuleDef[] = [
   { key: "loans", label: "Loan Management", group: "Employee Management", description: "Employee loans and repayment ledger", actions: { view: ["loans.view"], create: ["loans.create"], edit: ["loans.repay"], approve: ["loans.approve"], export: ["loans.export"], manage: ["loans.reverse"] } },
   { key: "loan_documents", label: "Loan Documents", group: "Employee Management", description: "Private loan documents", actions: { view: ["loan_documents.view"], upload: ["loan_documents.upload"], approve: ["loan_documents.approve"], delete: ["loan_documents.delete"] } },
+  {
+    key: "salary_documentation",
+    label: "Salary Documentation",
+    group: "Employee Management",
+    description: "Employee salary documentation, structures, slips & Google Sheets sync",
+    actions: {
+      view: ["salary_docs.view"],
+      create: ["salary_docs.create"],
+      edit: ["salary_docs.edit"],
+      upload: ["salary_docs.upload"],
+      export: ["salary_docs.export"],
+      manage: ["salary_docs.sync"],
+    },
+  },
   // Dashboard
   { key: "dashboard", label: "Dashboard", group: "Dashboard", description: "Home dashboard and headline counts", actions: { view: ["dashboard.view"] } },
   { key: "analytics", label: "Analytics", group: "Dashboard", description: "Charts and breakdowns on the dashboard", actions: { view: ["analytics.view"] } },

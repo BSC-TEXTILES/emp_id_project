@@ -10,6 +10,7 @@
 export const en = {
   "nav.loans": "Loan Management",
   "nav.loanImport": "Excel Import / Bulk Import",
+  "nav.salaryDocumentation": "Salary Documentation",
   "nav.loanDocuments": "Loan Documents",
   "nav.rejectedRecords": "Rejected Records",
   "nav.pfEsi": "PF & ESI Management",
@@ -267,6 +268,7 @@ export type MessageKey = keyof typeof en;
 export const kn: Record<MessageKey, string> = {
   "nav.loans": "ಸಾಲ ನಿರ್ವಹಣೆ",
   "nav.loanImport": "ಎಕ್ಸೆಲ್ ಆಮದು / ಬೃಹತ್ ಆಮದು",
+  "nav.salaryDocumentation": "ವೇತನ ದಾಖಲಾತಿ",
   "nav.loanDocuments": "ಸಾಲದ ದಾಖಲೆಗಳು",
   "nav.rejectedRecords": "ತಿರಸ್ಕರಿಸಿದ ದಾಖಲೆಗಳು",
   "nav.pfEsi": "ಪಿಎಫ್ ಮತ್ತು ಇಎಸ್ಐ ನಿರ್ವಹಣೆ",

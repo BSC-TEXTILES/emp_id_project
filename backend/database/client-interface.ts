@@ -67,4 +67,10 @@ export interface TypedModels {
   readonly loanImportError: ModelDelegate;
   readonly loanSetting: ModelDelegate;
   readonly loanImportRow: ModelDelegate;
+  readonly salarySheetConfig: ModelDelegate;
+  readonly employeeSalaryStructure: ModelDelegate;
+  readonly salaryRecord: ModelDelegate;
+  readonly salaryDocument: ModelDelegate;
+  readonly salarySyncLog: ModelDelegate;
+  readonly salaryFolder: ModelDelegate;
 }

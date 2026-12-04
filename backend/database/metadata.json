@@ -2880,5 +2880,255 @@
         "ref": "id"
       }
     ]
+  },
+  "SalarySheetConfig": {
+    "table": "salary_sheet_configs",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "spreadsheetId",
+      "spreadsheetUrl",
+      "sheetName",
+      "authMode",
+      "serviceAccountEmail",
+      "encryptedCredentials",
+      "encryptedApiKey",
+      "syncDirection",
+      "syncSchedule",
+      "autoSyncEnabled",
+      "lastSyncAt",
+      "lastSyncStatus",
+      "lastSyncMessage",
+      "isActive",
+      "createdById",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": ["autoSyncEnabled", "isActive"],
+    "decimalFields": [],
+    "relations": []
+  },
+  "EmployeeSalaryStructure": {
+    "table": "employee_salary_structures",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "effectiveFrom",
+      "basicPay",
+      "hra",
+      "da",
+      "specialAllowance",
+      "otherAllowances",
+      "allowancesJson",
+      "pfDeduction",
+      "esiDeduction",
+      "ptDeduction",
+      "tdsDeduction",
+      "loanDeduction",
+      "otherDeductions",
+      "deductionsJson",
+      "grossSalary",
+      "totalDeductions",
+      "netSalary",
+      "revisionReason",
+      "isCurrent",
+      "createdById",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": ["allowancesJson", "deductionsJson"],
+    "boolFields": ["isCurrent"],
+    "decimalFields": ["basicPay", "hra", "da", "specialAllowance", "otherAllowances", "pfDeduction", "esiDeduction", "ptDeduction", "tdsDeduction", "loanDeduction", "otherDeductions", "grossSalary", "totalDeductions", "netSalary"],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      }
+    ]
+  },
+  "SalaryRecord": {
+    "table": "salary_records",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "employeeCode",
+      "salaryMonth",
+      "financialYear",
+      "basicPay",
+      "allowances",
+      "grossSalary",
+      "deductions",
+      "netSalary",
+      "allowancesJson",
+      "deductionsJson",
+      "paymentStatus",
+      "paymentDate",
+      "paymentReference",
+      "documentationStatus",
+      "syncStatus",
+      "syncSource",
+      "sheetRowNumber",
+      "sheetUpdatedAt",
+      "hrmsUpdatedAt",
+      "remarks",
+      "version",
+      "updatedById",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": ["allowancesJson", "deductionsJson"],
+    "boolFields": [],
+    "decimalFields": ["basicPay", "allowances", "grossSalary", "deductions", "netSalary"],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "documents",
+        "target": "SalaryDocument",
+        "kind": "hasMany",
+        "fk": "salaryRecordId",
+        "ref": "id"
+      }
+    ]
+  },
+  "SalaryDocument": {
+    "table": "salary_documents",
+    "pk": "id",
+    "fields": [
+      "id",
+      "employeeId",
+      "salaryRecordId",
+      "folderId",
+      "versionGroupId",
+      "version",
+      "isCurrent",
+      "isArchived",
+      "archivedAt",
+      "financialYear",
+      "salaryMonth",
+      "docType",
+      "title",
+      "description",
+      "fileName",
+      "filePath",
+      "mimeType",
+      "fileSize",
+      "notes",
+      "uploadedById",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": ["isCurrent", "isArchived"],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      },
+      {
+        "field": "salaryRecord",
+        "target": "SalaryRecord",
+        "kind": "belongsTo",
+        "fk": "salaryRecordId",
+        "ref": "id"
+      },
+      {
+        "field": "folder",
+        "target": "SalaryFolder",
+        "kind": "belongsTo",
+        "fk": "folderId",
+        "ref": "id"
+      }
+    ]
+  },
+  "SalarySyncLog": {
+    "table": "salary_sync_logs",
+    "pk": "id",
+    "fields": [
+      "id",
+      "configId",
+      "direction",
+      "triggerType",
+      "status",
+      "totalRows",
+      "createdCount",
+      "updatedCount",
+      "skippedCount",
+      "conflictCount",
+      "failedCount",
+      "conflictsJson",
+      "errorsJson",
+      "backupSnapshotJson",
+      "triggeredById",
+      "startedAt",
+      "completedAt"
+    ],
+    "jsonFields": ["conflictsJson", "errorsJson", "backupSnapshotJson"],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "config",
+        "target": "SalarySheetConfig",
+        "kind": "belongsTo",
+        "fk": "configId",
+        "ref": "id"
+      }
+    ]
+  },
+  "SalaryFolder": {
+    "table": "salary_folders",
+    "pk": "id",
+    "fields": [
+      "id",
+      "name",
+      "parentId",
+      "purpose",
+      "salaryMonth",
+      "financialYear",
+      "locationCode",
+      "employeeId",
+      "description",
+      "isArchived",
+      "archivedAt",
+      "createdById",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": ["isArchived"],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "parent",
+        "target": "SalaryFolder",
+        "kind": "belongsTo",
+        "fk": "parentId",
+        "ref": "id"
+      },
+      {
+        "field": "employee",
+        "target": "Employee",
+        "kind": "belongsTo",
+        "fk": "employeeId",
+        "ref": "id"
+      }
+    ]
   }
 }

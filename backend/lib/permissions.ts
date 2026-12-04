@@ -23,6 +23,11 @@ export const PERMISSIONS = {
   AUDIT_VIEW: "audit.view",
   SETTINGS_MANAGE: "settings.manage",
   NOTIFICATIONS_VIEW: "notifications.view",
+  SALARY_DOCS_VIEW: "salary_docs.view",
+  SALARY_DOCS_CREATE: "salary_docs.create",
+  SALARY_DOCS_EDIT: "salary_docs.edit",
+  SALARY_DOCS_SYNC: "salary_docs.sync",
+  SALARY_DOCS_EXPORT: "salary_docs.export",
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

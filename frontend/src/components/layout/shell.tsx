@@ -34,6 +34,7 @@ import {
   LayoutGrid,
   UserX,
   FileUp,
+  Receipt,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChangePasswordDialog } from "./change-password";
@@ -57,6 +58,7 @@ const NAV: NavItem[] = [
   { labelKey: "nav.documents", href: "/dashboard/documents", icon: FolderOpen, permission: "documents.view" },
   { labelKey: "nav.pfEsi", href: "/dashboard/pf-esi", icon: FileText, permission: "pf_esi.view" },
   { labelKey: "nav.bankDetails", href: "/dashboard/bank-details", icon: Landmark, permission: "bank.view" },
+  { labelKey: "nav.salaryDocumentation", href: "/dashboard/salary-documentation", icon: Receipt, permission: "salary_docs.view", alternatePermission: "employee.self_service" },
   { labelKey: "nav.jobApplications", href: "/dashboard/job-applications", icon: Briefcase, permission: "job_applications.view" },
   { labelKey: "nav.employeePortal", href: "/employee/portal", icon: UserCheck, permission: "employee.self_service" },
   { labelKey: "nav.scan", href: "/dashboard/scan", icon: ScanLine, permission: "scan.use" },
