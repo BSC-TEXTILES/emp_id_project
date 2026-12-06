@@ -63,8 +63,16 @@ const nextConfig = {
     },
   },
   turbopack: {},
-  webpack: (config) => {
+  webpack: (config, { isServer }) => {
     config.cache = false;
+    if (isServer) {
+      const prev = Array.isArray(config.externals)
+        ? config.externals
+        : config.externals
+          ? [config.externals]
+          : [];
+      config.externals = [...prev, "exceljs", "archiver"];
+    }
     return config;
   },
 };
