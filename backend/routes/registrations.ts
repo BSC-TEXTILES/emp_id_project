@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import type { DbTypes } from "../database/types";
 import { db } from "../lib/db";
 import { handler, json, HttpError, requireApiUser, clientIp } from "../lib/http";
+import { getSessionUser } from "../lib/auth";
 import { registrationSchema } from "../lib/validation";
 import { saveUploadedFile, ALLOWED_IMAGE_TYPES, deleteStoredFile } from "../lib/storage";
 import { encryptSecret, randomReference } from "../lib/crypto";
@@ -13,6 +14,14 @@ import { resolveAddressPayload } from "../lib/services/address-payload";
 import { broadcast } from "../lib/realtime";
 
 export const POST = handler(async (req: NextRequest) => {
+  const sessionUser = await getSessionUser();
+  const canCreateInternal =
+    sessionUser &&
+    (sessionUser.roleCode === "SUPER_ADMIN" || sessionUser.permissions.includes("registrations.create"));
+  if (!canCreateInternal) {
+    throw new HttpError(403, "Given time is over. Connect to the admin.");
+  }
+
   const ip = clientIp(req);
   const limit = rateLimit(rateLimitKey("registration", ip), 10, 60 * 60_000);
   if (!limit.ok) throw new HttpError(429, "Too many registrations from this device. Please try again later.");

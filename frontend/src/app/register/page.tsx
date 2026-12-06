@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { getRegistrationOptions, type RegistrationOptions } from "@bsc/backend/lib/masters";
+import { ArrowLeft, Lock } from "lucide-react";
 import { getSettings } from "@bsc/backend/lib/settings";
 import { getI18n } from "@bsc/backend/lib/i18n/server";
-import { RegistrationForm } from "@/components/registration/registration-form";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { BrandLogo } from "@/components/brand/brand-logo";
 
@@ -13,24 +11,8 @@ export const metadata = {
   title: "Employee Registration — BSC Textiles",
 };
 
-const EMPTY_OPTIONS: RegistrationOptions = {
-  departments: [],
-  sections: [],
-  subsections: [],
-  floors: [],
-  designations: [],
-  locations: [],
-  employmentTypes: [],
-  reportingManagers: [],
-};
-
 export default async function RegisterPage() {
-  let dbUnavailable = false;
-  const [options, settings, { t }] = await Promise.all([
-    getRegistrationOptions().catch(() => {
-      dbUnavailable = true;
-      return EMPTY_OPTIONS;
-    }),
+  const [settings, { t }] = await Promise.all([
     getSettings(),
     getI18n(),
   ]);
@@ -58,23 +40,27 @@ export default async function RegisterPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
-        <div className="mb-6">
-          <h1 className="page-title">{t("register.title")}</h1>
-          <p className="page-subtitle">{t("register.subtitle")}</p>
-          <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs text-brand-800">
-            <ShieldCheck className="h-4 w-4" />
-            {t("register.note")} {settings.companyName}
+      <main className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
+        <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+            <Lock className="h-7 w-7" />
+          </div>
+          <h1 className="mt-4 text-xl font-bold text-slate-900">Employee Self-Registration Locked</h1>
+          <p className="mt-2 text-base font-medium text-rose-700">
+            Given time is over. Connect to the admin.
+          </p>
+          <p className="mt-2 text-xs text-slate-500">
+            Public self-registration is currently closed for {settings.companyName}. Please contact your HR or system administrator for assistance.
+          </p>
+          <div className="mt-6">
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-800"
+            >
+              <ArrowLeft className="h-4 w-4" /> Back to Login
+            </Link>
           </div>
         </div>
-
-        {dbUnavailable ? (
-          <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            Registration options could not be loaded because the database is temporarily unavailable. Please try again shortly or contact the administrator.
-          </div>
-        ) : null}
-
-        <RegistrationForm options={options} mode="public" />
       </main>
     </div>
   );
