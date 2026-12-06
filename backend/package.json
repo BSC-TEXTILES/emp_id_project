@@ -16,7 +16,7 @@
     "@types/node": "^22.15.0",
     "@types/pdfkit": "^0.17.7",
     "@types/qrcode": "^1.5.5",
-    "archiver": "^4.0.2",
+    "archiver": "^8.0.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "exceljs": "^3.4.0",
