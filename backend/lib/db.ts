@@ -298,6 +298,23 @@ async function syncDatabase(): Promise<void> {
         INDEX \`loan_import_batches_uploadedById_createdAt_idx\`(\`uploadedById\`, \`createdAt\`),
         PRIMARY KEY (\`id\`)
       ) ${CHARSET}`);
+    await addColumn("loan_import_batches", "batchCode", "VARCHAR(60) NULL");
+    await addColumn("loan_import_batches", "fileName", "VARCHAR(255) NULL");
+    await addColumn("loan_import_batches", "storedPath", "VARCHAR(500) NULL");
+    await addColumn("loan_import_batches", "fileSize", "INTEGER NOT NULL DEFAULT 0");
+    await addColumn("loan_import_batches", "mimeType", "VARCHAR(120) NULL");
+    await addColumn("loan_import_batches", "sheetName", "VARCHAR(120) NULL");
+    await addColumn("loan_import_batches", "cycleStartYear", "INTEGER NULL");
+    await addColumn("loan_import_batches", "totalRows", "INTEGER NOT NULL DEFAULT 0");
+    await addColumn("loan_import_batches", "validRows", "INTEGER NOT NULL DEFAULT 0");
+    await addColumn("loan_import_batches", "importedRows", "INTEGER NOT NULL DEFAULT 0");
+    await addColumn("loan_import_batches", "updatedRows", "INTEGER NOT NULL DEFAULT 0");
+    await addColumn("loan_import_batches", "rejectedRows", "INTEGER NOT NULL DEFAULT 0");
+    await addColumn("loan_import_batches", "status", "VARCHAR(30) NOT NULL DEFAULT 'PREVIEWED'");
+    await addColumn("loan_import_batches", "errorSummary", "TEXT NULL");
+    await addColumn("loan_import_batches", "resultsJson", "JSON NULL");
+    await addColumn("loan_import_batches", "uploadedById", "INTEGER NULL");
+    await addColumn("loan_import_batches", "createdAt", "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)");
     await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`loan_import_errors\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,

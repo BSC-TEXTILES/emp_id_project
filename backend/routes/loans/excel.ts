@@ -277,7 +277,7 @@ export const GET = handler(async (req) => {
   // Import history list
   if (sp.get("history") === "1") {
     const batches = await db.loanImportBatch.findMany({
-      orderBy: { createdAt: "desc" },
+      orderBy: { id: "desc" },
       take: 50,
       include: {
         uploadedBy: { select: { id: true, name: true, email: true } },

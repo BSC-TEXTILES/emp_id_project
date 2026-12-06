@@ -52,14 +52,26 @@ async function rotateCredentials(failedIndex: number): Promise<boolean> {
   return true;
 }
 
-/** Runs a pool operation, retrying through the password candidates on access denied. */
+function isTransientDisconnect(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as { code?: unknown }).code;
+  return code === "ECONNRESET" || code === "PROTOCOL_CONNECTION_LOST" || code === "EPIPE";
+}
+
+/** Runs a pool operation, retrying through the password candidates on access denied and once on stale-connection resets. */
 async function withCredentialRetry<T>(fn: (pool: Pool) => Promise<T>): Promise<T> {
-  const maxAttempts = getDatabaseConfig().passwordCandidates.length + 1;
+  const maxAttempts = getDatabaseConfig().passwordCandidates.length + 2;
+  let retriedDisconnect = false;
   for (let attempt = 1; ; attempt++) {
     const index = globalForMysql.passwordIndex ?? 0;
     try {
       return await fn(getPool());
     } catch (error) {
+      if (!retriedDisconnect && isTransientDisconnect(error)) {
+        retriedDisconnect = true;
+        await closePool().catch(() => undefined);
+        continue;
+      }
       if (attempt < maxAttempts && isAccessDenied(error) && (await rotateCredentials(index))) continue;
       throw error;
     }
