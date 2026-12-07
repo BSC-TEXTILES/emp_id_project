@@ -320,7 +320,7 @@ export function EmployeeDirectory({
                       <td className="px-3 py-3 text-center">
                         <input
                           type="checkbox"
-                          aria-label={`Select ${row.fullName}`}
+                          aria-label={`Select ${row.fullName.toUpperCase()}`}
                           checked={selectedIds.includes(row.id)}
                           onChange={() => toggleSelect(row.id)}
                           className="h-4 w-4 rounded border-slate-300 text-brand-700"
@@ -332,7 +332,7 @@ export function EmployeeDirectory({
                         <PhotoThumb row={row} />
                         <div>
                           <Link href={`/dashboard/employees/${row.id}`} className="font-medium text-slate-900 hover:text-brand-700">
-                            {row.fullName}
+                            {row.fullName.toUpperCase()}
                           </Link>
                           <p className="text-xs text-slate-500">
                             {row.guardianRelation === "HUSBAND" ? "W/O" : "S/O"} {row.fatherName}
@@ -412,7 +412,7 @@ export function EmployeeDirectory({
                             type="button"
                             onClick={() => setDeleteTarget(row)}
                             className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                            title={`Delete employee ${row.fullName}`}
+                            title={`Delete employee ${row.fullName.toUpperCase()}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -433,7 +433,7 @@ export function EmployeeDirectory({
                 <PhotoThumb row={row} large />
                 <div className="min-w-0 flex-1">
                   <Link href={`/dashboard/employees/${row.id}`} className="block truncate font-semibold text-slate-900 hover:text-brand-700">
-                    {row.fullName}
+                    {row.fullName.toUpperCase()}
                   </Link>
                   <p className="font-mono text-xs text-brand-700">{row.employeeCode}</p>
                   <p className="mt-1 truncate text-xs text-slate-500">
@@ -493,7 +493,7 @@ export function EmployeeDirectory({
                     type="button"
                     onClick={() => setDeleteTarget(row)}
                     className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition-colors ml-auto"
-                    title={`Delete employee ${row.fullName}`}
+                    title={`Delete employee ${row.fullName.toUpperCase()}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Delete
                   </button>
@@ -598,7 +598,7 @@ function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
     <img
       ref={imgRef}
       src={`/api/employees/${row.id}/photo?t=${cacheBuster}`}
-      alt={row.fullName}
+      alt={row.fullName.toUpperCase()}
       onError={() => setFailed(true)}
       onLoad={(e) => {
         if (e.currentTarget.naturalWidth <= 1 || e.currentTarget.naturalHeight <= 1) {

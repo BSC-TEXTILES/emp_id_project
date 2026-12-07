@@ -78,7 +78,7 @@ const guardianRelationField = z.preprocess(
 );
 
 export const registrationSchema = z.object({
-  fullName: requiredText("Employee full name", 120),
+  fullName: requiredText("Employee full name", 120).transform((v) => v.toUpperCase()),
   guardianRelation: guardianRelationField,
   fatherName: requiredText("Father / Husband name", 120),
   dateOfBirth: birthDateField,
@@ -191,7 +191,7 @@ export const reviewRegistrationSchema = z.object({
 });
 
 export const employeeUpdateSchema = registrationSchema.partial().extend({
-  fullName: requiredText("Employee full name", 120),
+  fullName: requiredText("Employee full name", 120).transform((v) => v.toUpperCase()),
   fatherName: requiredText("Father / Husband name", 120),
   mobile: mobileField,
   currentAddress: requiredText("Current address", 500, 5),

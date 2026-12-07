@@ -350,7 +350,7 @@ export function EmployeeActions({
                 />
               </Field>
               <Field label="Full name" required>
-                <Input value={form.fullName} onChange={(event) => set("fullName", event.target.value)} />
+                <Input className="uppercase" value={form.fullName} onChange={(event) => set("fullName", event.target.value.toUpperCase())} />
               </Field>
               {canEditSection("family") ? (
               <Field label="Father / Husband Name" required className="sm:col-span-2">

@@ -673,7 +673,7 @@ export function RegistrationForm({
                 </div>
               </Field>
               <Field label={t("registration.fullName")} required error={errors.fullName} htmlFor="fullName" className="sm:col-span-2">
-                <Input id="fullName" data-field="fullName" value={values.fullName ?? ""} onChange={(event) => set("fullName", event.target.value)} placeholder={t("registration.fullNamePlaceholder")} />
+                <Input id="fullName" data-field="fullName" className="uppercase" value={values.fullName ?? ""} onChange={(event) => set("fullName", event.target.value.toUpperCase())} placeholder={t("registration.fullNamePlaceholder")} />
               </Field>
               <Field label={t("registration.fatherName")} required error={errors.fatherName} htmlFor="fatherName" className="sm:col-span-2">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -685,9 +685,8 @@ export function RegistrationForm({
                           key={rel}
                           type="button"
                           onClick={() => set("guardianRelation", rel)}
-                          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                            active ? "bg-white text-brand-700 shadow-xs ring-1 ring-slate-200" : "text-slate-600 hover:text-slate-900"
-                          }`}
+                          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${active ? "bg-white text-brand-700 shadow-xs ring-1 ring-slate-200" : "text-slate-600 hover:text-slate-900"
+                            }`}
                         >
                           {rel === "FATHER" ? t("registration.relationFather") : t("registration.relationHusband")}
                         </button>
