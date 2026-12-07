@@ -295,4 +295,6 @@ export const settingsSchema = z.object({
   employee_id_location_map: optionalText(4000),
   loan_categories: optionalText(4000),
   loan_document_categories: optionalText(4000),
+  public_registration_locked: optionalText(10),
+  public_registration_lock_message: optionalText(300),
 });

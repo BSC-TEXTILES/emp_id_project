@@ -88,6 +88,18 @@ export function handler(fn: Handler): Handler {
           { status: 422 },
         );
       }
+      if (
+        error &&
+        typeof error === "object" &&
+        ((error as { code?: string }).code === "ER_DUP_ENTRY" ||
+          (error as { code?: string }).code === "P2002" ||
+          (error as { errno?: number }).errno === 1062)
+      ) {
+        return NextResponse.json(
+          { error: "A record with this name or code already exists." },
+          { status: 409 },
+        );
+      }
       if (databaseUnavailable(error)) {
         const errInfo =
           error && typeof error === "object"

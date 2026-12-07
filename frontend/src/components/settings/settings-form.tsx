@@ -23,6 +23,8 @@ export function SettingsForm({
     locationCodeMap?: Record<string, string>;
     loanCategories?: string[];
     loanDocumentCategories?: string[];
+    publicRegistrationLocked?: boolean;
+    publicRegistrationLockMessage?: string;
   };
 }) {
   const router = useRouter();
@@ -77,6 +79,9 @@ export function SettingsForm({
         "Other",
       ]
     ).join(", "),
+    public_registration_locked: initial.publicRegistrationLocked ? "true" : "false",
+    public_registration_lock_message:
+      initial.publicRegistrationLockMessage || "Given time is over. Connect to the admin.",
   });
 
   const [saving, setSaving] = useState(false);
@@ -258,6 +263,51 @@ export function SettingsForm({
               <Input
                 value={form.loan_document_categories}
                 onChange={(e) => setForm({ ...form, loan_document_categories: e.target.value })}
+              />
+            </Field>
+          </CardBody>
+        </Card>
+
+        {/* Section 4: Public Employee Self-Registration Lock */}
+        <Card>
+          <CardHeader
+            title="Public Employee Self-Registration Lock"
+            description="Lock or unlock the public /register self-registration page and API at any time. Internal HR registration (/dashboard/registrations/new) remains available."
+          />
+          <CardBody className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Status:{" "}
+                  <span className={form.public_registration_locked === "true" ? "text-rose-700" : "text-emerald-700"}>
+                    {form.public_registration_locked === "true" ? "Locked (Closed to Public)" : "Unlocked (Open for Registration)"}
+                  </span>
+                </p>
+                <p className="text-xs text-slate-500">
+                  When locked, visitors opening /register see your custom lock message and cannot submit.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant={form.public_registration_locked === "true" ? "outline" : "danger"}
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    public_registration_locked: prev.public_registration_locked === "true" ? "false" : "true",
+                  }))
+                }
+              >
+                {form.public_registration_locked === "true" ? "Unlock Self-Registration" : "Lock Self-Registration"}
+              </Button>
+            </div>
+
+            <Field
+              label="Lock Message"
+              hint="Shown to users when public self-registration is locked"
+            >
+              <Input
+                value={form.public_registration_lock_message}
+                onChange={(e) => setForm({ ...form, public_registration_lock_message: e.target.value })}
               />
             </Field>
           </CardBody>

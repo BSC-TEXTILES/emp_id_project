@@ -12,6 +12,8 @@ export type AppSettings = {
   locationCodeMap: Record<string, string>;
   loanCategories: string[];
   loanDocumentCategories: string[];
+  publicRegistrationLocked: boolean;
+  publicRegistrationLockMessage: string;
 };
 
 export const DEFAULT_LOAN_CATEGORIES = [
@@ -62,6 +64,8 @@ const DEFAULTS: AppSettings = {
   locationCodeMap: DEFAULT_LOCATION_MAP,
   loanCategories: DEFAULT_LOAN_CATEGORIES,
   loanDocumentCategories: DEFAULT_LOAN_DOCUMENT_CATEGORIES,
+  publicRegistrationLocked: false,
+  publicRegistrationLockMessage: "Given time is over. Connect to the admin.",
 };
 
 export async function getSettings(): Promise<AppSettings> {
@@ -113,6 +117,9 @@ export async function getSettings(): Promise<AppSettings> {
       locationCodeMap: locationMap,
       loanCategories: loanCats,
       loanDocumentCategories: docCats,
+      publicRegistrationLocked: map.get("public_registration_locked") === "true",
+      publicRegistrationLockMessage:
+        map.get("public_registration_lock_message") || DEFAULTS.publicRegistrationLockMessage,
     };
   } catch {
     return DEFAULTS;
