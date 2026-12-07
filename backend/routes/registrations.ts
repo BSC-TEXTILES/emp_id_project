@@ -4,7 +4,7 @@ import type { DbTypes } from "../database/types";
 import { db } from "../lib/db";
 import { handler, json, HttpError, requireApiUser, clientIp } from "../lib/http";
 import { getSessionUser } from "../lib/auth";
-import { getSettings } from "../lib/settings";
+import { getSettings, isPublicRegistrationLocked } from "../lib/settings";
 import { registrationSchema } from "../lib/validation";
 import { saveUploadedFile, ALLOWED_IMAGE_TYPES, deleteStoredFile } from "../lib/storage";
 import { encryptSecret, randomReference } from "../lib/crypto";
@@ -16,7 +16,7 @@ import { broadcast } from "../lib/realtime";
 
 export const POST = handler(async (req: NextRequest) => {
   const settings = await getSettings();
-  if (settings.publicRegistrationLocked) {
+  if (isPublicRegistrationLocked(settings)) {
     const sessionUser = await getSessionUser();
     const canCreateInternal =
       sessionUser &&

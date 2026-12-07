@@ -404,7 +404,7 @@ export function EmployeePortalView() {
                         </div>
 
                         <div className="text-[11px] text-slate-400 mt-0.5">
-                          Uploaded: {new Date(doc.uploadedAt).toLocaleDateString()} • v{doc.version}
+                          Uploaded: {new Date(doc.uploadedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} • v{doc.version}
                         </div>
 
                         {doc.rejectionReason && (

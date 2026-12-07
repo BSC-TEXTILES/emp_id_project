@@ -297,43 +297,39 @@ export function DocumentManagementView() {
       <div className="flex gap-2 border-b border-slate-200 pb-2">
         <button
           onClick={() => setActiveTab("all")}
-          className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors ${
-            activeTab === "all"
+          className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors ${activeTab === "all"
               ? "bg-indigo-50 text-indigo-700 font-semibold"
               : "text-slate-600 hover:text-slate-900"
-          }`}
+            }`}
         >
           All Documents ({documents.length})
         </button>
         <button
           onClick={() => setActiveTab("missing")}
-          className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors ${
-            activeTab === "missing"
+          className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors ${activeTab === "missing"
               ? "bg-amber-50 text-amber-700 font-semibold"
               : "text-slate-600 hover:text-slate-900"
-          }`}
+            }`}
         >
           <AlertTriangle className="w-4 h-4 inline mr-1 text-amber-500" />
           Mandatory & Missing
         </button>
         <button
           onClick={() => setActiveTab("expired")}
-          className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors ${
-            activeTab === "expired"
+          className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors ${activeTab === "expired"
               ? "bg-rose-50 text-rose-700 font-semibold"
               : "text-slate-600 hover:text-slate-900"
-          }`}
+            }`}
         >
           <Clock className="w-4 h-4 inline mr-1 text-rose-500" />
           Expiring & Expired
         </button>
         <button
           onClick={() => setActiveTab("categories")}
-          className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors ${
-            activeTab === "categories"
+          className={`px-4 py-2 font-medium text-sm rounded-lg transition-colors ${activeTab === "categories"
               ? "bg-slate-100 text-slate-800 font-semibold"
               : "text-slate-600 hover:text-slate-900"
-          }`}
+            }`}
         >
           Categories & Subsections ({categories.length})
         </button>
@@ -444,7 +440,7 @@ export function DocumentManagementView() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-500">
-                          <div>{new Date(doc.uploadedAt).toLocaleDateString()}</div>
+                          <div>{new Date(doc.uploadedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</div>
                           <div className="text-slate-400">by {doc.uploadedBy?.name || "HR"}</div>
                         </td>
                         <td className="px-4 py-3">

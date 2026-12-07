@@ -773,7 +773,7 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
                       </span>
                     </td>
                     <td className="px-3 py-2">{b.uploadedBy}</td>
-                    <td className="px-3 py-2">{new Date(b.createdAt).toLocaleString("en-IN")}</td>
+                    <td className="px-3 py-2">{new Date(b.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</td>
                     <td className="px-3 py-2 text-right space-x-2">
                       {b.hasSourceFile ? (
                         <a

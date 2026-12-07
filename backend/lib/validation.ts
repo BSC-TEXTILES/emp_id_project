@@ -297,4 +297,5 @@ export const settingsSchema = z.object({
   loan_document_categories: optionalText(4000),
   public_registration_locked: optionalText(10),
   public_registration_lock_message: optionalText(300),
+  public_registration_deadline: optionalText(40),
 });

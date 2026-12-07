@@ -25,6 +25,8 @@ export function SettingsForm({
     loanDocumentCategories?: string[];
     publicRegistrationLocked?: boolean;
     publicRegistrationLockMessage?: string;
+    publicRegistrationDeadline?: string;
+    publicRegistrationUpdatedAt?: string | null;
   };
 }) {
   const router = useRouter();
@@ -82,9 +84,32 @@ export function SettingsForm({
     public_registration_locked: initial.publicRegistrationLocked ? "true" : "false",
     public_registration_lock_message:
       initial.publicRegistrationLockMessage || "Given time is over. Connect to the admin.",
+    public_registration_deadline: initial.publicRegistrationDeadline || "",
   });
 
   const [saving, setSaving] = useState(false);
+
+  async function toggleLockImmediate() {
+    const nextLocked = form.public_registration_locked === "true" ? "false" : "true";
+    setForm((prev) => ({ ...prev, public_registration_locked: nextLocked }));
+    setSaving(true);
+    const res = await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
+      body: JSON.stringify({
+        public_registration_locked: nextLocked,
+        public_registration_lock_message: form.public_registration_lock_message,
+        public_registration_deadline: form.public_registration_deadline,
+      }),
+    }).catch(() => null);
+    setSaving(false);
+    if (!res || !res.ok) {
+      toast.error("Could not update registration lock");
+      return;
+    }
+    toast.success(nextLocked === "true" ? "Public Self-Registration Locked" : "Public Self-Registration Unlocked");
+    router.refresh();
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -272,7 +297,7 @@ export function SettingsForm({
         <Card>
           <CardHeader
             title="Public Employee Self-Registration Lock"
-            description="Lock or unlock the public /register self-registration page and API at any time. Internal HR registration (/dashboard/registrations/new) remains available."
+            description="Lock or unlock the public /register self-registration page and API at any time, or set a Last Date & Time for automatic locking. Internal HR registration (/dashboard/registrations/new) remains available."
           />
           <CardBody className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
@@ -284,32 +309,61 @@ export function SettingsForm({
                   </span>
                 </p>
                 <p className="text-xs text-slate-500">
-                  When locked, visitors opening /register see your custom lock message and cannot submit.
+                  When locked (manually or after Last Date &amp; Time), visitors opening /register see your lock message and cannot submit.
                 </p>
+                {initial.publicRegistrationUpdatedAt ? (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Last updated:{" "}
+                    <span className="font-medium text-slate-700">
+                      {new Date(initial.publicRegistrationUpdatedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                    </span>
+                  </p>
+                ) : null}
               </div>
               <Button
                 type="button"
                 variant={form.public_registration_locked === "true" ? "outline" : "danger"}
-                onClick={() =>
-                  setForm((prev) => ({
-                    ...prev,
-                    public_registration_locked: prev.public_registration_locked === "true" ? "false" : "true",
-                  }))
-                }
+                loading={saving}
+                onClick={() => void toggleLockImmediate()}
               >
                 {form.public_registration_locked === "true" ? "Unlock Self-Registration" : "Lock Self-Registration"}
               </Button>
             </div>
 
-            <Field
-              label="Lock Message"
-              hint="Shown to users when public self-registration is locked"
-            >
-              <Input
-                value={form.public_registration_lock_message}
-                onChange={(e) => setForm({ ...form, public_registration_lock_message: e.target.value })}
-              />
-            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Last Date & Time (Auto-Lock Deadline, IST)"
+                hint="Optional: registration automatically locks after this date and time"
+              >
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="datetime-local"
+                    value={form.public_registration_deadline}
+                    onChange={(e) => setForm({ ...form, public_registration_deadline: e.target.value })}
+                  />
+                  {form.public_registration_deadline ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setForm({ ...form, public_registration_deadline: "" })}
+                    >
+                      Clear
+                    </Button>
+                  ) : null}
+                </div>
+              </Field>
+
+              <Field
+                label="Lock Message"
+                hint="Shown to users when public self-registration is locked"
+              >
+                <Input
+                  value={form.public_registration_lock_message}
+                  onChange={(e) => setForm({ ...form, public_registration_lock_message: e.target.value })}
+                />
+              </Field>
+            </div>
           </CardBody>
         </Card>
 

@@ -94,13 +94,13 @@ const money = (value: number | string | bigint) =>
 const formatDate = (dateStr?: string | null | Date) => {
   if (!dateStr) return "—";
   const date = new Date(dateStr + (typeof dateStr === "string" ? "T00:00:00.000Z" : ""));
-  return date.toLocaleDateString("en-IN");
+  return date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
 };
 
 const formatDateShort = (dateStr?: string | null | Date) => {
   if (!dateStr) return "—";
   const date = new Date(dateStr + (typeof dateStr === "string" ? "T00:00:00.000Z" : ""));
-  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 };
 
 export function LoanDetails({ employeeId, permissions }: { employeeId: number; permissions: string[] }) {

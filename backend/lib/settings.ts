@@ -14,6 +14,8 @@ export type AppSettings = {
   loanDocumentCategories: string[];
   publicRegistrationLocked: boolean;
   publicRegistrationLockMessage: string;
+  publicRegistrationDeadline: string;
+  publicRegistrationUpdatedAt: string | null;
 };
 
 export const DEFAULT_LOAN_CATEGORIES = [
@@ -66,7 +68,20 @@ const DEFAULTS: AppSettings = {
   loanDocumentCategories: DEFAULT_LOAN_DOCUMENT_CATEGORIES,
   publicRegistrationLocked: false,
   publicRegistrationLockMessage: "Given time is over. Connect to the admin.",
+  publicRegistrationDeadline: "",
+  publicRegistrationUpdatedAt: null,
 };
+
+/** Parses YYYY-MM-DDTHH:mm in Asia/Kolkata (+05:30) and checks if the deadline has passed. */
+export function isPublicRegistrationLocked(settings: AppSettings, now = new Date()): boolean {
+  if (settings.publicRegistrationLocked) return true;
+  const raw = settings.publicRegistrationDeadline?.trim();
+  if (!raw) return false;
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) ? `${raw}:00+05:30` : raw;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return false;
+  return now.getTime() >= ms;
+}
 
 export async function getSettings(): Promise<AppSettings> {
   try {
@@ -120,6 +135,11 @@ export async function getSettings(): Promise<AppSettings> {
       publicRegistrationLocked: map.get("public_registration_locked") === "true",
       publicRegistrationLockMessage:
         map.get("public_registration_lock_message") || DEFAULTS.publicRegistrationLockMessage,
+      publicRegistrationDeadline: map.get("public_registration_deadline") || "",
+      publicRegistrationUpdatedAt: (() => {
+        const lockRow = rows.find((r) => r.key === "public_registration_locked" || r.key === "public_registration_deadline");
+        return lockRow?.updatedAt ? new Date(lockRow.updatedAt).toISOString() : null;
+      })(),
     };
   } catch {
     return DEFAULTS;

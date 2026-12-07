@@ -306,7 +306,7 @@ export function JobApplicationManager() {
                     </div>
 
                     <div className="text-right text-xs text-slate-400">
-                      Applied {new Date(app.createdAt).toLocaleDateString()}
+                      Applied {new Date(app.createdAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
                     </div>
                   </div>
 
@@ -407,7 +407,7 @@ export function JobApplicationManager() {
                       <Calendar className="w-3.5 h-3.5 text-indigo-600" />
                       Interview Scheduled
                     </span>
-                    <div className="text-indigo-800">{new Date(selectedApp.interviewDate).toLocaleString()}</div>
+                    <div className="text-indigo-800">{new Date(selectedApp.interviewDate).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</div>
                     {selectedApp.interviewNotes && (
                       <p className="text-indigo-700 mt-1 italic border-t border-indigo-200/60 pt-1">
                         &quot;{selectedApp.interviewNotes}&quot;

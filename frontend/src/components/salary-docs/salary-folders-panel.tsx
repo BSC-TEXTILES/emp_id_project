@@ -976,7 +976,7 @@ export function SalaryFoldersPanel({ canEdit }: { canEdit: boolean }) {
                 <div key={v.id} className="flex items-center justify-between px-3 py-2">
                   <div>
                     <span className="font-mono font-bold">v{v.version}</span> · {v.fileName}
-                    <div className="text-[11px] text-slate-500">{new Date(v.createdAt).toLocaleString("en-IN")}</div>
+                    <div className="text-[11px] text-slate-500">{new Date(v.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</div>
                   </div>
                   <a href={`/api/salary-docs/documents?id=${v.id}&download=1`} className="rounded border border-slate-200 px-2 py-1 hover:bg-slate-100">
                     Download

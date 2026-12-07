@@ -184,7 +184,7 @@ const fmtInr = (v: number) =>
 const fmtDateTime = (iso: string | null | undefined) => {
   if (!iso) return "Never";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-IN");
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
 };
 
 export function SalaryDocumentationClient({
@@ -831,7 +831,7 @@ export function SalaryDocumentationClient({
                           {row.documentationStatus}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 text-slate-500">{new Date(row.updatedAt).toLocaleDateString("en-IN")}</td>
+                      <td className="px-3 py-2.5 text-slate-500">{new Date(row.updatedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</td>
                       <td className="px-3 py-2.5 text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
