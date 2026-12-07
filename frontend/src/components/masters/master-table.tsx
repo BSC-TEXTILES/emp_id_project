@@ -107,7 +107,8 @@ export function MasterTable({
       body: JSON.stringify({ id: item[idKey], name: item.name, isActive: !item.isActive, ...extraFields(item) }),
     }).catch(() => null);
     if (!res || !res.ok) {
-      toast.error("Could not update the item");
+      const data = await res?.json().catch(() => ({}));
+      toast.error(data?.error ?? "Could not update the item");
       return;
     }
     toast.success(item.isActive ? "Item deactivated" : "Item activated");
@@ -176,8 +177,22 @@ export function MasterTable({
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                         {allowDelete && canDelete ? (
-                          <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(item)}>
-                            <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={Number(item.employees ?? 0) > 0}
+                            title={
+                              Number(item.employees ?? 0) > 0
+                                ? `Used by ${item.employees} employee(s) — deactivate instead`
+                                : "Delete"
+                            }
+                            onClick={() => setDeleteTarget(item)}
+                          >
+                            <Trash2
+                              className={`h-3.5 w-3.5 ${
+                                Number(item.employees ?? 0) > 0 ? "text-slate-300" : "text-red-600"
+                              }`}
+                            />
                           </Button>
                         ) : null}
                       </div>
