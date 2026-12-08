@@ -3130,5 +3130,101 @@
         "ref": "id"
       }
     ]
+  },
+  "SystemError": {
+    "table": "system_errors",
+    "pk": "id",
+    "fields": [
+      "id",
+      "errorCode",
+      "fingerprint",
+      "title",
+      "description",
+      "message",
+      "category",
+      "severity",
+      "moduleName",
+      "routePath",
+      "apiEndpoint",
+      "fileName",
+      "lineNumber",
+      "userId",
+      "locationId",
+      "locationName",
+      "browserInfo",
+      "correlationId",
+      "stackTrace",
+      "occurrences",
+      "affectedUsersCount",
+      "firstOccurrenceAt",
+      "lastOccurrenceAt",
+      "status",
+      "assignedToId",
+      "assignedToName",
+      "investigationNotes",
+      "resolutionDetails",
+      "resolvedAt",
+      "verifiedAt",
+      "aiSuggestion",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "events",
+        "target": "SystemErrorEvent",
+        "kind": "hasMany",
+        "fk": "errorId",
+        "ref": "id"
+      }
+    ]
+  },
+  "SystemErrorEvent": {
+    "table": "system_error_events",
+    "pk": "id",
+    "fields": [
+      "id",
+      "errorId",
+      "actorId",
+      "actorName",
+      "action",
+      "fromStatus",
+      "toStatus",
+      "note",
+      "createdAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": [
+      {
+        "field": "error",
+        "target": "SystemError",
+        "kind": "belongsTo",
+        "fk": "errorId",
+        "ref": "id"
+      }
+    ]
+  },
+  "PerformanceMetric": {
+    "table": "performance_metrics",
+    "pk": "id",
+    "fields": [
+      "id",
+      "metricType",
+      "moduleName",
+      "routeOrEndpoint",
+      "durationMs",
+      "statusCode",
+      "locationId",
+      "recordedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [],
+    "decimalFields": [],
+    "relations": []
   }
 }

@@ -299,7 +299,17 @@ export function SalaryFoldersPanel({ canEdit }: { canEdit: boolean }) {
       const res = await fetch("/api/salary-docs/folders", { method: "POST", body: form });
       const data = await res.json();
       if (res.ok && Array.isArray(data.detections)) {
-        const detMap = new Map<string, any>(data.detections.map((d: any) => [d.fileName, d]));
+        type DetectionEntry = {
+          fileName: string;
+          status: "MATCHED" | "AMBIGUOUS" | "UNIDENTIFIED";
+          employeeId?: number;
+          employeeCode?: string;
+          employeeName?: string;
+          locationCode?: string;
+          candidates?: Array<{ id: number }>;
+        };
+        const list = data.detections as DetectionEntry[];
+        const detMap = new Map<string, DetectionEntry>(list.map((d) => [d.fileName, d]));
         setUploadQueue((prev) =>
           prev.map((item) => {
             const det = detMap.get(item.file.name);

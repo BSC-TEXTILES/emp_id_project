@@ -67,7 +67,10 @@
     "flatted": "^3.5.0",
     "glob": "^14.0.6",
     "js-yaml": "^4.3.3",
-    "minimatch": "^11.0.10",
+    "readdir-glob": {
+      "minimatch": "^11.0.10"
+    },
+    "unzipper": "^0.12.4",
     "uuid": "^11.1.1"
   }
 }

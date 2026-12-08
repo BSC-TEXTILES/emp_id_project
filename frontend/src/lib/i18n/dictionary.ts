@@ -11,6 +11,7 @@ export const en = {
   "nav.loans": "Loan Management",
   "nav.loanImport": "Excel Import / Bulk Import",
   "nav.salaryDocumentation": "Salary Documentation",
+  "nav.errorTracking": "Error Tracking",
   "nav.loanDocuments": "Loan Documents",
   "app.tagline": "Employee Management & Digital Records",
 
@@ -269,6 +270,7 @@ export const kn: Record<MessageKey, string> = {
   "nav.loans": "ಸಾಲ ನಿರ್ವಹಣೆ",
   "nav.loanImport": "ಎಕ್ಸೆಲ್ ಆಮದು / ಬೃಹತ್ ಆಮದು",
   "nav.salaryDocumentation": "ವೇತನ ದಾಖಲಾತಿ",
+  "nav.errorTracking": "ದೋಷ ಟ್ರ್ಯಾಕಿಂಗ್",
   "nav.loanDocuments": "ಸಾಲದ ದಾಖಲೆಗಳು",
   "app.tagline": "ನೌಕರ ನಿರ್ವಹಣೆ ಮತ್ತು ಡಿಜಿಟಲ್ ದಾಖಲೆಗಳು",
 

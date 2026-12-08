@@ -73,4 +73,7 @@ export interface TypedModels {
   readonly salaryDocument: ModelDelegate;
   readonly salarySyncLog: ModelDelegate;
   readonly salaryFolder: ModelDelegate;
+  readonly systemError: ModelDelegate;
+  readonly systemErrorEvent: ModelDelegate;
+  readonly performanceMetric: ModelDelegate;
 }

@@ -56,6 +56,17 @@ export const MODULES: ModuleDef[] = [
       manage: ["salary_docs.sync"],
     },
   },
+  {
+    key: "error_tracking",
+    label: "Error Tracking & Monitoring",
+    group: "Administration",
+    description: "Real-time error tracking, deduplication, resolution workflow & performance metrics",
+    actions: {
+      view: ["error_tracking.view"],
+      edit: ["error_tracking.manage"],
+      export: ["error_tracking.view"],
+    },
+  },
   // Dashboard
   { key: "dashboard", label: "Dashboard", group: "Dashboard", description: "Home dashboard and headline counts", actions: { view: ["dashboard.view"] } },
   { key: "analytics", label: "Analytics", group: "Dashboard", description: "Charts and breakdowns on the dashboard", actions: { view: ["analytics.view"] } },

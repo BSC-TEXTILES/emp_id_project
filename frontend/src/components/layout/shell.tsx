@@ -35,6 +35,7 @@ import {
   UserX,
   FileUp,
   Receipt,
+  Bug,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChangePasswordDialog } from "./change-password";
@@ -72,6 +73,7 @@ const NAV: NavItem[] = [
   { labelKey: "nav.roles", href: "/dashboard/roles", icon: KeySquare, permission: "roles.manage" },
   { labelKey: "nav.access", href: "/dashboard/access", icon: LayoutGrid, permission: "users.manage" },
   { labelKey: "nav.audit", href: "/dashboard/audit-logs", icon: History, permission: "audit.view" },
+  { labelKey: "nav.errorTracking", href: "/dashboard/error-tracking", icon: Bug, permission: "error_tracking.view" },
   { labelKey: "nav.settings", href: "/dashboard/settings", icon: Settings, permission: "settings.manage" },
 ];
 

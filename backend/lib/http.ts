@@ -1,8 +1,10 @@
 import { databaseUnavailable } from "./database-errors";
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "node:crypto";
 import { ZodError } from "zod";
 import { getSessionUser, SessionUser, can } from "./auth";
 import { ensureDbSynced } from "./db";
+import { recordError, recordPerformanceMetric } from "./error-tracker";
 
 export class HttpError extends Error {
   status: number;
@@ -61,6 +63,9 @@ type Handler = (req: NextRequest, ctx: { params: Promise<Record<string, string>>
 /** Wraps route handlers with CSRF, error mapping and no-store defaults. */
 export function handler(fn: Handler): Handler {
   return async (req, ctx) => {
+    const startedAt = Date.now();
+    const correlationId = req.headers.get("x-request-id") || crypto.randomUUID().slice(0, 12);
+    const endpoint = req.nextUrl?.pathname ?? "/api";
     // Make the first request wait for first-run migrations/seed instead of
     // querying tables that are still being created on a fresh deployment.
     await ensureDbSynced().catch(() => undefined);
@@ -68,9 +73,22 @@ export function handler(fn: Handler): Handler {
       assertSameOrigin(req);
       const res = await fn(req, ctx);
       try {
-        res.headers.set("Cache-Control", "no-store");
+        if (!res.headers.has("Cache-Control")) {
+          res.headers.set("Cache-Control", "no-store");
+        }
+        res.headers.set("x-correlation-id", correlationId);
       } catch {
         // Headers may be immutable on certain Response objects
+      }
+      const durationMs = Date.now() - startedAt;
+      if (durationMs >= 800 && !endpoint.startsWith("/api/error-tracking")) {
+        void recordPerformanceMetric({
+          metricType: "API",
+          moduleName: endpoint.split("/")[2] || "api",
+          routeOrEndpoint: endpoint,
+          durationMs,
+          statusCode: res.status,
+        });
       }
       return res;
     } catch (error) {
@@ -106,10 +124,31 @@ export function handler(fn: Handler): Handler {
             ? `${(error as { code?: string }).code ?? "UNKNOWN"}: ${(error as { message?: string }).message ?? ""}`
             : String(error);
         console.error("[api] database unavailable:", errInfo);
+        if (!endpoint.startsWith("/api/error-tracking")) {
+          void recordError({
+            title: `Database Unavailable on ${endpoint}`,
+            message: errInfo,
+            category: "DATABASE",
+            severity: "CRITICAL",
+            apiEndpoint: endpoint,
+            correlationId,
+          });
+        }
         return NextResponse.json({ error: "The database is temporarily unavailable. Your request could not be completed. Please contact the administrator before retrying." }, { status: 503, headers: { "Cache-Control": "no-store" } });
       }
       console.error("[api] unhandled error", error);
-      return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+      if (!endpoint.startsWith("/api/error-tracking")) {
+        void recordError({
+          title: `Unhandled API Error on ${endpoint}`,
+          message: error instanceof Error ? error.message : String(error),
+          stackTrace: error instanceof Error ? error.stack : undefined,
+          category: "API",
+          severity: "HIGH",
+          apiEndpoint: endpoint,
+          correlationId,
+        });
+      }
+      return NextResponse.json({ error: "Something went wrong. Please try again.", correlationId }, { status: 500 });
     }
   };
 }
