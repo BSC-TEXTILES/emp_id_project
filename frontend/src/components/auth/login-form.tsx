@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, ChevronDown, Eye, EyeOff, KeyRound, Lock, Mail, UserPlus } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, Clock, Eye, EyeOff, KeyRound, Lock, Mail, Search, UserPlus, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Field } from "@/components/ui/input";
 import { useI18n } from "@/components/i18n/i18n-provider";
@@ -33,6 +33,50 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
   const [showDemo, setShowDemo] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Public application tracking
+  const [trackQuery, setTrackQuery] = useState("");
+  const [tracking, setTracking] = useState(false);
+  const [trackError, setTrackError] = useState<string | null>(null);
+  const [trackResult, setTrackResult] = useState<{
+    type: string;
+    trackingId: string;
+    employeeCode: string | null;
+    applicantName: string;
+    location: string | null;
+    department: string | null;
+    status: string;
+    remarks: string | null;
+    submittedAt: string;
+    reviewedAt: string | null;
+  } | null>(null);
+
+  async function onTrack(e: React.FormEvent) {
+    e.preventDefault();
+    const q = trackQuery.trim();
+    if (q.length < 3) {
+      setTrackError("Enter Employee ID or Tracking ID (min 3 characters).");
+      setTrackResult(null);
+      return;
+    }
+    setTracking(true);
+    setTrackError(null);
+    setTrackResult(null);
+    try {
+      const res = await fetch(`/api/public/track?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not check application status.");
+      if (!data.found) {
+        setTrackError(data.message || "No application or employee found for that ID.");
+      } else {
+        setTrackResult(data.result);
+      }
+    } catch (err) {
+      setTrackError(err instanceof Error ? err.message : "Failed to track application.");
+    } finally {
+      setTracking(false);
+    }
+  }
 
   function fillAccount(account: DemoAccount) {
     setEmail(account.email);
@@ -75,6 +119,7 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
   }
 
   return (
+    <>
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       {error ? (
         <div
@@ -206,5 +251,88 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
       </Link>
       <p className="text-center text-xs text-slate-500">{t("login.registrationNote")}</p>
     </form>
+
+    <div className="mt-5 space-y-3">
+      <div className="relative py-1 text-center">
+        <span className="relative z-10 bg-white px-3 text-xs font-medium uppercase tracking-wide text-slate-400">
+          Track Application
+        </span>
+        <span className="absolute left-0 top-1/2 h-px w-full bg-slate-200" />
+      </div>
+
+      <form onSubmit={onTrack} className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+          <Input
+            value={trackQuery}
+            onChange={(e) => setTrackQuery(e.target.value)}
+            placeholder="Employee ID or Tracking ID (e.g. REG-... / BSC0004)"
+            className="pl-9 text-xs"
+            aria-label="Employee ID or Tracking ID"
+          />
+        </div>
+        <Button type="submit" variant="outline" loading={tracking} className="shrink-0">
+          Track
+        </Button>
+      </form>
+
+      {trackError ? (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>{trackError}</span>
+        </div>
+      ) : null}
+
+      {trackResult ? (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-slate-900">{trackResult.applicantName.toUpperCase()}</span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                ["APPROVED", "ACTIVE", "SELECTED", "JOINED"].includes(trackResult.status)
+                  ? "bg-emerald-100 text-emerald-800"
+                  : trackResult.status === "REJECTED"
+                    ? "bg-rose-100 text-rose-800"
+                    : "bg-amber-100 text-amber-800"
+              }`}
+            >
+              {["APPROVED", "ACTIVE", "SELECTED", "JOINED"].includes(trackResult.status) ? (
+                <CheckCircle2 className="h-3 w-3" />
+              ) : trackResult.status === "REJECTED" ? (
+                <XCircle className="h-3 w-3" />
+              ) : (
+                <Clock className="h-3 w-3" />
+              )}
+              {trackResult.status}
+            </span>
+          </div>
+          <div className="text-[11px] text-slate-600">
+            <span>{trackResult.type}</span> · Tracking ID: <span className="font-mono font-semibold">{trackResult.trackingId}</span>
+            {trackResult.employeeCode ? (
+              <>
+                {" "}· Emp ID: <span className="font-mono font-semibold text-brand-700">{trackResult.employeeCode}</span>
+              </>
+            ) : null}
+          </div>
+          {(trackResult.location || trackResult.department) ? (
+            <div className="text-[11px] text-slate-500">
+              {[trackResult.location, trackResult.department].filter(Boolean).join(" · ")}
+            </div>
+          ) : null}
+          <div className="text-[11px] text-slate-500">
+            Submitted: {new Date(trackResult.submittedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
+            {trackResult.reviewedAt
+              ? ` · Reviewed: ${new Date(trackResult.reviewedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}`
+              : ""}
+          </div>
+          {trackResult.remarks ? (
+            <div className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] text-rose-700">
+              Remarks: {trackResult.remarks}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+    </>
   );
 }
