@@ -3226,5 +3226,42 @@
     "boolFields": [],
     "decimalFields": [],
     "relations": []
+  },
+  "UniversalImage": {
+    "table": "universal_images",
+    "pk": "id",
+    "fields": [
+      "id",
+      "imageCode",
+      "moduleName",
+      "recordId",
+      "versionGroupId",
+      "version",
+      "isCurrent",
+      "title",
+      "altText",
+      "originalFileName",
+      "format",
+      "mimeType",
+      "width",
+      "height",
+      "fileSize",
+      "isAnimated",
+      "originalPath",
+      "thumbnailPath",
+      "webpPath",
+      "uploadedById",
+      "isArchived",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isCurrent",
+      "isAnimated",
+      "isArchived"
+    ],
+    "decimalFields": [],
+    "relations": []
   }
 }

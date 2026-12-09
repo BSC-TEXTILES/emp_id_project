@@ -28,6 +28,7 @@ import { formatDate, formatDateTime, initials, titleCase } from "@bsc/backend/li
 import { calculateExactExperience } from "@bsc/backend/lib/experience";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { UniversalImageManager } from "@/components/images/universal-image-manager";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmployeeActions } from "@/components/employees/employee-actions";
 import { EmployeePhotoAvatar } from "@/components/employees/photo-avatar";
@@ -328,6 +329,7 @@ export default async function EmployeeProfilePage({
             {showTab.additional ? <TabsTrigger value="additional">10. Additional Information</TabsTrigger> : null}
             {showTab.loans ? <TabsTrigger value="loans">11. Loan Details</TabsTrigger> : null}
             <TabsTrigger value="birthday">🎂 Birthday Wishes</TabsTrigger>
+            <TabsTrigger value="images">🖼️ Image Gallery</TabsTrigger>
           </TabsList>
 
           {/* Tab 1: Personal Information */}
@@ -451,6 +453,15 @@ export default async function EmployeeProfilePage({
               employeeId={employee.id}
               employeeName={employee.fullName}
               canSend={can(user, "employees.edit")}
+            />
+          </TabsContent>
+
+          {/* Universal Image Gallery Tab */}
+          <TabsContent value="images" className="p-6">
+            <UniversalImageManager
+              moduleName="employees"
+              recordId={String(employee.id)}
+              canEdit={canEdit}
             />
           </TabsContent>
 

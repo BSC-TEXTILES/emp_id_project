@@ -561,6 +561,37 @@ async function syncDatabase(): Promise<void> {
         INDEX \`performance_metrics_module_recordedAt_idx\`(\`moduleName\`, \`recordedAt\`),
         PRIMARY KEY (\`id\`)
       ) ${CHARSET}`);
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`universal_images\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`imageCode\` VARCHAR(64) NOT NULL,
+        \`moduleName\` VARCHAR(64) NOT NULL,
+        \`recordId\` VARCHAR(128) NOT NULL,
+        \`versionGroupId\` VARCHAR(64) NOT NULL,
+        \`version\` INTEGER NOT NULL DEFAULT 1,
+        \`isCurrent\` TINYINT(1) NOT NULL DEFAULT 1,
+        \`title\` VARCHAR(255) NULL,
+        \`altText\` VARCHAR(255) NULL,
+        \`originalFileName\` VARCHAR(255) NOT NULL,
+        \`format\` VARCHAR(32) NOT NULL,
+        \`mimeType\` VARCHAR(128) NOT NULL,
+        \`width\` INTEGER NULL,
+        \`height\` INTEGER NULL,
+        \`fileSize\` INTEGER NOT NULL,
+        \`isAnimated\` TINYINT(1) NOT NULL DEFAULT 0,
+        \`originalPath\` VARCHAR(512) NOT NULL,
+        \`thumbnailPath\` VARCHAR(512) NULL,
+        \`webpPath\` VARCHAR(512) NULL,
+        \`uploadedById\` INTEGER NULL,
+        \`isArchived\` TINYINT(1) NOT NULL DEFAULT 0,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        UNIQUE INDEX \`universal_images_imageCode_key\`(\`imageCode\`),
+        INDEX \`universal_images_module_record_idx\`(\`moduleName\`, \`recordId\`, \`isCurrent\`, \`isArchived\`),
+        INDEX \`universal_images_versionGroup_idx\`(\`versionGroupId\`, \`version\`),
+        INDEX \`universal_images_uploadedById_idx\`(\`uploadedById\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
 
     // If roles have never been given module access (seed did not run), carry
     // over their previous permissions so nobody loses access.

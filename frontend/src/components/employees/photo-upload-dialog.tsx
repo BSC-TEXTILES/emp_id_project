@@ -38,12 +38,24 @@ export function PhotoUploadDialog({
     const selected = event.target.files?.[0];
     if (!selected) return;
 
-    if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
-      toast.error("Please select a JPEG, PNG, or WebP photograph.");
+    const allowedMimes = [
+      "image/jpeg",
+      "image/png",
+      "image/apng",
+      "image/webp",
+      "image/avif",
+      "image/heic",
+      "image/heif",
+      "image/gif",
+      "image/bmp",
+      "image/tiff",
+    ];
+    if (selected.type && !allowedMimes.includes(selected.type)) {
+      toast.error("Please select a valid image file (JPG, PNG, WEBP, AVIF, HEIC, GIF, BMP, TIFF).");
       return;
     }
-    if (selected.size > 5 * 1024 * 1024) {
-      toast.error("Photograph must be less than 5 MB.");
+    if (selected.size > 15 * 1024 * 1024) {
+      toast.error("Photograph must be less than 15 MB.");
       return;
     }
 
