@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageUser();
   const [unreadCount, settings] = await Promise.all([
-    db.notification.count({ where: { userId: user.id, isRead: false } }),
+    db.notification.count({ where: { userId: user.id, isRead: false } }).catch(() => 0),
     getSettings(),
   ]);
 

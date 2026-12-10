@@ -17,6 +17,23 @@ export default function ErrorPage({
     if (error?.digest) {
       console.error("Error digest:", error.digest);
     }
+    try {
+      void fetch("/api/error-tracking/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
+        body: JSON.stringify({
+          title: `Render Error: ${(error?.message || "Unknown").slice(0, 140)}`,
+          message: error?.message || "Server or React render error",
+          category: "FRONTEND",
+          severity: "CRITICAL",
+          routePath: typeof window !== "undefined" ? window.location.pathname : undefined,
+          correlationId: error?.digest,
+          stackTrace: error?.stack,
+        }),
+      }).catch(() => undefined);
+    } catch {
+      // ignore
+    }
   }, [error]);
 
   return (

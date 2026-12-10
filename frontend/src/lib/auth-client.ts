@@ -13,10 +13,21 @@ function recordActivity() {
   lastActivityTime = Date.now();
 }
 
+const PUBLIC_PATH_PREFIXES = ["/login", "/register", "/apply", "/employee/verify"];
+
+function isPublicPath(pathname: string): boolean {
+  if (pathname === "/") return true;
+  return PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
 /**
  * Performs a singleton, thread-safe token refresh request.
  */
 export async function refreshAuthToken(): Promise<boolean> {
+  if (typeof window !== "undefined" && isPublicPath(window.location.pathname)) {
+    return false;
+  }
+
   // If a refresh is already in progress, wait for it instead of sending another request
   if (refreshPromise) {
     return refreshPromise;
@@ -59,6 +70,9 @@ export function initAuthRefreshInterceptor() {
 
   // 1. Automatic background timer (Every 14 minutes)
   const timer = setInterval(async () => {
+    if (isPublicPath(window.location.pathname)) {
+      return;
+    }
     const idleTime = Date.now() - lastActivityTime;
     if (idleTime > INACTIVITY_LIMIT_MS) {
       // User inactive for over 28 minutes, do not refresh and let session expire naturally
@@ -68,7 +82,7 @@ export function initAuthRefreshInterceptor() {
     // User is active, refresh the 15-minute token smoothly in the background
     const ok = await refreshAuthToken();
     // Session hit its 1-hour limit or was revoked: send the user to log in again.
-    if (!ok && !window.location.pathname.startsWith("/login")) {
+    if (!ok && !isPublicPath(window.location.pathname)) {
       window.location.href = `/login?reason=session_expired`;
     }
   }, REFRESH_INTERVAL_MS);
@@ -78,8 +92,14 @@ export function initAuthRefreshInterceptor() {
   window.fetch = async function (input: RequestInfo | URL, init?: RequestInit) {
     const urlStr = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
 
-    // Do not intercept the refresh endpoint itself to prevent infinite recursion
-    if (urlStr.includes("/api/auth/refresh") || urlStr.includes("/api/auth/login")) {
+    // Do not intercept auth endpoints, public APIs, or error-reporting endpoints
+    if (
+      urlStr.includes("/api/auth/refresh") ||
+      urlStr.includes("/api/auth/login") ||
+      urlStr.includes("/api/public/") ||
+      urlStr.includes("/api/error-tracking/report") ||
+      isPublicPath(window.location.pathname)
+    ) {
       return originalFetch(input, init);
     }
 
@@ -91,11 +111,9 @@ export function initAuthRefreshInterceptor() {
       if (refreshed) {
         // Retry the original request with refreshed cookies/credentials
         return originalFetch(input, init);
-      } else {
+      } else if (!isPublicPath(window.location.pathname)) {
         // If refresh failed (session revoked or inactive), redirect to login
-        if (!window.location.pathname.startsWith("/login")) {
-          window.location.href = `/login?reason=session_expired`;
-        }
+        window.location.href = `/login?reason=session_expired`;
       }
     }
 

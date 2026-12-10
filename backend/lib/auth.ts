@@ -150,76 +150,82 @@ export async function destroySession(): Promise<void> {
  * inactivity expiry. Cached per request so pages/layouts don't duplicate work.
  */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
-  await ensureDbSynced().catch(() => undefined);
-  const store = await cookies();
-  const token = store.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
+  try {
+    await ensureDbSynced().catch(() => undefined);
+    const store = await cookies();
+    const token = store.get(SESSION_COOKIE)?.value;
+    if (!token) return null;
 
-  const session = await db.session.findUnique({
-    where: { tokenHash: sha256(token) },
-    include: {
-      user: {
-        include: {
-          role: { select: { code: true, name: true, moduleAccess: { select: { grant: true } } } },
-          team: { select: { isActive: true, moduleAccess: { select: { grant: true } } } },
-          moduleAccess: { select: { grant: true, effect: true } },
-          dataScopes: { select: { kind: true, refId: true } },
+    const session = await db.session.findUnique({
+      where: { tokenHash: sha256(token) },
+      include: {
+        user: {
+          include: {
+            role: { select: { code: true, name: true, moduleAccess: { select: { grant: true } } } },
+            team: { select: { isActive: true, moduleAccess: { select: { grant: true } } } },
+            moduleAccess: { select: { grant: true, effect: true } },
+            dataScopes: { select: { kind: true, refId: true } },
+          },
         },
       },
-    },
-  });
+    });
 
-  if (!session) return null;
-  const now = Date.now();
-  const expired =
-    session.expiresAt.getTime() <= now || now - session.lastSeenAt.getTime() > IDLE_MS;
-  if (expired || session.user.status !== "ACTIVE") {
-    await db.session.deleteMany({ where: { id: session.id } });
+    if (!session) return null;
+    const now = Date.now();
+    const expired =
+      session.expiresAt.getTime() <= now || now - session.lastSeenAt.getTime() > IDLE_MS;
+    if (expired || session.user.status !== "ACTIVE") {
+      await db.session.deleteMany({ where: { id: session.id } }).catch(() => undefined);
+      return null;
+    }
+
+    // Sliding refresh, throttled to one write per minute.
+    if (now - session.lastSeenAt.getTime() > 60_000) {
+      await db.session
+        .update({
+          where: { id: session.id },
+          data: { lastSeenAt: new Date(now) },
+        })
+        .catch(() => undefined);
+    }
+
+    // Resolved on every request, so permission changes apply immediately to
+    // existing sessions.
+    const u = session.user;
+    const isSuperAdmin = u.role.code === "SUPER_ADMIN";
+    const grants = resolveGrants({
+      isSuperAdmin,
+      role: u.role.moduleAccess.map((r: any) => r.grant),
+      teams: u.team?.isActive ? u.team.moduleAccess.map((t: any) => t.grant) : [],
+      userGrants: u.moduleAccess.filter((m: any) => m.effect === "GRANT").map((m: any) => m.grant),
+      userDenies: u.moduleAccess.filter((m: any) => m.effect === "DENY").map((m: any) => m.grant),
+    });
+
+    const scope = resolveDataScope({
+      isSuperAdmin,
+      locationId: u.locationId,
+      dataScope: u.dataScope,
+      rows: u.dataScopes,
+    });
+
+    return {
+      ...scope,
+      employeeId: u.employeeId,
+      id: session.user.id,
+      name: session.user.name,
+      email: session.user.email,
+      roleId: session.user.roleId,
+      roleCode: session.user.role.code,
+      roleName: session.user.role.name,
+      locationId: session.user.locationId,
+      teamId: session.user.teamId,
+      grants,
+      permissions: grantsToPermissionKeys(grants),
+      sessionId: session.id,
+    };
+  } catch {
     return null;
   }
-
-  // Sliding refresh, throttled to one write per minute.
-  if (now - session.lastSeenAt.getTime() > 60_000) {
-    await db.session.update({
-      where: { id: session.id },
-      data: { lastSeenAt: new Date(now) },
-    });
-  }
-
-  // Resolved on every request, so permission changes apply immediately to
-  // existing sessions.
-  const u = session.user;
-  const isSuperAdmin = u.role.code === "SUPER_ADMIN";
-  const grants = resolveGrants({
-    isSuperAdmin,
-    role: u.role.moduleAccess.map((r: any) => r.grant),
-    teams: u.team?.isActive ? u.team.moduleAccess.map((t: any) => t.grant) : [],
-    userGrants: u.moduleAccess.filter((m: any) => m.effect === "GRANT").map((m: any) => m.grant),
-    userDenies: u.moduleAccess.filter((m: any) => m.effect === "DENY").map((m: any) => m.grant),
-  });
-
-  const scope = resolveDataScope({
-    isSuperAdmin,
-    locationId: u.locationId,
-    dataScope: u.dataScope,
-    rows: u.dataScopes,
-  });
-
-  return {
-    ...scope,
-    employeeId: u.employeeId,
-    id: session.user.id,
-    name: session.user.name,
-    email: session.user.email,
-    roleId: session.user.roleId,
-    roleCode: session.user.role.code,
-    roleName: session.user.role.name,
-    locationId: session.user.locationId,
-    teamId: session.user.teamId,
-    grants,
-    permissions: grantsToPermissionKeys(grants),
-    sessionId: session.id,
-  };
 });
 
 export function can(user: SessionUser | null, permission: string): boolean {
