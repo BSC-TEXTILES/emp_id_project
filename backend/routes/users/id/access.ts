@@ -89,15 +89,15 @@ export const PUT = handler(async (req: NextRequest, ctx) => {
   // You may only hand out access you hold yourself.
   if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, grants);
 
-  await db.$transaction([
-    db.userModuleAccess.deleteMany({ where: { userId } }),
-    db.userModuleAccess.createMany({
+  await db.$transaction(async (tx) => {
+    await tx.userModuleAccess.deleteMany({ where: { userId } });
+    await tx.userModuleAccess.createMany({
       data: [
         ...grants.map((grant) => ({ userId, grant, effect: "GRANT" as const })),
         ...denies.map((grant) => ({ userId, grant, effect: "DENY" as const })),
       ],
-    }),
-  ]);
+    });
+  });
 
   const after = new Set((await getEffectiveAccess(userId))!.grants);
   const added = [...after].filter((g) => !before.has(g));

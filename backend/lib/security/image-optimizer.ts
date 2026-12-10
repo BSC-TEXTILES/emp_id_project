@@ -190,12 +190,6 @@ export async function validateAndOptimizeProfilePhoto(
     throw new Error("Image resolution too large. Maximum is 10000x10000px.");
   }
 
-  // Check for suspicious file size vs dimensions ratio
-  const expectedMinSize = metadata.width * metadata.height * 0.1; // rough estimate
-  if (buffer.length < expectedMinSize) {
-    throw new Error("File size suspiciously small for given dimensions. Possible corrupted or malicious file.");
-  }
-
   // Optimize
   return optimizeProfilePhoto(buffer, optOptions);
 }

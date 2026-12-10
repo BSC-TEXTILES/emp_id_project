@@ -93,10 +93,10 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   await assertNotLastSuperAdmin(target.id);
 
   // Deactivate rather than delete so audit history keeps its author.
-  await db.$transaction([
-    db.user.update({ where: { id: target.id }, data: { status: "INACTIVE" } }),
-    db.session.deleteMany({ where: { userId: target.id } }),
-  ]);
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: target.id }, data: { status: "INACTIVE" } });
+    await tx.session.deleteMany({ where: { userId: target.id } });
+  });
 
   await writeAudit({
     actorId: actor.id,

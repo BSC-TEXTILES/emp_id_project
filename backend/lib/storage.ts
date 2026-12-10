@@ -109,6 +109,8 @@ export async function saveProfilePhoto(
   file: File,
   options: { folder: string; maxBytes?: number } = { folder: "photos/employees" },
 ): Promise<{ optimized: OptimizedImage; relativePath: string }> {
+  // Validation failures (bad format, too small, corrupt file) are the uploader's
+  // mistake: report them as 422 with the reason instead of a 500.
   const optimized = await validateAndOptimizeProfilePhoto(file, {
     maxBytes: options.maxBytes ?? MAX_BYTES,
     thumbnailSize: 300,
@@ -116,6 +118,15 @@ export async function saveProfilePhoto(
     webpQuality: 80,
     jpegQuality: 85,
     maxOriginalDimension: 2000,
+  }).catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : "The photograph could not be processed";
+    // Our own validator messages are user-facing; anything else comes from the
+    // image decoder and means the file is not a readable image.
+    const ownMessage = /^(No file|The uploaded file|File |Unsupported image format|Invalid image|Image resolution)/.test(message);
+    throw new HttpError(
+      422,
+      ownMessage ? message : "The photograph could not be read. Upload a valid JPEG, PNG or WebP image.",
+    );
   });
 
   // Save the optimized original (resized if needed)

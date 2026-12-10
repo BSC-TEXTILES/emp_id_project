@@ -140,12 +140,12 @@ async function authenticate(
     });
   }
 
-  await db.$transaction([
-    db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }),
-    db.loginActivity.create({
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await tx.loginActivity.create({
       data: { userId: user.id, email: user.email, success: true, ip, userAgent },
-    }),
-  ]);
+    });
+  });
 
   await writeAudit({
     actorId: user.id,

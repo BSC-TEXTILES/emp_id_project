@@ -336,11 +336,11 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
         "transfer history entries": c.historyFrom + c.historyTo,
       });
       // Unused sections/subsections are removed together with the department.
-      await db.$transaction([
-        db.subsection.deleteMany({ where: { sectionId: { in: sectionIds } } }),
-        db.employeeSection.deleteMany({ where: { id: { in: sectionIds } } }),
-        db.department.delete({ where: { id } }),
-      ]);
+      await db.$transaction(async (tx) => {
+        await tx.subsection.deleteMany({ where: { sectionId: { in: sectionIds } } });
+        await tx.employeeSection.deleteMany({ where: { id: { in: sectionIds } } });
+        await tx.department.delete({ where: { id } });
+      });
     } else if (type === "sections") {
       const section = await db.employeeSection.findUnique({ where: { id }, select: { name: true } });
       if (!section) throw new HttpError(404, "Section not found");
@@ -352,10 +352,10 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
         "current assignments": usage.assignments,
       });
       // Unused subsections are removed together with the section.
-      await db.$transaction([
-        db.subsection.deleteMany({ where: { sectionId: id } }),
-        db.employeeSection.delete({ where: { id } }),
-      ]);
+      await db.$transaction(async (tx) => {
+        await tx.subsection.deleteMany({ where: { sectionId: id } });
+        await tx.employeeSection.delete({ where: { id } });
+      });
     } else if (type === "subsections") {
       const subsection = await db.subsection.findUnique({
         where: { id },

@@ -54,10 +54,10 @@ export async function applyTeamDetails(
     result.removed = before.filter((g) => !grants.includes(g));
     // Team access reaches every member, so the same no-escalation rule applies.
     if (actor.roleCode !== SUPER_ADMIN) assertCanDelegate(actor.grants, result.added);
-    await db.$transaction([
-      db.teamModuleAccess.deleteMany({ where: { teamId } }),
-      db.teamModuleAccess.createMany({ data: grants.map((grant) => ({ teamId, grant })) }),
-    ]);
+    await db.$transaction(async (tx) => {
+      await tx.teamModuleAccess.deleteMany({ where: { teamId } });
+      await tx.teamModuleAccess.createMany({ data: grants.map((grant) => ({ teamId, grant })) });
+    });
   }
   if (body.memberIds !== undefined) {
     if (!Array.isArray(body.memberIds) || body.memberIds.some((v) => !Number.isInteger(v))) {
@@ -72,10 +72,10 @@ export async function applyTeamDetails(
       assertCanDelegate(actor.grants, teamGrants);
     }
     // A user belongs to one team, so adding them here transfers them from their previous team.
-    await db.$transaction([
-      db.user.updateMany({ where: { id: { in: result.left } }, data: { teamId: null } }),
-      db.user.updateMany({ where: { id: { in: result.joined } }, data: { teamId } }),
-    ]);
+    await db.$transaction(async (tx) => {
+      await tx.user.updateMany({ where: { id: { in: result.left } }, data: { teamId: null } });
+      await tx.user.updateMany({ where: { id: { in: result.joined } }, data: { teamId } });
+    });
   }
   return result;
 }

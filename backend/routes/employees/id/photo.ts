@@ -116,10 +116,10 @@ export const POST = handler(async (req: NextRequest, ctx) => {
 
   const { optimized, relativePath } = await saveProfilePhoto(file, { folder: `photos/employees/${employeeId}` });
 
-  await db.$transaction([
-    db.employee.update({ where: { id: employeeId }, data: { photoPath: relativePath } }),
-    db.employeePhoto.updateMany({ where: { employeeId, isPrimary: true }, data: { isPrimary: false } }),
-    db.employeePhoto.create({
+  await db.$transaction(async (tx) => {
+    await tx.employee.update({ where: { id: employeeId }, data: { photoPath: relativePath } });
+    await tx.employeePhoto.updateMany({ where: { employeeId, isPrimary: true }, data: { isPrimary: false } });
+    await tx.employeePhoto.create({
       data: {
         employeeId,
         filePath: relativePath,
@@ -128,8 +128,8 @@ export const POST = handler(async (req: NextRequest, ctx) => {
         isPrimary: true,
         uploadedById: user.id,
       },
-    }),
-  ]);
+    });
+  });
 
   // Retain the original file for registration review and photo history.
 

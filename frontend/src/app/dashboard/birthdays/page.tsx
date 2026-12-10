@@ -1,10 +1,8 @@
-import { requirePageUser, can } from "@bsc/backend/lib/auth";
+import { requirePageUser } from "@bsc/backend/lib/auth";
 import { sectionAccess } from "@bsc/backend/lib/sections";
 import { db } from "@bsc/backend/lib/db";
-import { employeeWhereFor, locationWhereFor, narrow } from "@bsc/backend/lib/scope";
-import { formatDate, initials } from "@bsc/backend/lib/format";
+import { employeeWhereFor, narrow } from "@bsc/backend/lib/scope";
 import { BirthdayList } from "@/components/dashboard/birthday-list";
-import { Card, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { DbTypes } from "@bsc/backend/database/types";
 
@@ -17,7 +15,9 @@ export default async function BirthdaysPage({
 }) {
   const user = await requirePageUser("birthdays.view");
   const params = await searchParams;
-  const tab = (params.tab as string) ?? "today";
+  const TABS = ["today", "tomorrow", "week", "month"] as const;
+  const requestedTab = typeof params.tab === "string" ? params.tab : "";
+  const tab = (TABS as readonly string[]).includes(requestedTab) ? requestedTab : "today";
 
   const where: DbTypes.EmployeeWhereInput = {
     ...employeeWhereFor(user),
@@ -84,6 +84,7 @@ export default async function BirthdaysPage({
       return {
         ...emp,
         dateOfBirth: emp.dateOfBirth.toISOString(),
+        joiningDate: emp.joiningDate ? new Date(emp.joiningDate).toISOString() : null,
         locationName: emp.location?.name ?? null,
         locationCode: emp.location?.code ?? null,
         departmentName: emp.department?.name ?? null,
@@ -124,7 +125,7 @@ export default async function BirthdaysPage({
         <p className="page-subtitle">View and celebrate employee birthdays across the organization.</p>
       </div>
 
-      <Tabs defaultValue={tab} onValueChange={(v) => window.location.href = `/dashboard/birthdays?tab=${v}`}>
+      <Tabs defaultValue={tab}>
         <TabsList className="flex flex-wrap gap-1 border-b border-slate-200 bg-slate-50/80 p-1 w-fit">
           <TabsTrigger value="today">🎂 Today ({todayBirthdays.length})</TabsTrigger>
           <TabsTrigger value="tomorrow">Tomorrow ({tomorrowBirthdays.length})</TabsTrigger>

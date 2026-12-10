@@ -17,10 +17,10 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   assertCanManageUser(actor, target.role.code);
 
   const passwordHash = await hash(data.password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
-  await db.$transaction([
-    db.user.update({ where: { id: userId }, data: { passwordHash, passwordChangedAt: new Date() } }),
-    db.session.deleteMany({ where: { userId } }),
-  ]);
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { passwordHash, passwordChangedAt: new Date() } });
+    await tx.session.deleteMany({ where: { userId } });
+  });
 
   await writeAudit({
     actorId: actor.id,
