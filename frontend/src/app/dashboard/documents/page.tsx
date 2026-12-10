@@ -62,7 +62,10 @@ export default async function DocumentsPage({
         </p>
       </div>
       <DocumentBrowser
-        rows={rows.map((r) => ({ ...r, uploadedAt: r.uploadedAt.toISOString() }))}
+        rows={rows.map((r) => ({
+          ...r,
+          uploadedAt: r.uploadedAt instanceof Date ? r.uploadedAt.toISOString() : String(r.uploadedAt ?? ""),
+        }))}
         categories={categories}
         filters={{ q, status, categoryId }}
         total={total}

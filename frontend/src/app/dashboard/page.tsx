@@ -29,6 +29,13 @@ import { getI18n } from "@bsc/backend/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
+function toIsoOrNull(val: Date | string | null | undefined): string | null {
+  if (!val) return null;
+  if (val instanceof Date) return Number.isNaN(val.getTime()) ? null : val.toISOString();
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -86,26 +93,26 @@ export default async function DashboardPage({
     locationsWithCode,
     rawBirthdayCandidates,
   ] = await Promise.all([
-    db.employee.count({ where: employeeWhere }),
-    db.employee.count({ where: { ...employeeWhere, statusCode: "ACTIVE" } }),
-    db.employee.count({ where: { ...employeeWhere, statusCode: { not: "ACTIVE" } } }),
-    db.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "PENDING" } }),
-    db.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "APPROVED" } }),
-    db.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "REJECTED" } }),
+    db.employee.count({ where: employeeWhere }).catch(() => 0),
+    db.employee.count({ where: { ...employeeWhere, statusCode: "ACTIVE" } }).catch(() => 0),
+    db.employee.count({ where: { ...employeeWhere, statusCode: { not: "ACTIVE" } } }).catch(() => 0),
+    db.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "PENDING" } }).catch(() => 0),
+    db.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "APPROVED" } }).catch(() => 0),
+    db.employeeRegistration.count({ where: { ...registrationWhere, statusCode: "REJECTED" } }).catch(() => 0),
     db.employee.groupBy({
       by: ["departmentId"],
       where: employeeWhere,
       _count: { _all: true },
       orderBy: { _count: { departmentId: "desc" } },
       take: 8,
-    }),
+    }).catch(() => []),
     db.employee.groupBy({
       by: ["locationId"],
       where: employeeWhere,
       _count: { _all: true },
       orderBy: { _count: { locationId: "desc" } },
       take: 6,
-    }),
+    }).catch(() => []),
     db.employee.findMany({
       where: employeeWhere,
       orderBy: { createdAt: "desc" },
@@ -119,33 +126,33 @@ export default async function DashboardPage({
         department: { select: { name: true } },
         location: { select: { name: true } },
       },
-    }),
+    }).catch(() => []),
     db.employeeRegistration.findMany({
       where: { ...registrationWhere, statusCode: "PENDING" },
       orderBy: { createdAt: "desc" },
       take: 5,
       select: { id: true, referenceNo: true, fullName: true, createdAt: true, statusCode: true },
-    }),
+    }).catch(() => []),
     db.employeeDocument.count({
       where: { verificationStatus: "PENDING", isCurrent: true, employee: { is: employeeWhere } },
-    }),
-    db.employee.count({ where: { ...employeeWhere, documents: { none: { isCurrent: true } } } }),
-    db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    }).catch(() => 0),
+    db.employee.count({ where: { ...employeeWhere, documents: { none: { isCurrent: true } } } }).catch(() => 0),
+    db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }).catch(() => []),
     db.location.findMany({
       where: locationWhereFor(user),
       orderBy: { name: "asc" },
       select: { id: true, name: true },
-    }),
-    db.employeePfDetail.count({ where: { employee: { is: employeeWhere } } }),
-    db.employeeEsiDetail.count({ where: { employee: { is: employeeWhere } } }),
-    db.employeeBankDetail.count({ where: { verificationStatus: "VERIFIED", employee: { is: employeeWhere } } }),
-    db.jobApplication.count(),
-    db.employeeQrToken.count({ where: { revokedAt: null, employee: { is: employeeWhere } } }),
+    }).catch(() => []),
+    db.employeePfDetail.count({ where: { employee: { is: employeeWhere } } }).catch(() => 0),
+    db.employeeEsiDetail.count({ where: { employee: { is: employeeWhere } } }).catch(() => 0),
+    db.employeeBankDetail.count({ where: { verificationStatus: "VERIFIED", employee: { is: employeeWhere } } }).catch(() => 0),
+    db.jobApplication.count().catch(() => 0),
+    db.employeeQrToken.count({ where: { revokedAt: null, employee: { is: employeeWhere } } }).catch(() => 0),
     db.location.findMany({
       where: locationWhereFor(user),
       orderBy: { code: "asc" },
       select: { id: true, code: true, name: true },
-    }),
+    }).catch(() => []),
     db.employee.findMany({
       where: {
         ...employeeWhere,
@@ -166,7 +173,7 @@ export default async function DashboardPage({
         designation: { select: { name: true } },
         section: { select: { name: true } },
       },
-    }),
+    }).catch(() => []),
   ]);
 
   const [locationList, birthdayCandidates] = [locationsWithCode, rawBirthdayCandidates];
@@ -194,7 +201,7 @@ export default async function DashboardPage({
         id: emp.id,
         employeeCode: emp.employeeCode,
         fullName: emp.fullName,
-        dateOfBirth: emp.dateOfBirth ? emp.dateOfBirth.toISOString() : null,
+        dateOfBirth: toIsoOrNull(emp.dateOfBirth),
         photoPath: emp.photoPath,
         locationId: emp.location?.id ?? null,
         locationName: emp.location?.name ?? null,
@@ -202,7 +209,7 @@ export default async function DashboardPage({
         departmentName: emp.department?.name ?? null,
         sectionName: emp.section?.name ?? null,
         designationName: emp.designation?.name ?? null,
-        joiningDate: emp.joiningDate ? emp.joiningDate.toISOString() : null,
+        joiningDate: toIsoOrNull(emp.joiningDate),
         age: calculateAge(emp.dateOfBirth!),
         daysUntilBirthday: daysUntil,
       });
