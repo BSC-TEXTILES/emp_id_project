@@ -27,7 +27,8 @@ export default async function EmployeesPage({
   const from = get("from");
   const to = get("to");
   const page = Math.max(1, Number(get("page") || 1));
-  const pageSize = 25;
+  const rawPageSize = Number(get("pageSize") || 25);
+  const pageSize = Math.min(1000, Math.max(10, Math.floor(Number.isFinite(rawPageSize) ? rawPageSize : 25)));
 
   const access = sectionAccess(user);
   const filters = allowedFilters(access);
@@ -104,7 +105,7 @@ export default async function EmployeesPage({
         locations={locations}
         teams={teams}
         statuses={statuses}
-        filters={{ q, departmentId, sectionId, designationId, employmentTypeId, locationId, teamId, statusCode, from, to }}
+        filters={{ q, departmentId, sectionId, designationId, employmentTypeId, locationId, teamId, statusCode, from, to, pageSize: get("pageSize") }}
         total={total}
         page={page}
         pageSize={pageSize}

@@ -16,7 +16,7 @@ export const GET = handler(async (req: NextRequest) => {
   const from = p.get("from");
   const to = p.get("to");
   const page = Math.max(1, Number(p.get("page") ?? 1));
-  const pageSize = Math.min(100, Math.max(10, Number(p.get("pageSize") ?? 25)));
+  const pageSize = Math.min(1000, Math.max(10, Number(p.get("pageSize") ?? 25)));
 
   const access = sectionAccess(user);
   const filters = allowedFilters(access);

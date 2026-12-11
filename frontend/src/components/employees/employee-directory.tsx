@@ -130,6 +130,8 @@ export function EmployeeDirectory({
   }
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const startItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endItem = total === 0 ? 0 : Math.min(total, startItem + rows.length - 1);
   const activeFilters = ["departmentId", "sectionId", "designationId", "locationId", "teamId", "statusCode", "from", "to"].filter((k) => filters[k]).length;
   const filteredSections = filters.departmentId
     ? sections.filter((s) => String(s.departmentId) === filters.departmentId)
@@ -267,7 +269,7 @@ export function EmployeeDirectory({
           </div>
         ) : null}
         <p className="mt-3 text-xs text-slate-500">
-          Showing {rows.length} of {total} employee(s)
+          {total === 0 ? "Showing 0 of 0 employee(s)" : `Showing ${startItem}–${endItem} of ${total} employee(s)`}
         </p>
       </div>
 
@@ -504,18 +506,46 @@ export function EmployeeDirectory({
         </div>
       )}
 
-      {totalPages > 1 ? (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-slate-500">
-            Page {page} of {totalPages}
-          </span>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => apply({ page: String(page - 1) })}>
-              Previous
-            </Button>
-            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => apply({ page: String(page + 1) })}>
-              Next
-            </Button>
+      {total > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
+          <div className="flex flex-wrap items-center gap-3 text-slate-600">
+            <span>
+              Showing <span className="font-medium text-slate-900">{startItem}–{endItem}</span> of{" "}
+              <span className="font-medium text-slate-900">{total}</span> employees
+            </span>
+            <span className="text-slate-300">|</span>
+            <label className="flex items-center gap-2">
+              <span className="text-xs font-medium text-slate-500">Show</span>
+              <Select
+                aria-label="Employees per page"
+                className="h-8 w-auto min-w-[84px] py-1 text-xs"
+                value={String(pageSize)}
+                onChange={(e) => apply({ pageSize: e.target.value })}
+              >
+                {[10, 25, 50, 100, 250, 500, 1000].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </Select>
+              <span className="text-xs text-slate-500">per page</span>
+            </label>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-500">
+              Page {page} of {totalPages}
+            </span>
+            {totalPages > 1 ? (
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => apply({ page: String(page - 1) })}>
+                  Previous
+                </Button>
+                <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => apply({ page: String(page + 1) })}>
+                  Next
+                </Button>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
