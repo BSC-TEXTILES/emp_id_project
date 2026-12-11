@@ -104,7 +104,6 @@ export function RegistrationForm({
   const [result, setResult] = useState<{ referenceNo: string; message: string; id: number } | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
   const [showDraftNotice, setShowDraftNotice] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [idStatus, setIdStatus] = useState<{ available?: boolean; message?: string } | null>(null);
   const checkTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -446,7 +445,6 @@ export function RegistrationForm({
         return;
       }
       localStorage.removeItem(DRAFT_KEY);
-      setSubmitted(true);
       setResult(data);
       toast.success(t("register.success"));
       if (mode === "hr") {
@@ -744,7 +742,7 @@ export function RegistrationForm({
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 <button type="button" onClick={() => fileInput.current?.click()} aria-label={t("registration.photo")} className="relative flex h-32 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 hover:border-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-700">
                   {photoPreview ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                     
                     <img src={photoPreview} alt={t("registration.photo")} className="h-full w-full object-cover" />
                   ) : (
                     <div className="text-center text-slate-400">

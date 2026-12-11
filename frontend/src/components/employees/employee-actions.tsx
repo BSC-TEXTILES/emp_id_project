@@ -1,9 +1,9 @@
 "use client";
 
-import { Children, useEffect, useMemo, useRef, useState } from "react";
+import { Children, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Camera, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
@@ -174,8 +174,6 @@ export function EmployeeActions({
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [remarks, setRemarks] = useState("");
-  const [photoLoading, setPhotoLoading] = useState(false);
-  const photoRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<Record<string, string>>(() => initialForm(employee));
 
   function set(name: string, value: string) {
@@ -291,25 +289,6 @@ export function EmployeeActions({
     toast.success("Employee status updated");
     setStatusOpen(false);
     setRemarks("");
-    router.refresh();
-  }
-
-  async function uploadPhoto(file: File) {
-    setPhotoLoading(true);
-    const body = new FormData();
-    body.append("photo", file);
-    const response = await fetch(`/api/employees/${employee.id}/photo`, {
-      method: "POST",
-      headers: { "x-requested-with": "bsc-hrms" },
-      body,
-    }).catch(() => null);
-    const data = await response?.json().catch(() => ({}));
-    setPhotoLoading(false);
-    if (!response || !response.ok) {
-      toast.error(data?.error ?? "Could not upload photograph");
-      return;
-    }
-    toast.success("Photograph updated");
     router.refresh();
   }
 

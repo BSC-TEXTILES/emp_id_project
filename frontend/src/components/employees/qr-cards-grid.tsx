@@ -104,7 +104,7 @@ export function QrCardsGrid({
             <Card key={row.id} className="overflow-hidden">
               <div className="flex items-center gap-3 bg-gradient-to-r from-brand-900 to-brand-700 px-4 py-3 text-white">
                 {row.photoPath ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+                   
                   <img src={`/api/employees/${row.id}/photo`} alt={row.fullName} className="h-12 w-10 rounded border border-white/30 object-cover" />
                 ) : (
                   <div className="flex h-12 w-10 items-center justify-center rounded border border-white/30 bg-white/10 text-[10px]">NA</div>
@@ -120,7 +120,7 @@ export function QrCardsGrid({
               <div className="flex gap-3 p-4">
                 <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white">
                   {row.hasQr ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                     
                     <img src={`/api/employees/${row.id}/qr`} alt={`QR ${row.employeeCode}`} className="h-20 w-20" />
                   ) : (
                     <QrCode className="h-8 w-8 text-slate-300" />

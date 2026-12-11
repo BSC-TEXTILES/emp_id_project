@@ -372,7 +372,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
               <FormField
                 control={loanForm.control}
                 name="category"
-                render={({ field }) => (
+                render={() => (
                   <FormItem>
                     <FormLabel>Employee <span className="text-rose-500">*</span></FormLabel>
                     <FormControl>

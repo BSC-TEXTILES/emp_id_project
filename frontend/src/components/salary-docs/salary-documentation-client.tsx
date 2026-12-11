@@ -256,9 +256,9 @@ export function SalaryDocumentationClient({
   const [revPf, setRevPf] = useState("0");
   const [revEsi, setRevEsi] = useState("0");
   const [revPt, setRevPt] = useState("0");
-  const [revTds, setRevTds] = useState("0");
+  const [revTds] = useState("0");
   const [revLoan, setRevLoan] = useState("0");
-  const [revOtherDed, setRevOtherDed] = useState("0");
+  const [revOtherDed] = useState("0");
   const [revReason, setRevReason] = useState("");
   const [savingRev, setSavingRev] = useState(false);
 
@@ -267,7 +267,7 @@ export function SalaryDocumentationClient({
   const [docTitle, setDocTitle] = useState("");
   const [docType, setDocType] = useState("SALARY_SLIP");
   const [docFy, setDocFy] = useState("2026-27");
-  const [docMonth, setDocMonth] = useState("");
+  const [docMonth] = useState("");
   const [docNotes, setDocNotes] = useState("");
   const [uploadingDoc, setUploadingDoc] = useState(false);
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { db } from "@bsc/backend/lib/db";
 import { UsersManager } from "@/components/users/users-manager";
-import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
+import type { ModuleAccessRow } from "@/types/db-rows";
 
 export const dynamic = "force-dynamic";
 

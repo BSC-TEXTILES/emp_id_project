@@ -222,7 +222,6 @@ export function SidebarSearch({
                             active ? "bg-brand-50 text-brand-900" : "hover:bg-slate-50",
                           )}
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={emp.photoUrl}
                             alt={emp.fullName}

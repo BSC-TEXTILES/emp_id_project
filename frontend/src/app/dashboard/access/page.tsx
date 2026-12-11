@@ -5,7 +5,7 @@ import { resolveGrants, MODULES, grantKey, ACTION_LABELS, type ModuleAction, typ
 import { formatDateTime } from "@bsc/backend/lib/format";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
+import type { ModuleAccessRow } from "@/types/db-rows";
 
 export const dynamic = "force-dynamic";
 

@@ -227,7 +227,6 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
             {/* Employee Portrait & Primary Name/ID */}
             <div className="flex flex-col sm:flex-row items-center gap-6">
               <div className="relative h-32 w-28 shrink-0 overflow-hidden rounded-2xl border-2 border-brand-500/40 bg-slate-800 shadow-md">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/api/employees/${employee.id}/photo?token=${encodeURIComponent(token)}&t=${Date.now()}`}
                   alt={employee.fullName}

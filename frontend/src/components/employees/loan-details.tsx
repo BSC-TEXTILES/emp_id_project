@@ -1,11 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Download, FileText, CreditCard, CalendarDays, AlertCircle, CheckCircle, Clock, Filter, ChevronDown, ChevronUp } from "lucide-react";
-import { format } from "date-fns";
+import { Download, FileText, CreditCard, CalendarDays, AlertCircle, CheckCircle, Clock, Filter } from "lucide-react";
 import { toast } from "sonner";
 
 type Loan = {
@@ -108,18 +107,13 @@ export function LoanDetails({ employeeId, permissions }: { employeeId: number; p
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
-  const [activeTab, setActiveTab] = useState("overview");
   const [filterStatus, setFilterStatus] = useState<"all" | "paid" | "pending" | "overdue" | "partial">("all");
   const [pdfLoading, setPdfLoading] = useState(false);
   const [excelLoading, setExcelLoading] = useState(false);
 
   const allowed = (key: string) => permissions.includes(key);
 
-  useEffect(() => {
-    fetchLoans();
-  }, [employeeId]);
-
-  async function fetchLoans() {
+  const fetchLoans = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -135,7 +129,11 @@ export function LoanDetails({ employeeId, permissions }: { employeeId: number; p
     } finally {
       setLoading(false);
     }
-  }
+  }, [employeeId]);
+
+  useEffect(() => {
+    fetchLoans();
+  }, [fetchLoans]);
 
   // Calculate summary across all loans
   const summary: LoanSummary = {
@@ -310,7 +308,7 @@ export function LoanDetails({ employeeId, permissions }: { employeeId: number; p
 
       {/* Loan Selector + Tabs */}
       <Card>
-        <Tabs defaultValue="overview" onValueChange={setActiveTab}>
+        <Tabs defaultValue="overview">
           <TabsList className="grid w-full grid-cols-4 p-1 bg-slate-50/80 border-b border-slate-200">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="repayments">Repayment Schedule</TabsTrigger>

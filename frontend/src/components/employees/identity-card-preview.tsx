@@ -2,28 +2,14 @@
 
 import { useState, useEffect } from "react";
 import {
-  Barcode,
-  Building2,
   Check,
-  Cpu,
   Download,
-  Headset,
   IdCard,
   Layers,
-  LifeBuoy,
-  Lightbulb,
   MapPin,
-  Phone,
   Printer,
-  QrCode,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-  TrendingUp,
-  User,
   Users,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/brand/brand-logo";
 
 export type CardEmployee = {
@@ -64,7 +50,6 @@ const TAG_PRESETS = [
 export function IdentityCardPreview({
   employee,
   qr,
-  company,
 }: {
   employee: CardEmployee;
   qr: string;
@@ -87,7 +72,6 @@ export function IdentityCardPreview({
     return () => window.removeEventListener("bsc:realtime", onRealtime);
   }, [employee.id]);
 
-  const activeLanyard = LANYARD_OPTIONS.find((l) => l.id === selectedLanyard) ?? LANYARD_OPTIONS[0];
 
   return (
     <div className="space-y-10">
@@ -199,7 +183,6 @@ export function IdentityCardPreview({
             {/* Employee Portrait Photo */}
             <div className="relative z-10 my-0.5">
               <div className="relative h-[26mm] w-[22.5mm] overflow-hidden rounded-xl border-2 border-[#082c4c] bg-slate-100 shadow-sm">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/api/employees/${employee.id}/photo?t=${photoTime}`}
                   alt={employee.fullName}
@@ -299,7 +282,6 @@ export function IdentityCardPreview({
             {/* QR Code + BSC Store Locations */}
             <div className="relative z-10 flex flex-col items-center gap-1">
               <div className="rounded-md border border-slate-200 bg-white p-1 shadow-xs">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qr}
                   alt={`Verification QR for ${employee.employeeCode}`}

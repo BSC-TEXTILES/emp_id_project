@@ -9,17 +9,13 @@ import {
   Clock,
   CreditCard,
   Download,
-  FileCheck,
   FileText,
   IdCard,
   Mail,
   MapPin,
   Phone,
   Printer,
-  QrCode,
-  ShieldAlert,
   ShieldCheck,
-  UserCheck,
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { db, ensureDbSynced } from "@bsc/backend/lib/db";
@@ -40,7 +36,7 @@ import { BirthdayWishes } from "@/components/employees/birthday-wishes";
 import { LoanDetails } from "@/components/employees/loan-details";
 import { getRegistrationOptions } from "@bsc/backend/lib/masters";
 import { composeAddress, readAddress } from "@bsc/backend/lib/address";
-import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
+import type { EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -132,8 +128,6 @@ export default async function EmployeeProfilePage({
   ]);
 
   const currentDocs = employee.documents.filter((d: EmployeeDocumentDbRow) => d.isCurrent);
-  const pendingDocs = currentDocs.filter((d: EmployeeDocumentDbRow) => d.verificationStatus === "PENDING").length;
-  const verifiedDocs = currentDocs.filter((d: EmployeeDocumentDbRow) => d.verificationStatus === "VERIFIED").length;
   const requestedTab = typeof search.tab === "string" ? search.tab : "personal";
   const defaultTab = showTab[requestedTab] ? requestedTab : Object.keys(showTab).find((t) => showTab[t]) ?? "birthday";
   const canEdit = can(user, "employees.edit") && sections.edit.size > 0;
@@ -687,7 +681,7 @@ export default async function EmployeeProfilePage({
                 <div className="p-5 text-center">
                   <div className="mx-auto h-32 w-28 overflow-hidden rounded-xl border-2 border-brand-600 bg-slate-50 shadow">
                     {employee.photoPath ? (
-                      // eslint-disable-next-line @next/next/no-img-element
+                       
                       <img
                         src={`/api/employees/${employee.id}/photo?t=${Date.now()}`}
                         alt={employee.fullName}
@@ -737,7 +731,6 @@ export default async function EmployeeProfilePage({
 
                   {activeQr ? (
                     <div className="mt-4 flex flex-col items-center border-t border-slate-100 pt-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={`/api/employees/${employee.id}/qr?s=130`}
                         alt={`QR code for ${employee.employeeCode}`}

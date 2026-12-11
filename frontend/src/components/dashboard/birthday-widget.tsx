@@ -6,7 +6,7 @@ import { Gift, CalendarDays, Users, ChevronRight } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatDate, initials } from "@/lib/format";
+import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export interface BirthdayEmployee {
@@ -40,7 +40,7 @@ interface BirthdayWidgetProps {
   locations?: { id: number; name: string; code: string }[];
 }
 
-export function BirthdayWidget({ employees: propEmployees, locations }: BirthdayWidgetProps) {
+export function BirthdayWidget({ employees: propEmployees }: BirthdayWidgetProps) {
   const [stats, setStats] = useState<BirthdayStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,8 +64,6 @@ export function BirthdayWidget({ employees: propEmployees, locations }: Birthday
   useEffect(() => {
     // If props are provided, use them to compute stats
     if (propEmployees && propEmployees.length > 0) {
-      const now = new Date();
-      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       
       const todayBirthdays = propEmployees.filter((emp) => emp.daysUntilBirthday === 0);
       const tomorrowBirthdays = propEmployees.filter((emp) => emp.daysUntilBirthday === 1);

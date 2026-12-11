@@ -13,7 +13,7 @@ export default async function EmployeeLoanStatementsPage() {
 
   return (
     <Suspense fallback={<div className="p-8 text-center text-slate-500">Loading Employee Loan Statements...</div>}>
-      <EmployeeLoanStatementsClient permissions={user.permissions} />
+      <EmployeeLoanStatementsClient />
     </Suspense>
   );
 }

@@ -9,7 +9,6 @@ export function BrandLogo({ className, priority = false }: { className?: string;
   return (
     <picture>
       <source srcSet={BRAND.logoWeb} type="image/webp" />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={BRAND.logoWebPng}
         alt="BSC — Since 1938"

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Home, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (

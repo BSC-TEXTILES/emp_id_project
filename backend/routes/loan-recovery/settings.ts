@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { query, execute, withTransaction } from "../../database/connection";
 import { handler, json, requireApiUser, parseJson, HttpError } from "../../lib/http";
+import { ensureDbSynced } from "../../lib/db";
 import { can } from "../../lib/auth";
 import { broadcast } from "../../lib/realtime";
 import { loadLoanSettings, SETTING_DEFS, writeLoanAudit } from "../../lib/loans/recovery/common";
@@ -8,6 +9,7 @@ import { PERM, ip } from "./_shared";
 
 export const GET = handler(async () => {
   const user = await requireApiUser(PERM.view);
+  await ensureDbSynced().catch(() => undefined);
   const rows = await query<{ key: string; value: string | null; description: string | null; updatedAt: string }[]>(
     "SELECT `key`, `value`, description, DATE_FORMAT(updatedAt, '%Y-%m-%dT%H:%i:%s') AS updatedAt FROM loan_settings WHERE `key` IN (?)",
     [Object.keys(SETTING_DEFS)],

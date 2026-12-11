@@ -142,14 +142,14 @@ export function PhotoUploadDialog({
             <div className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50">
               <div className="relative h-44 w-36 overflow-hidden rounded-xl border-2 border-brand-200 bg-white shadow-sm flex items-center justify-center">
                 {preview ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+                   
                   <img
                     src={preview}
                     alt="New preview"
                     className="h-full w-full object-cover"
                   />
                 ) : currentPhotoPath ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+                   
                   <img
                     src={`/api/employees/${employeeId}/photo?t=${Date.now()}`}
                     alt={employeeName}

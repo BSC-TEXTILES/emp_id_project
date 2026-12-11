@@ -4,12 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Banknote,
   Users,
-  CheckCircle2,
   Clock,
   AlertCircle,
   TrendingUp,
   CreditCard,
-  UserCheck,
   ShieldCheck,
   Layers,
   FileText,
@@ -182,14 +180,16 @@ export function LoanAnalyticsPanel({
   const [activeMonth, setActiveMonth] = useState<MonthData | null>(null);
 
   const range = rangeFor(preset, today, customFrom, customTo);
+  const rangeFrom = range?.from;
+  const rangeTo = range?.to;
   const analyticsQuery = useMemo(() => {
     const params = new URLSearchParams(query);
-    if (range) {
-      params.set("from", range.from);
-      params.set("to", range.to);
+    if (rangeFrom && rangeTo) {
+      params.set("from", rangeFrom);
+      params.set("to", rangeTo);
     }
     return params.toString();
-  }, [query, range?.from, range?.to]);
+  }, [query, rangeFrom, rangeTo]);
 
   useEffect(() => {
     const controller = new AbortController();

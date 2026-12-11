@@ -7,11 +7,9 @@ import {
   FileText,
   IdCard,
   QrCode,
-  ShieldCheck,
   Table2,
-  UserCheck,
 } from "lucide-react";
-import { requirePageUser, can } from "@bsc/backend/lib/auth";
+import { requirePageUser } from "@bsc/backend/lib/auth";
 import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor } from "@bsc/backend/lib/scope";
 import { ReportFilters } from "@/components/reports/report-filters";
@@ -19,7 +17,7 @@ import { GenerateQrButton } from "@/components/reports/generate-qr-button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { initials } from "@/lib/format";
-import type { ModuleAccessRow, EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
+import type { EmployeeDocumentDbRow } from "@/types/db-rows";
 
 export const dynamic = "force-dynamic";
 
@@ -268,7 +266,7 @@ export default async function ReportsPage({
                   {/* Employee Mini Card */}
                   <div className="flex items-center gap-3 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
                     {selectedEmployee.photoPath ? (
-                      // eslint-disable-next-line @next/next/no-img-element
+                       
                       <img
                         src={`/api/employees/${selectedEmployee.id}/photo?t=${Date.now()}`}
                         alt={selectedEmployee.fullName}

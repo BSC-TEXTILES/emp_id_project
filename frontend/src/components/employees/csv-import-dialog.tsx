@@ -5,9 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Upload,
-  FileSpreadsheet,
   CheckCircle2,
-  AlertTriangle,
   XCircle,
   ArrowRight,
   Loader2,

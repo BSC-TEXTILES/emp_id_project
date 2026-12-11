@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { z } from "zod";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
+import { ensureDbSynced } from "../../lib/db";
 import { xlsxResponse } from "../../lib/exports/xlsx";
 import { listImports, previewImport } from "../../lib/loans/recovery/import-service";
 import { FIELDS, MAX_FILE_BYTES, type Field } from "../../lib/loans/recovery/spreadsheet";
@@ -12,6 +13,7 @@ import { PERM, intParam, ip } from "./_shared";
 
 export const GET = handler(async (req) => {
   const user = await requireApiUser(PERM.view);
+  await ensureDbSynced().catch(() => undefined);
   if (req.nextUrl.searchParams.get("template") === "1") {
     const today = todayIst();
     const year = intParam(req, "year", { min: 2000, max: 2100 }) ?? Number(today.slice(0, 4));

@@ -239,7 +239,7 @@ export async function dashboardData(
   };
   const [lastImport] = await query<{ importCode: string; periodYear: number; periodMonth: number; committedAt: string }[]>(
     "SELECT importCode, periodYear, periodMonth, DATE_FORMAT(committedAt, '%Y-%m-%dT%H:%i:%s') AS committedAt FROM loan_excel_imports WHERE status = 'COMMITTED' ORDER BY committedAt DESC LIMIT 1",
-  );
+  ).catch(() => []);
 
   const start = (filters.page - 1) * filters.pageSize;
   return {

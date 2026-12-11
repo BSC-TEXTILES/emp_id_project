@@ -162,14 +162,14 @@ export function EmployeeDirectory({
           {permissions.export ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <a
-                href={`/api/exports?report=master&format=csv${Object.entries(filters).filter(([_, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
+                href={`/api/exports?report=master&format=csv${Object.entries(filters).filter(([, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-emerald-700 shadow-sm"
                 title="Export Master Report as CSV"
               >
                 <Table2 className="h-3.5 w-3.5 text-emerald-600" /> CSV
               </a>
               <a
-                href={`/api/exports?report=master&format=xlsx${Object.entries(filters).filter(([_, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
+                href={`/api/exports?report=master&format=xlsx${Object.entries(filters).filter(([, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-green-800 shadow-sm"
                 title="Export Master Workbook with embedded photos and QR codes as Excel"
               >
@@ -185,7 +185,7 @@ export function EmployeeDirectory({
                 </a>
               ) : null}
               <a
-                href={`/api/exports?report=master&format=zip${Object.entries(filters).filter(([_, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
+                href={`/api/exports?report=master&format=zip${Object.entries(filters).filter(([, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 shadow-sm"
                 title="Download complete Master Export (CSV, Excel, Photos, Documents, Manifest)"
               >
@@ -594,7 +594,7 @@ function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
     );
   }
   return (
-    // eslint-disable-next-line @next/next/no-img-element
+     
     <img
       ref={imgRef}
       src={`/api/employees/${row.id}/photo?t=${cacheBuster}`}

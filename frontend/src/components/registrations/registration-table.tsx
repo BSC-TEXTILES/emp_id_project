@@ -361,7 +361,7 @@ export function RegistrationTable({
             <div className="space-y-5">
               <div className="flex flex-wrap items-start gap-4">
                 {detail.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+                   
                   <img src={detail.photoUrl} alt={detail.fullName} className="h-24 w-20 rounded-lg border border-slate-200 object-cover" />
                 ) : (
                   <div className="flex h-24 w-20 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-400">

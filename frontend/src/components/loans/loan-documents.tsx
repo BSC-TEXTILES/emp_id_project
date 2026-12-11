@@ -622,7 +622,7 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
                   title={previewDoc.name}
                 />
               ) : previewDoc.mimeType?.startsWith("image/") ? (
-                // eslint-disable-next-line @next/next/no-img-element
+                 
                 <img
                   src={`/api/loan-documents?id=${previewDoc.id}${previewDoc.version ? `&version=${previewDoc.version}` : ""}`}
                   alt={previewDoc.name}

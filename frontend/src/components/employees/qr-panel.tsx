@@ -69,7 +69,7 @@ export function QrPanel({
           <p className="mt-1 text-xs text-brand-100">Employee identity</p>
           <div className="mt-3 rounded-lg bg-white p-2">
             {hasActiveQr ? (
-              // eslint-disable-next-line @next/next/no-img-element
+               
               <img src={`/api/employees/${employeeId}/qr?v=${cacheBust}`} alt={`QR code for ${employeeCode}`} className="mx-auto h-40 w-40" />
             ) : (
               <div className="flex h-40 items-center justify-center text-center text-xs text-slate-500">

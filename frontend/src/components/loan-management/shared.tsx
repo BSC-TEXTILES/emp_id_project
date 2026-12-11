@@ -272,7 +272,7 @@ export function EmployeeAvatar({ employee, size = "md" }: { employee: Pick<Emplo
     );
   }
   return (
-    // eslint-disable-next-line @next/next/no-img-element
+     
     <img
       src={`/api/employees/${employee.id}/photo`}
       alt=""

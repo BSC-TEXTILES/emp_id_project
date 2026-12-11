@@ -281,7 +281,6 @@ export function UsersManager({
     if (!target) return;
     autoOpened.current = true;
     void openEdit(target).then(() => setAccessOpen(true));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialEditId, users]);
 
   const overrides = {

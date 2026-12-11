@@ -60,7 +60,7 @@ export function EmployeePhotoAvatar({
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element
+     
     <img
       ref={imgRef}
       src={`/api/employees/${employeeId}/photo?t=${cacheBuster}`}

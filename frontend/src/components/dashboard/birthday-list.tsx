@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Gift, CalendarDays, Users, MapPin, Building2 } from "lucide-react";
+import { Gift, CalendarDays, MapPin, Building2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, initials } from "@/lib/format";

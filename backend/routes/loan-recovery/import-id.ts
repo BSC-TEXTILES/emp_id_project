@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { handler, json, requireApiUser, parseJson } from "../../lib/http";
+import { ensureDbSynced } from "../../lib/db";
 import { can } from "../../lib/auth";
 import { HttpError } from "../../lib/http";
 import { commitImport, discardImport, getImportDetail, reverseImport } from "../../lib/loans/recovery/import-service";
@@ -9,6 +10,7 @@ import { PERM, idParam, ip } from "./_shared";
 
 export const GET = handler(async (req, ctx) => {
   const user = await requireApiUser(PERM.view);
+  await ensureDbSynced().catch(() => undefined);
   const { id } = await ctx.params;
   const detail = await getImportDetail(idParam(id), user);
   if (req.nextUrl.searchParams.get("errors") === "1") {

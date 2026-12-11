@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { handler, json, requireApiUser, parseJson } from "../../lib/http";
+import { ensureDbSynced } from "../../lib/db";
 import { recordManualRecovery, recoveriesForPeriod } from "../../lib/loans/recovery/queries";
 import { todayIst } from "../../lib/loans/recovery/common";
 import { parseMoney, calendarDate } from "../../lib/loans/accounting";
@@ -9,6 +10,7 @@ const STATUSES = ["PAID", "PARTIAL", "ADVANCE", "MISSED", "CLOSED", "NO_DUE"];
 
 export const GET = handler(async (req) => {
   const user = await requireApiUser(PERM.view);
+  await ensureDbSynced().catch(() => undefined);
   const today = todayIst();
   const status = req.nextUrl.searchParams.get("status");
   return json(

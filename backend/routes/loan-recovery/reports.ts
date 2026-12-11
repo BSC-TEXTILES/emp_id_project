@@ -1,4 +1,5 @@
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
+import { ensureDbSynced } from "../../lib/db";
 import { can } from "../../lib/auth";
 import { xlsxResponse } from "../../lib/exports/xlsx";
 import { buildReport, REPORT_TYPES, reportRowsForScreen, reportToPdf, reportToXlsx, type ReportType } from "../../lib/loans/recovery/reports";
@@ -9,6 +10,7 @@ const STATUSES = ["ACTIVE", "CLOSED", "OVERDUE", "PARTIAL", "DUE_TODAY", "DUE_SO
 
 export const GET = handler(async (req) => {
   const user = await requireApiUser(PERM.view);
+  await ensureDbSynced().catch(() => undefined);
   const sp = req.nextUrl.searchParams;
   const type = (sp.get("type") ?? "EMPLOYEE") as ReportType;
   if (!(type in REPORT_TYPES)) throw new HttpError(422, "Unknown report type");

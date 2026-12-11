@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { query, execute } from "../../database/connection";
 import { handler, json, requireApiUser, parseJson } from "../../lib/http";
+import { ensureDbSynced } from "../../lib/db";
 import { broadcast } from "../../lib/realtime";
 import { num } from "../../lib/loans/recovery/common";
 import { triggerLoanAlertScan, runLoanAlertScan } from "../../lib/loans/recovery/notifications";
@@ -10,6 +11,7 @@ const TYPES = ["DUE_SOON", "OVERDUE", "IMPORT_COMPLETED", "IMPORT_INVALID_ROWS",
 
 export const GET = handler(async (req) => {
   const user = await requireApiUser(PERM.notifications);
+  await ensureDbSynced().catch(() => undefined);
   if (req.nextUrl.searchParams.get("scan") === "1") await runLoanAlertScan({ force: true });
   else triggerLoanAlertScan();
   const sp = req.nextUrl.searchParams;

@@ -4,12 +4,8 @@ import { EmployeePicker, type PickedEmployee } from "@/components/employees/empl
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { format } from "date-fns";
-import { Download, FileText, Search, User, Building2 } from "lucide-react";
+import { Download, FileText, Search, User } from "lucide-react";
 import { MasterLoanRegisterTable } from "./master-loan-register-table";
 
 type Employee = { id: number; fullName: string; employeeCode: string; mobile: string; photoPath?: string; location?: { name: string }; department?: { name: string }; designation?: { name: string }; section?: { name: string }; joiningDate?: string; };
@@ -79,16 +75,14 @@ const money = (value: number | string) =>
 
 const formatDate = (dateStr?: string | null) => dateStr ? new Date(dateStr + "T00:00:00.000Z").toLocaleDateString("en-IN") : "—";
 
-export function EmployeeLoanStatementsClient({ permissions }: { permissions: string[] }) {
+export function EmployeeLoanStatementsClient() {
   const [employee, setEmployee] = useState<PickedEmployee | null>(null);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
-  const [consolidatedPdf, setConsolidatedPdf] = useState(false);
 
-  const allowed = (key: string) => permissions.includes(key);
 
   const fetchLoans = useCallback(async (empId: number) => {
     setLoading(true);

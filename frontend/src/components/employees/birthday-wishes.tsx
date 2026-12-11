@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Gift, Send, MessageSquare, X, Loader2 } from "lucide-react";
+import { useCallback, useState, useEffect } from "react";
+import { Gift, Send, MessageSquare, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format";
@@ -32,7 +31,7 @@ const PREDEFINED_WISHES = [
   "Happy Birthday! Here's to another year of great achievements!",
 ];
 
-export function BirthdayWishes({ employeeId, employeeName, canSend = true }: BirthdayWishesProps) {
+export function BirthdayWishes({ employeeId, canSend = true }: BirthdayWishesProps) {
   const [wishes, setWishes] = useState<BirthdayWish[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -40,7 +39,7 @@ export function BirthdayWishes({ employeeId, employeeName, canSend = true }: Bir
   const [showCustom, setShowCustom] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function fetchWishes() {
+  const fetchWishes = useCallback(async () => {
     try {
       const res = await fetch(`/api/birthdays/wishes?employeeId=${employeeId}`, {
         headers: { "x-requested-with": "bsc-hrms" },
@@ -53,7 +52,7 @@ export function BirthdayWishes({ employeeId, employeeName, canSend = true }: Bir
     } finally {
       setLoading(false);
     }
-  }
+  }, [employeeId]);
 
   async function sendWish(message: string, isPredefined: boolean) {
     if (sending) return;
@@ -81,7 +80,7 @@ export function BirthdayWishes({ employeeId, employeeName, canSend = true }: Bir
 
   useEffect(() => {
     fetchWishes();
-  }, [employeeId]);
+  }, [fetchWishes]);
 
   if (loading) {
     return (
