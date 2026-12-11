@@ -277,6 +277,7 @@ export const GET = handler(async (req) => {
   // Import history list
   if (sp.get("history") === "1") {
     const batches = await db.loanImportBatch.findMany({
+      where: user.restricted ? { uploadedById: user.id } : undefined,
       orderBy: { id: "desc" },
       take: 50,
       include: {
@@ -311,6 +312,7 @@ export const GET = handler(async (req) => {
     if (!Number.isInteger(batchId) || batchId < 1) throw new HttpError(422, "Invalid batch ID");
     const batch = await db.loanImportBatch.findUnique({ where: { id: batchId } });
     if (!batch || !batch.storedPath) throw new HttpError(404, "Source file not found");
+    if (user.restricted && batch.uploadedById !== user.id) throw new HttpError(403, "Forbidden");
     const buf = await tryReadLocal(batch.storedPath);
     if (!buf) throw new HttpError(404, "Source file is no longer available on disk");
     const safeName = batch.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -329,6 +331,7 @@ export const GET = handler(async (req) => {
     if (!Number.isInteger(batchId) || batchId < 1) throw new HttpError(422, "Invalid batch ID");
     const batch = await db.loanImportBatch.findUnique({ where: { id: batchId } });
     if (!batch) throw new HttpError(404, "Import batch not found");
+    if (user.restricted && batch.uploadedById !== user.id) throw new HttpError(403, "Forbidden");
     const errors = await db.loanImportError.findMany({
       where: { batchId },
       orderBy: { rowNumber: "asc" },
@@ -864,6 +867,9 @@ export const POST = handler(async (req) => {
         const batch = await db.loanImportBatch.create({
           data: {
             batchCode,
+            // Required by the loan_import_batches layout from 011_loan_enhancements.
+            batchName: `EMI register ${startYear}-${String(startYear + 1).slice(-2)} (${batchCode})`.slice(0, 100),
+            importType: "EMI_REGISTER",
             fileName: file.name.slice(0, 255),
             storedPath,
             fileSize: file.size,

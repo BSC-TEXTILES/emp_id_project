@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError } from "../../lib/http";
+import { assertEmployeeIdInScope } from "../../lib/scope";
 import { getBirthdayGreeting } from "../../lib/birthday";
 
 export const GET = handler(async (req: NextRequest) => {
@@ -11,6 +12,7 @@ export const GET = handler(async (req: NextRequest) => {
   if (!employeeId) {
     throw new HttpError(400, "Employee ID is required");
   }
+  await assertEmployeeIdInScope(user, Number(employeeId));
 
   const wishes = await db.birthdayWish.findMany({
     where: { employeeId: Number(employeeId) },
@@ -31,6 +33,7 @@ export const POST = handler(async (req: NextRequest) => {
   if (!employeeId) {
     throw new HttpError(400, "Employee ID is required");
   }
+  await assertEmployeeIdInScope(user, Number(employeeId));
 
   // Verify employee exists
   const employee = await db.employee.findUnique({

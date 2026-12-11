@@ -600,7 +600,7 @@ export function LoanDetails({ employeeId, permissions }: { employeeId: number; p
                     <div key={loan.id} className="space-y-2">
                       <h4 className="font-medium text-slate-900 text-sm">{loan.reference} — {loan.category}</h4>
                       <div className="space-y-2 ml-4 border-l-2 border-brand-200 pl-4">
-                        {(loan.events || []).slice(0, 20).map((event: any) => (
+                        {(loan.events || []).slice(0, 20).map((event) => (
                           <div key={event.id} className="relative pb-3 last:pb-0">
                             <span className="absolute -left-[8px] top-1 h-2 w-2 rounded-full bg-brand-500" />
                             <p className="text-sm font-semibold text-brand-900 uppercase">{event.action}</p>

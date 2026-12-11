@@ -20,8 +20,10 @@ export function encryptSecret(plain: string): string {
 export function decryptSecret(payload: string | null | undefined): string | null {
   if (!payload) return null;
   const parts = payload.split(":");
-  // If not in encrypted format (v1:iv:tag:data), return as-is (plain text fallback for legacy data)
-  if (parts.length !== 4 || parts[0] !== "v1") return payload;
+  // Only the authenticated v1:iv:tag:data format is accepted. Anything else is
+  // treated as unreadable (fail closed) instead of being returned as plain text,
+  // so a value written around encryptSecret() can never surface unencrypted.
+  if (parts.length !== 4 || parts[0] !== "v1") return null;
   try {
     const iv = Buffer.from(parts[1], "base64url");
     const tag = Buffer.from(parts[2], "base64url");

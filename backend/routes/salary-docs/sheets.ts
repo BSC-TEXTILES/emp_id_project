@@ -105,7 +105,7 @@ export const POST = handler(async (req: NextRequest) => {
   let encryptedApiKey: string | undefined;
 
   if (typeof body.serviceAccountJson === "string" && body.serviceAccountJson.trim()) {
-    let parsed: { client_email?: string; private_key?: string };
+    let parsed: { client_email?: string; private_key?: string; token_uri?: string };
     try {
       parsed = JSON.parse(body.serviceAccountJson);
     } catch {
@@ -113,6 +113,13 @@ export const POST = handler(async (req: NextRequest) => {
     }
     if (!parsed.client_email || !parsed.private_key) {
       throw new HttpError(422, "Service Account JSON must include client_email and private_key");
+    }
+    if (
+      parsed.token_uri &&
+      parsed.token_uri !== "https://oauth2.googleapis.com/token" &&
+      parsed.token_uri !== "https://accounts.google.com/o/oauth2/token"
+    ) {
+      throw new HttpError(422, "Service Account token_uri must be a valid Google OAuth2 endpoint");
     }
     serviceAccountEmail = parsed.client_email;
     encryptedCredentials = encryptSecret(body.serviceAccountJson.trim());

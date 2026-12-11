@@ -6,7 +6,23 @@ import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { logActivity, writeAudit } from "../../../lib/audit";
 import { broadcast } from "../../../lib/realtime";
 
-import { getSessionUser } from "../../../lib/auth";
+import { can, getSessionUser } from "../../../lib/auth";
+
+/** Staff permissions under which other employees' photos are shown (within data scope). */
+const PHOTO_PERMISSIONS = [
+  "employees.view",
+  "birthdays.view",
+  "loans.view",
+  "loan_recovery.view",
+  "loan_notifications.view",
+  "loan_documents.view",
+  "qr.view",
+  "scan.use",
+  "documents.view",
+  "bank.view",
+  "pf_esi.view",
+  "salary_docs.view",
+];
 
 /** Initials avatar served when no photograph file is available. */
 function placeholderPhoto(fullName: string): Response {
@@ -49,12 +65,31 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   }
   if (!employee) return placeholderPhoto("Unknown");
 
-  const user = await getSessionUser().catch(() => null);
-  if (user && employee.locationId) {
-    try {
-      await assertEmployeeIdInScope(user, employee.id);
-    } catch {
-      return placeholderPhoto(employee.fullName);
+  const qrToken = _req.nextUrl.searchParams.get("token")?.trim();
+  let authorizedViaQr = false;
+  if (qrToken) {
+    const tokenRow = await db.employeeQrToken
+      .findFirst({
+        where: { token: qrToken, employeeId: employee.id, isActive: true, revokedAt: null },
+        select: { id: true },
+      })
+      .catch(() => null);
+    authorizedViaQr = Boolean(tokenRow);
+  }
+
+  if (!authorizedViaQr) {
+    // Photos appear across modules (directory, loans, birthdays, ID cards), so any
+    // signed-in user may load one — but only for an employee inside their data scope
+    // (own record for self-service). Anything else gets the initials placeholder.
+    const user = await getSessionUser().catch(() => null);
+    if (!user) throw new HttpError(401, "Authentication required");
+    if (user.employeeId !== employee.id) {
+      if (!PHOTO_PERMISSIONS.some((p) => can(user, p))) return placeholderPhoto("?");
+      try {
+        await assertEmployeeIdInScope(user, employee.id);
+      } catch {
+        return placeholderPhoto("?");
+      }
     }
   }
 

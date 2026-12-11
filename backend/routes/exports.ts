@@ -3,7 +3,7 @@ import type { DbTypes } from "../database/types";
 import { db } from "../lib/db";
 import { requireApiUser, handler, HttpError, clientIp } from "../lib/http";
 import { writeAudit } from "../lib/audit";
-import { employeeWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
+import { employeeWhereFor, registrationWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
 import { createCsv, csvResponse } from "../lib/exports/csv";
 import { createWorkbook, xlsxResponse, loadEmployeePhotos } from "../lib/exports/xlsx";
 import { createTablePdf, createProfilePdf, createEmployeeCardPdf, createRejectedRecordDossierPdf } from "../lib/exports/pdf";
@@ -724,6 +724,7 @@ export const GET = handler(async (req: NextRequest) => {
   } else if (report === "registrations") {
     // 8. Registration Report
     const where: DbTypes.EmployeeRegistrationWhereInput = {};
+    narrow(where, registrationWhereFor(user));
     const status = p.get("status");
     if (status) where.statusCode = status;
     const from = p.get("from");

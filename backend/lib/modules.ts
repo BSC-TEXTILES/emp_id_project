@@ -41,6 +41,27 @@ export const MODULE_GROUPS = ["Dashboard", "Employee Management", "Employee Prof
 
 export const MODULES: ModuleDef[] = [
   { key: "loans", label: "Loan Management", group: "Employee Management", description: "Employee loans and repayment ledger", actions: { view: ["loans.view"], create: ["loans.create"], edit: ["loans.repay"], approve: ["loans.approve"], export: ["loans.export"], manage: ["loans.reverse"] } },
+  {
+    key: "loan_recovery",
+    label: "Loan Recovery & Monthly Import",
+    group: "Employee Management",
+    description: "Loan dashboard, monthly Excel recovery import, due/overdue tracking and loan reports",
+    actions: {
+      view: ["loan_recovery.view"],
+      upload: ["loan_recovery.import"],
+      edit: ["loan_recovery.record"],
+      approve: ["loan_recovery.reverse"],
+      export: ["loan_recovery.export"],
+      manage: ["loan_recovery.settings"],
+    },
+  },
+  {
+    key: "loan_notifications",
+    label: "Loan Notifications",
+    group: "Employee Management",
+    description: "Due, overdue, recovery and import alerts for HR and Admin",
+    actions: { view: ["loan_notifications.view"] },
+  },
   { key: "loan_documents", label: "Loan Documents", group: "Employee Management", description: "Private loan documents", actions: { view: ["loan_documents.view"], upload: ["loan_documents.upload"], approve: ["loan_documents.approve"], delete: ["loan_documents.delete"] } },
   {
     key: "salary_documentation",

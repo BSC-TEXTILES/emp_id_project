@@ -1,4 +1,5 @@
 import type ExcelJS from "exceljs";
+import { sanitizeFormulaInjection } from "../security/file-validator";
 
 /**
  * Monthly EMI register — the BSC Textiles permanent 29-column master layout (A..AC):
@@ -493,8 +494,8 @@ export function addRegisterSheet(
     row.height = 20;
     let total = 0;
     if (data) {
-      row.getCell(COL.empNo).value = data.empNo;
-      row.getCell(COL.name).value = data.name;
+      row.getCell(COL.empNo).value = sanitizeFormulaInjection(data.empNo);
+      row.getCell(COL.name).value = sanitizeFormulaInjection(data.name);
       row.getCell(COL.loanAmt).value = data.loanAmt;
       row.getCell(COL.emiAmt).value = data.emiAmt;
       data.deductions.forEach((val, i) => {
@@ -506,7 +507,7 @@ export function addRegisterSheet(
           total += val;
         }
       });
-      if (data.remarks) row.getCell(COL.remarks).value = data.remarks;
+      if (data.remarks) row.getCell(COL.remarks).value = sanitizeFormulaInjection(data.remarks);
     }
     const prior = data?.priorRecovered ?? 0;
     const balanceVal = data ? total + prior - data.loanAmt : 0;

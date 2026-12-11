@@ -5,31 +5,21 @@ import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 export const GET = handler(async (_req: NextRequest) => {
   const user = await requireApiUser("employee.self_service");
 
-  // Find linked employee
+  // Find linked employee strictly by user.employeeId or user.email (no cross-employee fallback)
   let employee = null;
-  if (user.locationId) {
-    // Check if user has linked employeeId
+  if (user.employeeId) {
+    employee = await db.employee.findUnique({ where: { id: user.employeeId } });
+  } else {
     const userRecord = await db.user.findUnique({
       where: { id: user.id },
       include: { employee: true },
     });
-    employee = userRecord?.employee;
+    employee = userRecord?.employee ?? null;
   }
 
-  if (!employee) {
+  if (!employee && user.email) {
     employee = await db.employee.findFirst({
-      where: {
-        OR: [
-          ...(user.email ? [{ email: user.email }] : []),
-        ],
-      },
-    });
-  }
-
-  // If still not found, find by first employee for demo or fallback
-  if (!employee) {
-    employee = await db.employee.findFirst({
-      orderBy: { id: "asc" },
+      where: { email: user.email },
     });
   }
 

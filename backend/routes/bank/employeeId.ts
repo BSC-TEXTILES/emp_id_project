@@ -50,11 +50,14 @@ export const GET = handler(async (_req: NextRequest, ctx: { params: Promise<Reco
       fullName: employee.fullName,
     },
     bank: bank
-      ? {
-          ...bank,
-          accountNumber: canViewUnmasked ? unmaskedAccount : bank.accountNumberMasked,
-          isMasked: !canViewUnmasked,
-        }
+      ? (() => {
+          const { accountNumberEncrypted: _enc, ...safeBank } = bank;
+          return {
+            ...safeBank,
+            accountNumber: canViewUnmasked ? unmaskedAccount : bank.accountNumberMasked,
+            isMasked: !canViewUnmasked,
+          };
+        })()
       : null,
     documents: employee.documents,
   });
@@ -109,5 +112,6 @@ export const PUT = handler(async (req: NextRequest, ctx: { params: Promise<Recor
     },
   });
 
-  return json(updated);
+  const { accountNumberEncrypted: _enc, ...safeUpdated } = updated;
+  return json(safeUpdated);
 });

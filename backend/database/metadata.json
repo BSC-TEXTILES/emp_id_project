@@ -2766,6 +2766,8 @@
     "fields": [
       "id",
       "batchCode",
+      "batchName",
+      "importType",
       "fileName",
       "storedPath",
       "fileSize",

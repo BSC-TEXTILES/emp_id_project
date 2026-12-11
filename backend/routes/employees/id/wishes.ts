@@ -9,6 +9,7 @@ export const GET = handler(async (req: NextRequest, ctx) => {
   const { id } = await ctx.params;
   const employeeId = Number(id);
   if (!employeeId || isNaN(employeeId)) throw new HttpError(400, "Invalid employee ID");
+  await assertEmployeeIdInScope(user, employeeId);
 
   await ensureDbSynced().catch(() => undefined);
 
@@ -26,6 +27,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const { id } = await ctx.params;
   const employeeId = Number(id);
   if (!employeeId || isNaN(employeeId)) throw new HttpError(400, "Invalid employee ID");
+  await assertEmployeeIdInScope(user, employeeId);
 
   const body = await parseJson(req);
   const message = typeof body.message === "string" ? body.message.trim() : "";

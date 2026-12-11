@@ -229,7 +229,7 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
               <div className="relative h-32 w-28 shrink-0 overflow-hidden rounded-2xl border-2 border-brand-500/40 bg-slate-800 shadow-md">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/api/employees/${employee.id}/photo?t=${Date.now()}`}
+                  src={`/api/employees/${employee.id}/photo?token=${encodeURIComponent(token)}&t=${Date.now()}`}
                   alt={employee.fullName}
                   className="h-full w-full object-cover"
                 />
@@ -364,13 +364,12 @@ export default async function VerifyQrPage({ params }: { params: Promise<{ token
                         <p className="font-semibold text-slate-200 truncate">{cat.name}</p>
                         <p className="text-[9.5px] text-slate-500 truncate">{cat.desc}</p>
                       </div>
-                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-[9.5px] font-bold ${
-                        matchingDoc?.verificationStatus === "VERIFIED"
+                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-[9.5px] font-bold ${matchingDoc?.verificationStatus === "VERIFIED"
                           ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
                           : matchingDoc
-                          ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
-                          : "bg-slate-800 text-slate-400"
-                      }`}>
+                            ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                            : "bg-slate-800 text-slate-400"
+                        }`}>
                         {matchingDoc?.verificationStatus === "VERIFIED" ? "Verified" : matchingDoc ? "Uploaded" : "On File"}
                       </span>
                     </div>

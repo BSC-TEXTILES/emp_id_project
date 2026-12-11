@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { db, ensureDbSynced } from "../../lib/db";
 import { requireApiUser, handler, json, HttpError } from "../../lib/http";
+import { employeeWhereFor } from "../../lib/scope";
 import { parseCsv } from "../../lib/csv-parser";
 import { saveUploadedFile, ALLOWED_IMAGE_TYPES } from "../../lib/storage";
 import { writeAudit } from "../../lib/audit";
@@ -134,7 +135,7 @@ export const POST = handler(async (req: NextRequest) => {
   // Pre-load all existing employees from MySQL
   const requestedCodes = rows.map((r) => r[codeHeader]?.trim()).filter(Boolean);
   const existingEmployees = await db.employee.findMany({
-    where: { employeeCode: { in: requestedCodes } },
+    where: { ...employeeWhereFor(user), employeeCode: { in: requestedCodes } },
     include: {
       department: true,
       section: true,
@@ -284,6 +285,9 @@ export const POST = handler(async (req: NextRequest) => {
     if (locKey && row[locKey]?.trim()) {
       const lMatch = findLoc(row[locKey]);
       if (lMatch && lMatch.id !== employee.locationId) {
+        if (user.locationScoped && !user.scopeLocationIds.includes(lMatch.id)) {
+          throw new HttpError(403, `Forbidden: cannot move employee ${employee.employeeCode} to an out-of-scope location`);
+        }
         changes.push({
           field: "locationId",
           label: "Location",

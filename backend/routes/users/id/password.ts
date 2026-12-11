@@ -14,7 +14,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 
   const target = await db.user.findUnique({ where: { id: userId }, include: { role: { select: { code: true } } } });
   if (!target) throw new HttpError(404, "User not found");
-  assertCanManageUser(actor, target.role.code);
+  await assertCanManageUser(actor, target.role.code, target.locationId);
 
   const passwordHash = await hash(data.password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
   await db.$transaction(async (tx) => {

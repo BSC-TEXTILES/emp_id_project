@@ -260,18 +260,23 @@ export function sanitizeSvg(buffer: Buffer): Buffer {
     throw new HttpError(400, "Invalid SVG file: missing <svg> root element.");
   }
 
+  const normalizedForCheck = raw
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);?/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)));
+
   const forbiddenPatterns: Array<{ pattern: RegExp; reason: string }> = [
-    { pattern: /<script[\s>]/i, reason: "SVG contains forbidden <script> tag." },
-    { pattern: /<foreignObject[\s>]/i, reason: "SVG contains forbidden <foreignObject> tag." },
-    { pattern: /<iframe[\s>]/i, reason: "SVG contains forbidden <iframe> tag." },
-    { pattern: /<object[\s>]/i, reason: "SVG contains forbidden <object> tag." },
-    { pattern: /<embed[\s>]/i, reason: "SVG contains forbidden <embed> tag." },
-    { pattern: /\son[a-z]+\s*=/i, reason: "SVG contains forbidden inline event handler attribute." },
-    { pattern: /(?:href|xlink:href|src)\s*=\s*["']?\s*(?:javascript|vbscript|data:text\/html):/i, reason: "SVG contains forbidden scriptable URI." },
+    { pattern: /<script[\s>/]/i, reason: "SVG contains forbidden <script> tag." },
+    { pattern: /<foreignObject[\s>/]/i, reason: "SVG contains forbidden <foreignObject> tag." },
+    { pattern: /<iframe[\s>/]/i, reason: "SVG contains forbidden <iframe> tag." },
+    { pattern: /<object[\s>/]/i, reason: "SVG contains forbidden <object> tag." },
+    { pattern: /<embed[\s>/]/i, reason: "SVG contains forbidden <embed> tag." },
+    { pattern: /<(?:animate|set|handler|listener)[\s>/]/i, reason: "SVG contains forbidden animation/scriptable element." },
+    { pattern: /[\s/]on[a-z]+\s*=/i, reason: "SVG contains forbidden inline event handler attribute." },
+    { pattern: /(?:href|xlink:href|src|attributeName)\s*=\s*["']?\s*(?:javascript|vbscript|data:text\/html):/i, reason: "SVG contains forbidden scriptable URI." },
   ];
 
   for (const check of forbiddenPatterns) {
-    if (check.pattern.test(raw)) {
+    if (check.pattern.test(raw) || check.pattern.test(normalizedForCheck)) {
       throw new HttpError(400, `Unsafe SVG rejected: ${check.reason}`);
     }
   }

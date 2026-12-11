@@ -42,7 +42,11 @@ export function sanitizeErrorText(raw: string | undefined | null): string {
   if (!raw) return "";
   return String(raw)
     .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, "Bearer [REDACTED]")
+    .replace(/mysql:\/\/[^:\s]+:[^@\s]+@/gi, "mysql://[REDACTED]:[REDACTED]@")
+    .replace(/\b(bsc_session|bsc_access_token|bsc_refresh_token)=[^\s;]+/gi, "$1=[REDACTED]")
     .replace(/(password|passwd|secret|token|jwt|apiKey|private_key|cookie|authorization)["'\s:=]+[^\s,;}"']+/gi, "$1=[REDACTED]")
+    .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, "[AADHAAR_REDACTED]")
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, "[PAN_REDACTED]")
     .slice(0, 4000);
 }
 

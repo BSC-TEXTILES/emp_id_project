@@ -4,6 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { resolveClientIp } from "./client-ip";
 import { rateLimit, rateLimitKey } from "../rate-limit";
 import { HttpError } from "../http";
 
@@ -70,9 +71,9 @@ export const RATE_LIMIT_CONFIGS = {
     statusCode: 429,
   } as RateLimitConfig,
 
-  /** Export: 5 req/min - for large exports */
+  /** Export: 20 req/min - bounds heavy PDF/XLSX generation without blocking normal use */
   export: {
-    limit: 5,
+    limit: 20,
     windowMs: 60_000,
     message: "Too many export requests. Please wait before generating another report.",
     statusCode: 429,
@@ -124,9 +125,7 @@ export function createRateLimiter(config: RateLimitConfig) {
  * Default key generator: IP + path
  */
 function defaultKeyGenerator(request: NextRequest): string {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    ?? request.headers.get("x-real-ip")
-    ?? "unknown";
+  const ip = resolveClientIp(request);
   const path = request.nextUrl.pathname;
   return rateLimitKey("api", ip, path);
 }
@@ -157,6 +156,18 @@ function defaultRateLimitHandler(
 /**
  * Middleware that applies different rate limits based on route
  */
+/**
+ * The Loan Reports screen re-queries its JSON on every filter change, so viewing
+ * it uses the standard limit; only Excel/PDF downloads count as exports.
+ */
+function isLoanReportView(request: NextRequest): boolean {
+  const { pathname, searchParams } = request.nextUrl;
+  if (pathname === "/dashboard/loan-management/reports") return true;
+  if (pathname !== "/api/loan-recovery/reports") return false;
+  const format = searchParams.get("format");
+  return format !== "xlsx" && format !== "pdf";
+}
+
 export async function adaptiveRateLimiter(request: NextRequest): Promise<NextResponse | null> {
   const pathname = request.nextUrl.pathname;
 
@@ -167,8 +178,9 @@ export async function adaptiveRateLimiter(request: NextRequest): Promise<NextRes
     config = RATE_LIMIT_CONFIGS.auth;
   } else if (pathname.includes("/photo") && request.method === "POST") {
     config = RATE_LIMIT_CONFIGS.upload;
-  } else if (pathname.includes("/export") || pathname.includes("/reports")) {
-    config = RATE_LIMIT_CONFIGS.export;
+  } else if ((pathname.includes("/export") || pathname.includes("/reports")) && !isLoanReportView(request)) {
+    // Downloads get their own counter so on-screen report views never use up the export allowance.
+    config = { ...RATE_LIMIT_CONFIGS.export, keyGenerator: (req) => `${defaultKeyGenerator(req)}|export` };
   } else if (["DELETE", "POST", "PUT", "PATCH"].includes(request.method) && pathname.includes("/api/")) {
     config = RATE_LIMIT_CONFIGS.strict;
   } else if (pathname.startsWith("/api/")) {

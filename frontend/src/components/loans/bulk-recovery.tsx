@@ -228,7 +228,7 @@ export function BulkRecovery({ onSaved }: { onSaved: () => void }) {
             <Wallet className="h-5 w-5 text-brand-700" /> Bulk Monthly Recovery
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Record the month's loan recoveries against each employee's live outstanding balance. A transaction reference can
+            Record the month&apos;s loan recoveries against each employee&apos;s live outstanding balance. A transaction reference can
             only be saved once, so re-submitting the same sheet never duplicates a payment.
           </p>
         </div>

@@ -398,6 +398,17 @@ export const PATCH = handler(async (req: NextRequest) => {
 
   const existing = await db.salaryFolder.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, "Folder not found");
+  if (existing.employeeId) await assertEmployeeIdInScope(user, existing.employeeId);
+  if (user.locationScoped) {
+    const allowedLocs = await db.location.findMany({
+      where: { id: { in: user.scopeLocationIds } },
+      select: { code: true },
+    });
+    const allowedCodes = new Set(allowedLocs.map((l) => l.code));
+    if (!existing.locationCode || !allowedCodes.has(existing.locationCode)) {
+      throw new HttpError(403, "Forbidden: folder is outside your location scope");
+    }
+  }
 
   const nextParentId = body.parentId !== undefined ? (body.parentId ? Number(body.parentId) : null) : existing.parentId;
   if (nextParentId === id) throw new HttpError(422, "A folder cannot be moved into itself");
@@ -464,6 +475,17 @@ export const DELETE = handler(async (req: NextRequest) => {
 
   const folder = await db.salaryFolder.findUnique({ where: { id } });
   if (!folder) throw new HttpError(404, "Folder not found");
+  if (folder.employeeId) await assertEmployeeIdInScope(user, folder.employeeId);
+  if (user.locationScoped) {
+    const allowedLocs = await db.location.findMany({
+      where: { id: { in: user.scopeLocationIds } },
+      select: { code: true },
+    });
+    const allowedCodes = new Set(allowedLocs.map((l) => l.code));
+    if (!folder.locationCode || !allowedCodes.has(folder.locationCode)) {
+      throw new HttpError(403, "Forbidden: folder is outside your location scope");
+    }
+  }
 
   const [childCount, docCount] = await Promise.all([
     db.salaryFolder.count({ where: { parentId: id, isArchived: false } }),

@@ -42,12 +42,21 @@ export async function getGoogleAccessToken(creds: ServiceAccountCredentials): Pr
     throw new Error("Service account JSON must contain client_email and private_key");
   }
   const now = Math.floor(Date.now() / 1000);
+  const allowedTokenUris = new Set([
+    "https://oauth2.googleapis.com/token",
+    "https://accounts.google.com/o/oauth2/token",
+  ]);
+  const tokenUri = creds.token_uri?.trim() || "https://oauth2.googleapis.com/token";
+  if (!allowedTokenUris.has(tokenUri)) {
+    throw new Error("Disallowed Google OAuth2 token_uri");
+  }
+
   const header = base64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const payload = base64Url(
     JSON.stringify({
       iss: creds.client_email,
       scope: "https://www.googleapis.com/auth/spreadsheets",
-      aud: creds.token_uri || "https://oauth2.googleapis.com/token",
+      aud: tokenUri,
       iat: now,
       exp: now + 3500,
     }),
@@ -58,7 +67,7 @@ export async function getGoogleAccessToken(creds: ServiceAccountCredentials): Pr
   const signature = base64Url(signer.sign(creds.private_key.replace(/\\n/g, "\n")));
   const jwt = `${signingInput}.${signature}`;
 
-  const res = await fetch(creds.token_uri || "https://oauth2.googleapis.com/token", {
+  const res = await fetch(tokenUri, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({

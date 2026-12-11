@@ -66,12 +66,15 @@ export const PUT = handler(async (req: NextRequest, ctx) => {
   const actor = await requireApiUser("users.manage");
   const { id } = await ctx.params;
   const userId = Number(id);
-  const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: { select: { code: true } } } });
+  const target = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, locationId: true, role: { select: { code: true } } },
+  });
   if (!target) throw new HttpError(404, "User not found");
   if (target.id === actor.id && actor.roleCode !== SUPER_ADMIN) {
     throw new HttpError(403, "You cannot change your own permissions");
   }
-  assertCanManageUser(actor, target.role.code);
+  await assertCanManageUser(actor, target.role.code, target.locationId);
   if (target.role.code === SUPER_ADMIN) throw new HttpError(400, "Super Admin always has full access; individual overrides do not apply");
 
   const body = await parseJson(req);

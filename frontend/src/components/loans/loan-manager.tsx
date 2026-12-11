@@ -100,8 +100,8 @@ const loanFormSchema = z.object({
   tenure: z.number().int().min(1).max(600),
   applicationDate: z.string().min(1, "Required"),
   firstDate: z.string().min(1, "Required"),
-  interestRate: z.number().min(0).max(100).optional().default(0),
-  interestMethod: z.enum(INTEREST_METHODS).optional().default("ZERO_INTEREST"),
+  interestRate: z.number().min(0).max(100),
+  interestMethod: z.enum(INTEREST_METHODS),
   guarantorEmployeeId: z.number().int().positive().optional(),
   guarantorName: z.string().max(120).optional(),
   guarantorMobile: z.string().max(20).optional(),
@@ -159,7 +159,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
 
   // Loan form
   const loanForm = useForm<LoanFormData>({
-    resolver: zodResolver(loanFormSchema) as any,
+    resolver: zodResolver(loanFormSchema),
     defaultValues: {
       category: "PERSONAL",
       purpose: "",
@@ -370,7 +370,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
             <fieldset className="border-t pt-6 space-y-4">
               <legend className="font-semibold text-slate-800">Step 1: Employee Details</legend>
               <FormField
-                control={loanForm.control as any}
+                control={loanForm.control}
                 name="category"
                 render={({ field }) => (
                   <FormItem>
@@ -395,7 +395,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
               <legend className="font-semibold text-slate-800">Step 2: Loan Details</legend>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="category"
                   render={({ field }) => (
                     <FormItem>
@@ -417,7 +417,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="purpose"
                   render={({ field }) => (
                     <FormItem>
@@ -430,7 +430,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="amount"
                   render={({ field }) => (
                     <FormItem>
@@ -443,7 +443,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="tenure"
                   render={({ field }) => (
                     <FormItem>
@@ -456,7 +456,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="interestRate"
                   render={({ field }) => (
                     <FormItem>
@@ -470,7 +470,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="interestMethod"
                   render={({ field }) => (
                     <FormItem>
@@ -585,7 +585,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="applicationDate"
                   render={({ field }) => (
                     <FormItem>
@@ -598,7 +598,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="firstDate"
                   render={({ field }) => (
                     <FormItem>
@@ -618,7 +618,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
               <legend className="font-semibold text-slate-800">Step 3: Guarantor / Surety Details (Optional)</legend>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="guarantorEmployeeId"
                   render={({ field }) => (
                     <FormItem>
@@ -637,7 +637,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="guarantorName"
                   render={({ field }) => (
                     <FormItem>
@@ -650,7 +650,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="guarantorMobile"
                   render={({ field }) => (
                     <FormItem>
@@ -663,7 +663,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="guarantorRelationship"
                   render={({ field }) => (
                     <FormItem>
@@ -676,7 +676,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="guarantorDepartment"
                   render={({ field }) => (
                     <FormItem>
@@ -689,7 +689,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="guarantorDesignation"
                   render={({ field }) => (
                     <FormItem>
@@ -702,7 +702,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="guarantorLocation"
                   render={({ field }) => (
                     <FormItem>
@@ -721,7 +721,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
             <fieldset className="border-t pt-6 space-y-4">
               <legend className="font-semibold text-slate-800">Step 4: Remarks / Notes</legend>
               <FormField
-                control={loanForm.control as any}
+                control={loanForm.control}
                 name="remarks"
                 render={({ field }) => (
                   <FormItem>
@@ -1193,7 +1193,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
             }} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="category"
                   render={({ field }) => (
                     <FormItem>
@@ -1215,7 +1215,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="amount"
                   render={({ field }) => (
                     <FormItem>
@@ -1228,7 +1228,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="tenure"
                   render={({ field }) => (
                     <FormItem>
@@ -1241,7 +1241,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="applicationDate"
                   render={({ field }) => (
                     <FormItem>
@@ -1254,7 +1254,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="firstDate"
                   render={({ field }) => (
                     <FormItem>
@@ -1267,7 +1267,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="interestRate"
                   render={({ field }) => (
                     <FormItem>
@@ -1280,7 +1280,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="interestMethod"
                   render={({ field }) => (
                     <FormItem>
@@ -1302,7 +1302,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="purpose"
                   render={({ field }) => (
                     <FormItem className="sm:col-span-2">
@@ -1315,7 +1315,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   )}
                 />
                 <FormField
-                  control={loanForm.control as any}
+                  control={loanForm.control}
                   name="remarks"
                   render={({ field }) => (
                     <FormItem className="sm:col-span-2">

@@ -1,40 +1,47 @@
 import { NextRequest } from "next/server";
-import { handler, json } from "../../lib/http";
+import { handler, json, HttpError, clientIp } from "../../lib/http";
 import { getSessionUser } from "../../lib/auth";
+import { rateLimit, rateLimitKey } from "../../lib/rate-limit";
 import { recordError, recordPerformanceMetric, type ErrorCategory, type ErrorSeverity } from "../../lib/error-tracker";
 
 export const POST = handler(async (req: NextRequest) => {
+  const ip = clientIp(req);
+  const rl = rateLimit(rateLimitKey("err-report", ip), 40, 60_000);
+  if (!rl.ok) {
+    throw new HttpError(429, "Too many error reports");
+  }
+
   const user = await getSessionUser().catch(() => null);
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
-  if (body.metricType && typeof body.durationMs === "number") {
+  if (body.metricType && typeof body.durationMs === "number" && Number.isFinite(body.durationMs)) {
     await recordPerformanceMetric({
-      metricType: (String(body.metricType) as "PAGE_LOAD" | "IMAGE_LOAD" | "API") || "PAGE_LOAD",
-      moduleName: String(body.moduleName ?? "frontend"),
-      routeOrEndpoint: String(body.routePath ?? "/"),
-      durationMs: Number(body.durationMs),
+      metricType: (String(body.metricType).slice(0, 30) as "PAGE_LOAD" | "IMAGE_LOAD" | "API") || "PAGE_LOAD",
+      moduleName: String(body.moduleName ?? "frontend").slice(0, 80),
+      routeOrEndpoint: String(body.routePath ?? "/").slice(0, 255),
+      durationMs: Math.max(0, Math.min(Number(body.durationMs), 600_000)),
       locationId: user?.locationId ?? null,
     });
     return json({ ok: true });
   }
 
-  const message = String(body.message ?? "").trim();
+  const message = String(body.message ?? "").trim().slice(0, 2000);
   if (!message) return json({ ok: false }, { status: 400 });
 
   await recordError({
-    title: body.title ? String(body.title) : undefined,
+    title: body.title ? String(body.title).slice(0, 200) : undefined,
     message,
-    category: body.category ? (String(body.category).toUpperCase() as ErrorCategory) : "FRONTEND",
-    severity: body.severity ? (String(body.severity).toUpperCase() as ErrorSeverity) : undefined,
-    moduleName: body.moduleName ? String(body.moduleName) : undefined,
-    routePath: body.routePath ? String(body.routePath) : undefined,
-    apiEndpoint: body.apiEndpoint ? String(body.apiEndpoint) : undefined,
-    fileName: body.fileName ? String(body.fileName) : undefined,
-    lineNumber: typeof body.lineNumber === "number" ? body.lineNumber : undefined,
-    stackTrace: body.stackTrace ? String(body.stackTrace) : undefined,
+    category: body.category ? (String(body.category).toUpperCase().slice(0, 40) as ErrorCategory) : "FRONTEND",
+    severity: body.severity ? (String(body.severity).toUpperCase().slice(0, 20) as ErrorSeverity) : undefined,
+    moduleName: body.moduleName ? String(body.moduleName).slice(0, 80) : undefined,
+    routePath: body.routePath ? String(body.routePath).slice(0, 255) : undefined,
+    apiEndpoint: body.apiEndpoint ? String(body.apiEndpoint).slice(0, 255) : undefined,
+    fileName: body.fileName ? String(body.fileName).slice(0, 255) : undefined,
+    lineNumber: typeof body.lineNumber === "number" && Number.isFinite(body.lineNumber) ? body.lineNumber : undefined,
+    stackTrace: body.stackTrace ? String(body.stackTrace).slice(0, 4000) : undefined,
     userId: user?.id ?? null,
     locationId: user?.locationId ?? null,
-    browserInfo: req.headers.get("user-agent") ?? undefined,
+    browserInfo: req.headers.get("user-agent")?.slice(0, 255) ?? undefined,
   });
 
   return json({ ok: true });

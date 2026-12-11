@@ -1,4 +1,5 @@
 import { databaseUnavailable } from "./database-errors";
+import { resolveClientIp } from "./security/client-ip";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { ZodError } from "zod";
@@ -43,7 +44,8 @@ function assertSameOrigin(req: NextRequest) {
   } catch {
     throw new HttpError(403, "Invalid origin");
   }
-  const targetHost = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  const trustProxy = process.env.TRUST_PROXY === "true";
+  const targetHost = (trustProxy ? req.headers.get("x-forwarded-host") : null) ?? req.headers.get("host");
   if (!targetHost || originHost !== targetHost) {
     throw new HttpError(403, "Cross-origin request blocked");
   }
@@ -167,9 +169,5 @@ export async function parseJson(req: NextRequest): Promise<Record<string, unknow
 }
 
 export function clientIp(req: NextRequest): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    req.headers.get("x-real-ip") ??
-    "unknown"
-  );
+  return resolveClientIp(req);
 }

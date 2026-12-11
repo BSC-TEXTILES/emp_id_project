@@ -42,7 +42,7 @@ export const GET = handler(async () => {
 
 /** Shared by create and update: applies grants and the member list. */
 export async function applyTeamDetails(
-  actor: { id: number; roleCode: string; grants: string[] },
+  actor: { id: number; roleCode: string; grants: string[]; locationScoped?: boolean; scopeLocationIds?: number[] },
   teamId: number,
   body: Record<string, unknown>,
 ) {
@@ -64,6 +64,16 @@ export async function applyTeamDetails(
       throw new HttpError(422, "Members must be a list of user IDs");
     }
     const ids = body.memberIds as number[];
+    if (actor.locationScoped && ids.length > 0) {
+      const targetUsers = await db.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, locationId: true },
+      });
+      const outOfScope = targetUsers.some((u) => !u.locationId || !(actor.scopeLocationIds ?? []).includes(u.locationId));
+      if (outOfScope) {
+        throw new HttpError(403, "Cannot assign users from outside your location scope");
+      }
+    }
     const current = (await db.user.findMany({ where: { teamId }, select: { id: true } })).map((u) => u.id);
     result.joined = ids.filter((id) => !current.includes(id));
     result.left = current.filter((id) => !ids.includes(id));

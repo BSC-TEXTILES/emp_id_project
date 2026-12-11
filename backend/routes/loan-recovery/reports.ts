@@ -1,0 +1,36 @@
+import { handler, json, requireApiUser, HttpError } from "../../lib/http";
+import { can } from "../../lib/auth";
+import { xlsxResponse } from "../../lib/exports/xlsx";
+import { buildReport, REPORT_TYPES, reportRowsForScreen, reportToPdf, reportToXlsx, type ReportType } from "../../lib/loans/recovery/reports";
+import { writeLoanAudit } from "../../lib/loans/recovery/common";
+import { PERM, intParam, ip, portfolioFilters } from "./_shared";
+
+const STATUSES = ["ACTIVE", "CLOSED", "OVERDUE", "PARTIAL", "DUE_TODAY", "DUE_SOON", "UPCOMING", "NOT_STARTED"];
+
+export const GET = handler(async (req) => {
+  const user = await requireApiUser(PERM.view);
+  const sp = req.nextUrl.searchParams;
+  const type = (sp.get("type") ?? "EMPLOYEE") as ReportType;
+  if (!(type in REPORT_TYPES)) throw new HttpError(422, "Unknown report type");
+  const status = sp.get("status");
+  const filters = {
+    ...portfolioFilters(req, user),
+    year: intParam(req, "year", { min: 2000, max: 2100 }),
+    month: intParam(req, "month", { min: 1, max: 12 }),
+    status: status && STATUSES.includes(status) ? status : null,
+  };
+  const report = await buildReport(user, type, filters);
+  const format = sp.get("format") ?? "json";
+  if (format === "json") return json(reportRowsForScreen(report));
+  if (!can(user, PERM.export)) throw new HttpError(403, "You do not have permission to export loan reports");
+  await writeLoanAudit({ actor: user, action: "REPORT_EXPORTED", entityType: "loan_report", ip: ip(req), details: { type, format, filters } });
+  const name = `${report.title.replace(/[^A-Za-z0-9]+/g, "-")}-${new Date().toISOString().slice(0, 10)}`;
+  if (format === "xlsx") return xlsxResponse(await reportToXlsx(report), `${name}.xlsx`);
+  if (format === "pdf") {
+    const pdf = await reportToPdf(report);
+    return new Response(new Uint8Array(pdf), {
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}.pdf"`, "Cache-Control": "no-store" },
+    });
+  }
+  throw new HttpError(422, "Unknown format");
+});

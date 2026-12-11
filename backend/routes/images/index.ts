@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "../../lib/db";
 import { handler, requireApiUser, json, HttpError, clientIp } from "../../lib/http";
 import { writeAudit } from "../../lib/audit";
+import { assertEmployeeIdInScope } from "../../lib/scope";
 import { broadcast } from "../../lib/realtime";
 import { tryReadLocal, deleteStoredFile } from "../../lib/storage";
 import {
@@ -124,6 +125,9 @@ export const GET = handler(async (req: NextRequest) => {
     if (!canViewImages(user, row.moduleName, row.recordId)) {
       throw new HttpError(403, "Forbidden");
     }
+    if (row.moduleName === "employees" && /^\d+$/.test(row.recordId)) {
+      await assertEmployeeIdInScope(user, Number(row.recordId));
+    }
 
     let targetPath = row.originalPath;
     let contentType = row.mimeType;
@@ -188,6 +192,9 @@ export const GET = handler(async (req: NextRequest) => {
   } else if (!canViewImages(user, moduleName, recordId)) {
     throw new HttpError(403, "Forbidden");
   }
+  if (moduleName === "employees" && /^\d+$/.test(recordId)) {
+    await assertEmployeeIdInScope(user, Number(recordId));
+  }
 
   const where: Record<string, unknown> = { isArchived: false };
   if (moduleName) where.moduleName = moduleName;
@@ -228,6 +235,9 @@ export const POST = handler(async (req: NextRequest) => {
   }
   if (!canUploadOrManageImages(user, moduleName, recordId)) {
     throw new HttpError(403, "You do not have permission to upload images here");
+  }
+  if (moduleName === "employees" && /^\d+$/.test(recordId)) {
+    await assertEmployeeIdInScope(user, Number(recordId));
   }
 
   const fileEntries = formData.getAll("files").concat(formData.getAll("file"));
@@ -338,6 +348,9 @@ export const PATCH = handler(async (req: NextRequest) => {
   if (!canUploadOrManageImages(user, row.moduleName, row.recordId)) {
     throw new HttpError(403, "Forbidden");
   }
+  if (row.moduleName === "employees" && /^\d+$/.test(row.recordId)) {
+    await assertEmployeeIdInScope(user, Number(row.recordId));
+  }
 
   if (body.restoreVersionId) {
     await db.universalImage.updateMany({
@@ -379,6 +392,9 @@ export const DELETE = handler(async (req: NextRequest) => {
   }
   if (!canUploadOrManageImages(user, row.moduleName, row.recordId)) {
     throw new HttpError(403, "Forbidden");
+  }
+  if (row.moduleName === "employees" && /^\d+$/.test(row.recordId)) {
+    await assertEmployeeIdInScope(user, Number(row.recordId));
   }
 
   if (hard && ["SUPER_ADMIN", "HR_ADMIN"].includes(user.roleCode)) {

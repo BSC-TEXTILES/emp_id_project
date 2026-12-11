@@ -117,7 +117,7 @@ export const PUT = handler(async (req: NextRequest, ctx) => {
     select: { id: true, name: true, locationId: true, employeeId: true, role: { select: { code: true } } },
   });
   if (!target) throw new HttpError(404, "User not found");
-  assertCanManageUser(actor, target.role.code);
+  await assertCanManageUser(actor, target.role.code, target.locationId);
   if (target.role.code === "SUPER_ADMIN") throw new HttpError(400, "Super Admin always has access to all records");
 
   const body = bodySchema.parse(await parseJson(req));

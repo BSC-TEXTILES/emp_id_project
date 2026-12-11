@@ -24,7 +24,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const actor = await requireApiUser("users.manage");
   const { id } = await ctx.params;
   const target = await loadTarget(id);
-  assertCanManageUser(actor, target.role.code);
+  await assertCanManageUser(actor, target.role.code, target.locationId);
 
   const body = await parseJson(req);
   const data = userUpdateSchema.parse(body);
@@ -41,6 +41,11 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     throw new HttpError(400, "You cannot change your own role or deactivate your own account");
   }
   if (roleChanging) await assertCanAssignRole(actor, data.roleId!);
+  if (actor.locationScoped && data.locationId !== undefined) {
+    if (!data.locationId || !actor.scopeLocationIds.includes(data.locationId)) {
+      throw new HttpError(403, "You can only assign users to your own locations");
+    }
+  }
   if ((roleChanging || deactivating) && target.role.code === SUPER_ADMIN) await assertNotLastSuperAdmin(target.id);
 
   const teamId = has("teamId") ? optionalId(body.teamId) : undefined;
@@ -89,7 +94,7 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   const { id } = await ctx.params;
   const target = await loadTarget(id);
   if (target.id === actor.id) throw new HttpError(400, "You cannot deactivate your own account");
-  assertCanManageUser(actor, target.role.code);
+  await assertCanManageUser(actor, target.role.code, target.locationId);
   await assertNotLastSuperAdmin(target.id);
 
   // Deactivate rather than delete so audit history keeps its author.
@@ -116,7 +121,7 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const actor = await requireApiUser("users.manage");
   const { id } = await ctx.params;
   const target = await loadTarget(id);
-  assertCanManageUser(actor, target.role.code);
+  await assertCanManageUser(actor, target.role.code, target.locationId);
   await db.user.update({ where: { id: target.id }, data: { status: "ACTIVE", failedLoginCount: 0, lockedUntil: null } });
   await writeAudit({
     actorId: actor.id,

@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { db } from "../../lib/db";
 import { handler, requireApiUser, json, HttpError, clientIp } from "../../lib/http";
 import { assertEmployeeIdInScope, employeeWhereFor } from "../../lib/scope";
-import { STORAGE_ROOT, tryReadLocal, ALLOWED_DOC_TYPES } from "../../lib/storage";
+import { tryReadLocal, saveUploadedFile, ALLOWED_DOC_TYPES } from "../../lib/storage";
 import { writeAudit } from "../../lib/audit";
 import { broadcast } from "../../lib/realtime";
 import { financialYearForMonth } from "../../lib/salary-docs/calculations";
@@ -24,6 +24,13 @@ export const GET = handler(async (req: NextRequest) => {
 
   // 1. Version history for a document group
   if (sp.get("history") === "1" && sp.get("versionGroupId")) {
+    if (
+      user.roleCode !== "SUPER_ADMIN" &&
+      !user.permissions.includes("salary_docs.view") &&
+      !user.permissions.includes("employees.view")
+    ) {
+      throw new HttpError(403, "Forbidden");
+    }
     const versionGroupId = sp.get("versionGroupId")!;
     const versions = await db.salaryDocument.findMany({
       where: { versionGroupId, employee: employeeWhereFor(user) },
@@ -34,6 +41,13 @@ export const GET = handler(async (req: NextRequest) => {
 
   // 2. Download all documents in a folder as ZIP
   if (sp.get("zip") === "1" && sp.get("folderId")) {
+    if (
+      user.roleCode !== "SUPER_ADMIN" &&
+      !user.permissions.includes("salary_docs.view") &&
+      !user.permissions.includes("employees.view")
+    ) {
+      throw new HttpError(403, "Forbidden");
+    }
     const folderId = Number(sp.get("folderId"));
     if (!Number.isInteger(folderId) || folderId < 1) throw new HttpError(422, "Valid folderId is required");
     const folder = await db.salaryFolder.findUnique({ where: { id: folderId } });
@@ -116,6 +130,8 @@ export const GET = handler(async (req: NextRequest) => {
     headers: {
       "Content-Type": doc.mimeType || "application/octet-stream",
       "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${encodeURIComponent(doc.fileName)}"`,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; object-src 'self'; style-src 'unsafe-inline'",
       "Cache-Control": "no-store",
     },
   });
@@ -186,6 +202,7 @@ export const POST = handler(async (req: NextRequest) => {
     if (replaceDocumentId && i === 0) {
       const prev = await db.salaryDocument.findUnique({ where: { id: replaceDocumentId } });
       if (!prev) throw new HttpError(404, "Document to replace not found");
+      await assertEmployeeIdInScope(user, prev.employeeId);
       versionGroupId = prev.versionGroupId || crypto.randomUUID();
       version = (prev.version ?? 1) + 1;
       targetFolderId = targetFolderId ?? prev.folderId;
@@ -197,14 +214,12 @@ export const POST = handler(async (req: NextRequest) => {
 
     const title = String(mapEntry.title ?? form.get("title") ?? file.name).trim().slice(0, 200);
     const entryDocType = String(mapEntry.docType ?? docType).toUpperCase();
-    const ext = path.extname(file.name) || ".pdf";
-    const relDir = `salary-docs/${employee.id}`;
-    const fileNameSafe = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
-    const relPath = `${relDir}/${fileNameSafe}`;
-    const absDir = path.join(STORAGE_ROOT, "salary-docs", String(employee.id));
-    await fs.mkdir(absDir, { recursive: true });
-    const buffer = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(path.join(absDir, fileNameSafe), buffer);
+    const stored = await saveUploadedFile(file, {
+      folder: `salary-docs/${employee.id}`,
+      allowed: ALLOWED_DOC_TYPES,
+      maxBytes: 15 * 1024 * 1024,
+    });
+    const relPath = stored.relativePath;
 
     const doc = await db.salaryDocument.create({
       data: {
@@ -222,8 +237,8 @@ export const POST = handler(async (req: NextRequest) => {
         description,
         fileName: file.name.slice(0, 255),
         filePath: relPath,
-        mimeType: file.type || "application/pdf",
-        fileSize: file.size,
+        mimeType: stored.mimeType,
+        fileSize: stored.size,
         notes,
         uploadedById: user.id,
       },

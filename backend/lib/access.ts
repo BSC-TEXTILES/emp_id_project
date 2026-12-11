@@ -89,12 +89,34 @@ export async function assertNotLastSuperAdmin(userId: number) {
 
 export { ALL_GRANTS };
 
-type Actor = { id: number; roleCode: string; grants: Grant[] };
+type Actor = { id: number; roleCode: string; grants: Grant[]; locationScoped?: boolean; scopeLocationIds?: number[] };
 
-/** Only a Super Admin may change, reset or deactivate a Super Admin account. */
-export function assertCanManageUser(actor: Actor, targetRoleCode: string) {
+/**
+ * Guards every change to another user account:
+ * - only a Super Admin may change, reset or deactivate a Super Admin account;
+ * - a location-scoped administrator may only manage users in their own locations;
+ * - nobody may manage a user whose role carries access they do not hold
+ *   themselves (no role-tier escalation, e.g. resetting a higher admin's password).
+ */
+export async function assertCanManageUser(actor: Actor, targetRoleCode: string, targetLocationId?: number | null) {
   if (targetRoleCode === SUPER_ADMIN && actor.roleCode !== SUPER_ADMIN) {
     throw new HttpError(403, "Only a Super Admin can change a Super Admin account");
+  }
+  if (actor.locationScoped && targetLocationId !== undefined) {
+    if (!targetLocationId || !(actor.scopeLocationIds ?? []).includes(targetLocationId)) {
+      throw new HttpError(403, "Forbidden: user is outside your assigned location scope");
+    }
+  }
+  if (actor.roleCode === SUPER_ADMIN) return;
+  const role = await db.role.findUnique({
+    where: { code: targetRoleCode },
+    select: { moduleAccess: { select: { grant: true } } },
+  });
+  const held = new Set(actor.grants);
+  const roleGrants: Grant[] = (role?.moduleAccess ?? []).map((m: any) => m.grant as Grant);
+  const missing = roleGrants.filter((g) => !held.has(g));
+  if (missing.length) {
+    throw new HttpError(403, "You cannot manage a user whose role has more access than your own");
   }
 }
 

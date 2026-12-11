@@ -1,11 +1,16 @@
 import { NextRequest } from "next/server";
 import { db } from "../../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../../lib/http";
+import { assertEmployeeIdInScope } from "../../../lib/scope";
+import { requireSection } from "../../../lib/section-guard";
 
 export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
   const user = await requireApiUser("bank.manage");
+  requireSection(user, "salary", "edit");
   const params = await ctx.params;
   const employeeId = Number(params.employeeId);
+  if (!employeeId || isNaN(employeeId)) throw new HttpError(400, "Invalid employee ID");
+  await assertEmployeeIdInScope(user, employeeId);
 
   const body = (await req.json()) as any;
   const { status, remarks } = body;
@@ -27,5 +32,6 @@ export const PATCH = handler(async (req: NextRequest, ctx: { params: Promise<Rec
     },
   });
 
-  return json(updated);
+  const { accountNumberEncrypted: _enc, ...safeUpdated } = updated;
+  return json(safeUpdated);
 });

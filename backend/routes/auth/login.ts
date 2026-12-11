@@ -29,9 +29,12 @@ export const POST = handler(async (req: NextRequest) => {
 
   const identifier = email.trim().toLowerCase();
   const limitKey = rateLimitKey("login", ip, identifier);
+  const idLimitKey = rateLimitKey("login-id", identifier);
   const limit = rateLimit(limitKey, 12, 15 * 60_000);
-  if (!limit.ok) {
-    throw new HttpError(429, `Too many attempts. Try again in ${limit.retryAfter} seconds.`);
+  const idLimit = rateLimit(idLimitKey, 20, 15 * 60_000);
+  if (!limit.ok || !idLimit.ok) {
+    const retryAfter = Math.max(limit.retryAfter ?? 0, idLimit.retryAfter ?? 0);
+    throw new HttpError(429, `Too many attempts. Try again in ${retryAfter} seconds.`);
   }
 
   try {
@@ -40,7 +43,10 @@ export const POST = handler(async (req: NextRequest) => {
     // Only wrong credentials (401) and inactive accounts (403) count against the
     // limit; a database outage (503/500) must not lock users out once it is fixed.
     const status = error instanceof HttpError ? error.status : 500;
-    if (status !== 401 && status !== 403) rateLimitRefund(limitKey);
+    if (status !== 401 && status !== 403) {
+      rateLimitRefund(limitKey);
+      rateLimitRefund(idLimitKey);
+    }
     throw error;
   }
 });

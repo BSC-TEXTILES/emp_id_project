@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db, ensureDbSynced } from "./db";
 import { randomToken, sha256 } from "./crypto";
+import { resolveClientIp } from "./security/client-ip";
 import { grantsToPermissionKeys, resolveGrants, type Grant } from "./modules";
 import { resolveDataScope, type DataScope } from "./data-scope";
 
@@ -53,7 +54,7 @@ export type SessionUser = {
 async function clientMeta() {
   const h = await headers();
   return {
-    ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? null,
+    ip: ((ipValue) => (ipValue === "unknown" ? null : ipValue))(resolveClientIp({ headers: h })),
     userAgent: h.get("user-agent")?.slice(0, 250) ?? null,
   };
 }
@@ -118,7 +119,7 @@ export async function createSession(userId: number): Promise<string> {
   // Rotated Refresh Token Cookie (Strictly HttpOnly, Secure)
   store.set(REFRESH_TOKEN_COOKIE, rawRefreshToken, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "strict",
     secure: isProd,
     path: "/",
     maxAge: REFRESH_TOKEN_TTL_SEC,

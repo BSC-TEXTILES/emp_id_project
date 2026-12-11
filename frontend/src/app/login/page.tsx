@@ -20,6 +20,7 @@ async function verifiedDemoAccounts(accounts: DemoAccount[]): Promise<DemoAccoun
   if (process.env.SHOW_DEMO_LOGIN !== "true") return [];
   const checked = await Promise.all(
     accounts.map(async (account) => {
+      if (!account.password) return null;
       try {
         const user = await db.user.findFirst({
           where: { email: account.email },
@@ -50,13 +51,13 @@ export default async function LoginPage() {
       role: t("login.roleSuperAdmin"),
       access: t("login.demoSuperAdminAccess"),
       email: process.env.SEED_ADMIN_EMAIL ?? "admin@bsctextiles.com",
-      password: process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345",
+      password: process.env.SEED_ADMIN_PASSWORD ?? "",
     },
     {
       role: t("login.roleHrAdmin"),
       access: t("login.demoHrAdminAccess"),
       email: process.env.SEED_HR_EMAIL ?? "hr@bsctextiles.com",
-      password: process.env.SEED_HR_PASSWORD ?? "HrAdmin@12345",
+      password: process.env.SEED_HR_PASSWORD ?? "",
     },
   ];
   const demoAccounts = await verifiedDemoAccounts(candidates);

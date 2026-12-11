@@ -1,8 +1,16 @@
 import { NextRequest } from "next/server";
 import { db } from "../../lib/db";
-import { handler, json, HttpError } from "../../lib/http";
+import { handler, json, HttpError, clientIp } from "../../lib/http";
+import { getSessionUser } from "../../lib/auth";
+import { rateLimit, rateLimitKey } from "../../lib/rate-limit";
 
 export const GET = handler(async (req: NextRequest) => {
+  const ip = clientIp(req);
+  const rl = rateLimit(rateLimitKey("check-id", ip), 30, 60_000);
+  if (!rl.ok) {
+    throw new HttpError(429, "Too many requests. Please wait a moment and try again.");
+  }
+
   const code = req.nextUrl.searchParams.get("code")?.trim().toUpperCase();
   const excludeId = req.nextUrl.searchParams.get("excludeId");
 
@@ -18,6 +26,8 @@ export const GET = handler(async (req: NextRequest) => {
     });
   }
 
+  const sessionUser = await getSessionUser().catch(() => null);
+
   const [existingEmployee, existingRegistration] = await Promise.all([
     db.employee.findUnique({
       where: { employeeCode: code },
@@ -28,7 +38,7 @@ export const GET = handler(async (req: NextRequest) => {
         requestedEmployeeCode: code,
         statusCode: { in: ["PENDING", "CORRECTION_REQUESTED"] },
       },
-      select: { id: true, fullName: true, referenceNo: true },
+      select: { id: true, referenceNo: true },
     }),
   ]);
 
@@ -36,7 +46,9 @@ export const GET = handler(async (req: NextRequest) => {
     return json({
       available: false,
       code,
-      message: `Employee ID ${code} is already assigned to ${existingEmployee.fullName}`,
+      message: sessionUser
+        ? `Employee ID ${code} is already assigned to ${existingEmployee.fullName}`
+        : `Employee ID ${code} is already assigned`,
     });
   }
 
@@ -44,7 +56,9 @@ export const GET = handler(async (req: NextRequest) => {
     return json({
       available: false,
       code,
-      message: `Employee ID ${code} is already reserved in pending registration (${existingRegistration.referenceNo})`,
+      message: sessionUser
+        ? `Employee ID ${code} is already reserved in pending registration (${existingRegistration.referenceNo})`
+        : `Employee ID ${code} is already reserved in a pending registration`,
     });
   }
 

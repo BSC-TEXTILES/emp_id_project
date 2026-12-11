@@ -59,6 +59,11 @@ export const POST = handler(async (req: NextRequest) => {
   const role = await db.role.findUnique({ where: { id: data.roleId } });
   if (!role) throw new HttpError(422, "Select a valid role");
   await assertCanAssignRole(actor, data.roleId);
+  if (actor.locationScoped) {
+    if (!data.locationId || !actor.scopeLocationIds.includes(data.locationId)) {
+      throw new HttpError(403, "You can only create users within your assigned locations");
+    }
+  }
   if (teamId) await assertCanAssignTeam(actor, teamId);
   if (actor.roleCode !== "SUPER_ADMIN") assertCanDelegate(actor.grants, grants);
 

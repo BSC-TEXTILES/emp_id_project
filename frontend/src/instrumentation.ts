@@ -12,3 +12,9 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
     stack: errObj.stack,
   });
 };
+
+export async function register() {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    await import("./instrumentation-node");
+  }
+}

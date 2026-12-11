@@ -36,6 +36,14 @@ import {
   FileUp,
   Receipt,
   Bug,
+  Gauge,
+  HandCoins,
+  CalendarClock,
+  AlarmClock,
+  FileBarChart,
+  BellRing,
+  SlidersHorizontal,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChangePasswordDialog } from "./change-password";
@@ -45,13 +53,23 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { RealtimeListener } from "@/components/realtime/realtime-listener";
 import { SidebarSearch } from "./sidebar-search";
 
-type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string; alternatePermission?: string };
+type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string; alternatePermission?: string; group?: "loans" };
+
+const LOAN_GROUP_KEY = "bsc_nav_loans_open";
 
 const NAV: NavItem[] = [
-  { labelKey: "nav.loanDocuments", href: "/dashboard/loan-documents", icon: FolderOpen, permission: "loan_documents.view", alternatePermission: "employee.self_service" },
-  { labelKey: "nav.loans", href: "/dashboard/loans", icon: Landmark, permission: "loans.view", alternatePermission: "employee.self_service" },
-  { labelKey: "nav.loanImport", href: "/dashboard/loans/import", icon: FileUp, permission: "loans.repay" },
   { labelKey: "nav.dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
+  { labelKey: "nav.loanDashboard", href: "/dashboard/loan-management", icon: Gauge, permission: "loan_recovery.view", group: "loans" },
+  { labelKey: "nav.loanRecords", href: "/dashboard/loans", icon: Landmark, permission: "loans.view", alternatePermission: "employee.self_service", group: "loans" },
+  { labelKey: "nav.loanRecovery", href: "/dashboard/loan-management/recovery", icon: HandCoins, permission: "loan_recovery.view", group: "loans" },
+  { labelKey: "nav.loanMonthlyImport", href: "/dashboard/loan-management/import", icon: FileUp, permission: "loan_recovery.view", group: "loans" },
+  { labelKey: "nav.loanDue", href: "/dashboard/loan-management/due", icon: CalendarClock, permission: "loan_recovery.view", group: "loans" },
+  { labelKey: "nav.loanOverdue", href: "/dashboard/loan-management/overdue", icon: AlarmClock, permission: "loan_recovery.view", group: "loans" },
+  { labelKey: "nav.loanReports", href: "/dashboard/loan-management/reports", icon: FileBarChart, permission: "loan_recovery.view", group: "loans" },
+  { labelKey: "nav.loanNotifications", href: "/dashboard/loan-management/notifications", icon: BellRing, permission: "loan_notifications.view", group: "loans" },
+  { labelKey: "nav.loanSettings", href: "/dashboard/loan-management/settings", icon: SlidersHorizontal, permission: "loan_recovery.view", group: "loans" },
+  { labelKey: "nav.loanImport", href: "/dashboard/loans/import", icon: FileSpreadsheet, permission: "loans.repay", group: "loans" },
+  { labelKey: "nav.loanDocuments", href: "/dashboard/loan-documents", icon: FolderOpen, permission: "loan_documents.view", alternatePermission: "employee.self_service", group: "loans" },
   { labelKey: "nav.registration", href: "/dashboard/registrations/new", icon: UserPlus, permission: "registrations.create" },
   { labelKey: "nav.pendingRegistrations", href: "/dashboard/registrations", icon: ClipboardList, permission: "registrations.view" },
   { labelKey: "nav.rejectedRecords", href: "/dashboard/rejected-records", icon: UserX, permission: "registrations.view" },
@@ -120,9 +138,36 @@ export function Shell({
 
   const items = NAV.filter((item) => !item.permission || user.permissions.includes(item.permission) || (!!item.alternatePermission && user.permissions.includes(item.alternatePermission)));
 
+  // The most specific matching link is active (e.g. /dashboard/loans/import, not /dashboard/loans too).
+  const activeHref = items
+    .map((item) => item.href)
+    .filter((href) => (href === "/dashboard" ? pathname === "/dashboard" : pathname === href || pathname.startsWith(href + "/")))
+    .sort((a, b) => b.length - a.length)[0];
+
   function isActive(href: string) {
-    if (href === "/dashboard") return pathname === "/dashboard";
-    return pathname === href || pathname.startsWith(href + "/");
+    return href === activeHref;
+  }
+
+  const loanItems = items.filter((item) => item.group === "loans");
+  const loanActive = loanItems.some((item) => isActive(item.href));
+  const [loansOpen, setLoansOpen] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(LOAN_GROUP_KEY) === "false") setLoansOpen(false);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+  function toggleLoans() {
+    setLoansOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(LOAN_GROUP_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
   }
 
   async function logout() {
@@ -133,6 +178,29 @@ export function Shell({
     router.replace("/login");
     router.refresh();
   }
+
+  const renderLink = (item: NavItem, isCollapsed: boolean) => {
+    const active = isActive(item.href);
+    const label = t(item.labelKey);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        prefetch={false}
+        title={isCollapsed ? label : undefined}
+        aria-current={active ? "page" : undefined}
+        onClick={() => setMobileOpen(false)}
+        className={cn(
+          "flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
+          isCollapsed ? "justify-center px-2" : "gap-3 px-3",
+          active ? "bg-brand-50 text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+        )}
+      >
+        <item.icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-brand-700" : "text-slate-400")} />
+        {!isCollapsed ? <span className="truncate">{label}</span> : null}
+      </Link>
+    );
+  };
 
   const renderSidebar = (isMobile = false) => {
     const isCollapsed = !isMobile && collapsed;
@@ -182,25 +250,39 @@ export function Shell({
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
         {items.map((item) => {
-          const active = isActive(item.href);
-          const label = t(item.labelKey);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              prefetch={false}
-              title={isCollapsed ? label : undefined}
-              onClick={() => setMobileOpen(false)}
-              className={cn(
-                "flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
-                isCollapsed ? "justify-center px-2" : "gap-3 px-3",
-                active ? "bg-brand-50 text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
-              )}
-            >
-              <item.icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-brand-700" : "text-slate-400")} />
-              {!isCollapsed ? <span className="truncate">{label}</span> : null}
-            </Link>
-          );
+          if (item.group === "loans") {
+            // The loan group renders once, at the position of its first item.
+            if (item !== loanItems[0]) return null;
+            const open = loansOpen || loanActive || isCollapsed;
+            return (
+              <div key="group-loans" className="py-0.5">
+                {!isCollapsed ? (
+                  <button
+                    type="button"
+                    onClick={toggleLoans}
+                    aria-expanded={open}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
+                      loanActive ? "text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                    )}
+                  >
+                    <Wallet className={cn("h-[18px] w-[18px] shrink-0", loanActive ? "text-brand-700" : "text-slate-400")} />
+                    <span className="flex-1 truncate">{t("nav.loanManagement")}</span>
+                    <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open ? "rotate-0" : "-rotate-90")} />
+                  </button>
+                ) : (
+                  <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden />
+                )}
+                {open ? (
+                  <div className={cn("space-y-0.5", !isCollapsed && "ml-4 border-l border-slate-200 pl-2")}>
+                    {loanItems.map((loanItem) => renderLink(loanItem, isCollapsed))}
+                  </div>
+                ) : null}
+                {isCollapsed ? <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden /> : null}
+              </div>
+            );
+          }
+          return renderLink(item, isCollapsed);
         })}
       </nav>
       <div className="border-t border-slate-200 px-3 py-3">
