@@ -310,17 +310,18 @@ export async function applyRecovery(state: LoanState, input: RecoveryInput, conn
         conn,
       );
     }
+    const importKey = input.source === "EXCEL_IMPORT" ? `${state.id}-${input.period.year}-${input.period.month}` : null;
     const rec = await execute(
       `INSERT INTO loan_recovery_records
          (loanId, employeeId, periodYear, periodMonth, scheduledAmount, arrearsBefore, principalRecovered, interestRecovered,
           totalRecovered, shortfall, advanceAmount, principalOutstandingAfter, outstandingAfter, status, allocation, source,
-          importId, importRowId, repaymentId, recoveryDate, remarks, createdById)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          importId, importRowId, repaymentId, recoveryDate, remarks, createdById, importKey)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         state.id, state.employeeId, input.period.year, input.period.month, cls.scheduledAmount, cls.arrearsBefore,
         principalRecovered, interestRecovered, input.total, cls.shortfall, cls.advanceAmount, position.principalOutstanding,
         position.balance, cls.status, input.split ? "EXPLICIT" : "SCHEDULE", input.source, input.importId, input.importRowId,
-        repaymentId, input.recoveryDate, input.remarks, input.actorId,
+        repaymentId, input.recoveryDate, input.remarks, input.actorId, importKey,
       ],
       conn,
     );
@@ -369,7 +370,7 @@ export async function reverseRecoveryRecord(conn: Executor, recordId: number, ac
   if (!record) throw new Error("Recovery record not found");
   if (record.reversedAt) throw new Error("Recovery record is already reversed");
   await execute(
-    "UPDATE loan_recovery_records SET reversedAt = CURRENT_TIMESTAMP(3), reversedById = ?, reversalReason = ? WHERE id = ?",
+    "UPDATE loan_recovery_records SET reversedAt = CURRENT_TIMESTAMP(3), reversedById = ?, reversalReason = ?, importKey = NULL WHERE id = ?",
     [actorId, reason, recordId],
     conn,
   );

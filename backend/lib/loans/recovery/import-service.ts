@@ -797,7 +797,7 @@ export async function commitImport(importId: number, user: SessionUser, ip?: str
     const counts = summarise(plans);
     try {
       await execute(
-        `UPDATE loan_excel_imports SET status = 'COMMITTED', committedAt = CURRENT_TIMESTAMP(3), committedById = ?, appliedRows = ?, validRows = ?,
+        `UPDATE loan_excel_imports SET status = 'COMMITTED', committedHash = fileHash, committedAt = CURRENT_TIMESTAMP(3), committedById = ?, appliedRows = ?, validRows = ?,
                 warningRows = ?, invalidRows = ?, duplicateRows = ?, newLoans = ?, totalPrincipal = ?, totalInterest = ?, totalRecovered = ?
           WHERE id = ?`,
         [user.id, counts.applied, counts.valid, counts.warning, counts.invalid, counts.duplicate, counts.newLoans, counts.principal, counts.interest, counts.total, importId],
@@ -965,7 +965,7 @@ export async function reverseImport(importId: number, user: SessionUser, reason:
       if (plan.supersedeRecordId) {
         // Bring back the earlier "missed payment" entry this import had replaced.
         await execute(
-          "UPDATE loan_recovery_records SET reversedAt = NULL, reversedById = NULL, reversalReason = NULL WHERE id = ? AND reversedAt IS NOT NULL",
+          "UPDATE loan_recovery_records SET reversedAt = NULL, reversedById = NULL, reversalReason = NULL, importKey = IF(source = 'EXCEL_IMPORT', CONCAT(loanId, '-', periodYear, '-', periodMonth), NULL) WHERE id = ? AND reversedAt IS NOT NULL",
           [plan.supersedeRecordId],
           conn,
         );
@@ -988,7 +988,7 @@ export async function reverseImport(importId: number, user: SessionUser, reason:
     }
     await execute("UPDATE loan_excel_import_rows SET status = 'REVERSED' WHERE importId = ? AND status = 'APPLIED'", [importId], conn);
     await execute(
-      "UPDATE loan_excel_imports SET status = 'REVERSED', reversedAt = CURRENT_TIMESTAMP(3), reversedById = ?, reversalReason = ? WHERE id = ?",
+      "UPDATE loan_excel_imports SET status = 'REVERSED', committedHash = NULL, reversedAt = CURRENT_TIMESTAMP(3), reversedById = ?, reversalReason = ? WHERE id = ?",
       [user.id, cleanReason, importId],
       conn,
     );
