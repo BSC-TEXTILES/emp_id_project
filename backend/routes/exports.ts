@@ -3,6 +3,8 @@ import type { DbTypes } from "../database/types";
 import { db } from "../lib/db";
 import { requireApiUser, handler, HttpError, clientIp } from "../lib/http";
 import { writeAudit } from "../lib/audit";
+import { noteAudit } from "../lib/audit-trail/context";
+import { filtersFromQuery, trackDownload } from "../lib/audit-trail/tracker";
 import { employeeWhereFor, registrationWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
 import { createCsv, csvResponse } from "../lib/exports/csv";
 import { createWorkbook, xlsxResponse, loadEmployeePhotos } from "../lib/exports/xlsx";
@@ -193,7 +195,7 @@ function tablePdfResponse(
   );
 }
 
-export const GET = handler(async (req: NextRequest) => {
+async function exportsImpl(req: NextRequest): Promise<Response> {
   const user = await requireApiUser("exports.view");
   const p = req.nextUrl.searchParams;
   const report = (p.get("report") ?? "master") as Report;
@@ -932,6 +934,7 @@ export const GET = handler(async (req: NextRequest) => {
   }
 
   const dateStamp = new Date().toISOString().slice(0, 10);
+  noteAudit({ recordCount: table.data.length });
 
   if (format === "csv") {
     return csvResponse(
@@ -953,6 +956,7 @@ export const GET = handler(async (req: NextRequest) => {
 
     // Generate unique QR codes for each employee in bounded parallel batches
     const qrData = await generateEmployeeQrMap(rows, user.id);
+    noteAudit({ recordCount: rows.length });
 
     await writeAudit({
       actorId: user.id,
@@ -962,6 +966,7 @@ export const GET = handler(async (req: NextRequest) => {
       entity: "export",
       details: `Exported ${report} (xlsx) — ${rows.length} employee record(s)`,
       ip: clientIp(req),
+      skipLedger: true, // trackDownload records the export phases in the ledger
     });
 
     if (report === "master" || report === "employees") {
@@ -1470,4 +1475,24 @@ export const GET = handler(async (req: NextRequest) => {
   }
 
   return tablePdfResponse(title, `${table.data.length} record(s) · ${dateStamp}`, table, settings, `${baseFilename}_${dateStamp}.pdf`);
-});
+}
+
+export const GET = handler(
+  trackDownload(exportsImpl, (req) => {
+    const p = req.nextUrl.searchParams;
+    const ids = (p.get("ids") ?? "")
+      .split(",")
+      .map((v) => Number(v))
+      .filter((v) => Number.isInteger(v) && v > 0);
+    const single = Number(p.get("employeeId")) || null;
+    return {
+      kind: "EXPORT",
+      reportName: p.get("report") ?? "master",
+      format: p.get("format") ?? "csv",
+      employeeId: single,
+      employeeIds: ids.length ? ids : single ? [single] : null,
+      filters: filtersFromQuery(req, ["report", "format"]),
+      permission: "exports.view",
+    };
+  }),
+);

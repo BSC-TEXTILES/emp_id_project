@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   FolderOpen,
   History,
+  Workflow,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -44,6 +45,9 @@ import {
   BellRing,
   SlidersHorizontal,
   Wallet,
+  IdCard,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChangePasswordDialog } from "./change-password";
@@ -53,9 +57,14 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { RealtimeListener } from "@/components/realtime/realtime-listener";
 import { SidebarSearch } from "./sidebar-search";
 
-type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string; alternatePermission?: string; group?: "loans" };
+type NavGroup = "loans" | "idcard" | "admin";
+type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string; alternatePermission?: string; group?: NavGroup };
 
-const LOAN_GROUP_KEY = "bsc_nav_loans_open";
+const GROUP_STORAGE_KEYS: Record<NavGroup, string> = {
+  loans: "bsc_nav_loans_open",
+  idcard: "bsc_nav_idcard_open",
+  admin: "bsc_nav_admin_open",
+};
 
 const NAV: NavItem[] = [
   { labelKey: "nav.dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
@@ -70,10 +79,13 @@ const NAV: NavItem[] = [
   { labelKey: "nav.loanSettings", href: "/dashboard/loan-management/settings", icon: SlidersHorizontal, permission: "loan_recovery.view", group: "loans" },
   { labelKey: "nav.loanImport", href: "/dashboard/loans/import", icon: FileSpreadsheet, permission: "loans.repay", group: "loans" },
   { labelKey: "nav.loanDocuments", href: "/dashboard/loan-documents", icon: FolderOpen, permission: "loan_documents.view", alternatePermission: "employee.self_service", group: "loans" },
-  { labelKey: "nav.registration", href: "/dashboard/registrations/new", icon: UserPlus, permission: "registrations.create" },
-  { labelKey: "nav.pendingRegistrations", href: "/dashboard/registrations", icon: ClipboardList, permission: "registrations.view" },
-  { labelKey: "nav.rejectedRecords", href: "/dashboard/rejected-records", icon: UserX, permission: "registrations.view" },
-  { labelKey: "nav.employees", href: "/dashboard/employees", icon: Users, permission: "employees.view" },
+  { labelKey: "nav.registration", href: "/dashboard/registrations/new", icon: UserPlus, permission: "registrations.create", group: "idcard" },
+  { labelKey: "nav.pendingRegistrations", href: "/dashboard/registrations", icon: ClipboardList, permission: "registrations.view", group: "idcard" },
+  { labelKey: "nav.rejectedRecords", href: "/dashboard/rejected-records", icon: UserX, permission: "registrations.view", group: "idcard" },
+  { labelKey: "nav.employees", href: "/dashboard/employees", icon: Users, permission: "employees.view", group: "idcard" },
+  { labelKey: "nav.qrCards", href: "/dashboard/qr-cards", icon: QrCode, permission: "qr.view", group: "idcard" },
+  { labelKey: "nav.lifecycle", href: "/dashboard/lifecycle", icon: Workflow, permission: "lifecycle.view", group: "idcard" },
+  { labelKey: "nav.myCardStatus", href: "/dashboard/lifecycle/me", icon: Workflow, permission: "employee.self_service", group: "idcard" },
   { labelKey: "nav.documents", href: "/dashboard/documents", icon: FolderOpen, permission: "documents.view" },
   { labelKey: "nav.pfEsi", href: "/dashboard/pf-esi", icon: FileText, permission: "pf_esi.view" },
   { labelKey: "nav.bankDetails", href: "/dashboard/bank-details", icon: Landmark, permission: "bank.view" },
@@ -81,18 +93,18 @@ const NAV: NavItem[] = [
   { labelKey: "nav.jobApplications", href: "/dashboard/job-applications", icon: Briefcase, permission: "job_applications.view" },
   { labelKey: "nav.employeePortal", href: "/employee/portal", icon: UserCheck, permission: "employee.self_service" },
   { labelKey: "nav.scan", href: "/dashboard/scan", icon: ScanLine, permission: "scan.use" },
-  { labelKey: "nav.qrCards", href: "/dashboard/qr-cards", icon: QrCode, permission: "qr.view" },
   { labelKey: "nav.reports", href: "/dashboard/reports", icon: FileSpreadsheet, permission: "exports.view" },
   { labelKey: "nav.org", href: "/dashboard/departments", icon: Network, permission: "masters.manage" },
   { labelKey: "nav.locations", href: "/dashboard/locations", icon: MapPin, permission: "masters.manage" },
   { labelKey: "nav.teams", href: "/dashboard/teams", icon: UsersRound, permission: "teams.view" },
   { labelKey: "nav.notifications", href: "/dashboard/notifications", icon: Bell, permission: "notifications.view" },
-  { labelKey: "nav.users", href: "/dashboard/users", icon: ShieldCheck, permission: "users.manage" },
-  { labelKey: "nav.roles", href: "/dashboard/roles", icon: KeySquare, permission: "roles.manage" },
-  { labelKey: "nav.access", href: "/dashboard/access", icon: LayoutGrid, permission: "users.manage" },
-  { labelKey: "nav.audit", href: "/dashboard/audit-logs", icon: History, permission: "audit.view" },
-  { labelKey: "nav.errorTracking", href: "/dashboard/error-tracking", icon: Bug, permission: "error_tracking.view" },
-  { labelKey: "nav.settings", href: "/dashboard/settings", icon: Settings, permission: "settings.manage" },
+  { labelKey: "nav.users", href: "/dashboard/users", icon: ShieldCheck, permission: "users.manage", group: "admin" },
+  { labelKey: "nav.roles", href: "/dashboard/roles", icon: KeySquare, permission: "roles.manage", group: "admin" },
+  { labelKey: "nav.access", href: "/dashboard/access", icon: LayoutGrid, permission: "users.manage", group: "admin" },
+  { labelKey: "nav.auditTrail", href: "/dashboard/audit", icon: ShieldCheck, permission: "audit_trail.view", group: "admin" },
+  { labelKey: "nav.audit", href: "/dashboard/audit-logs", icon: History, permission: "audit.view", group: "admin" },
+  { labelKey: "nav.errorTracking", href: "/dashboard/error-tracking", icon: Bug, permission: "error_tracking.view", group: "admin" },
+  { labelKey: "nav.settings", href: "/dashboard/settings", icon: Settings, permission: "settings.manage", group: "admin" },
 ];
 
 export function Shell({
@@ -113,16 +125,35 @@ export function Shell({
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
     try {
       if (localStorage.getItem("bsc_sidebar_collapsed") === "true") {
         setCollapsed(true);
       }
+      const savedTheme = localStorage.getItem("bsc_theme");
+      if (savedTheme === "dark") {
+        setDarkMode(true);
+        document.documentElement.classList.add("dark");
+      }
     } catch {
       // ignore storage errors
     }
   }, []);
+
+  function toggleDarkMode() {
+    setDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      try {
+        localStorage.setItem("bsc_theme", next ? "dark" : "light");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   function toggleCollapsed() {
     setCollapsed((prev) => {
@@ -148,27 +179,39 @@ export function Shell({
     return href === activeHref;
   }
 
-  const loanItems = items.filter((item) => item.group === "loans");
-  const loanActive = loanItems.some((item) => isActive(item.href));
-  const [loansOpen, setLoansOpen] = useState(true);
+  const [groupOpen, setGroupOpen] = useState<Record<NavGroup, boolean>>({
+    loans: true,
+    idcard: true,
+    admin: true,
+  });
   useEffect(() => {
     try {
-      if (localStorage.getItem(LOAN_GROUP_KEY) === "false") setLoansOpen(false);
+      setGroupOpen({
+        loans: localStorage.getItem(GROUP_STORAGE_KEYS.loans) !== "false",
+        idcard: localStorage.getItem(GROUP_STORAGE_KEYS.idcard) !== "false",
+        admin: localStorage.getItem(GROUP_STORAGE_KEYS.admin) !== "false",
+      });
     } catch {
       // ignore storage errors
     }
   }, []);
-  function toggleLoans() {
-    setLoansOpen((prev) => {
-      const next = !prev;
+  function toggleGroup(group: NavGroup) {
+    setGroupOpen((prev) => {
+      const next = !prev[group];
       try {
-        localStorage.setItem(LOAN_GROUP_KEY, String(next));
+        localStorage.setItem(GROUP_STORAGE_KEYS[group], String(next));
       } catch {
         // ignore storage errors
       }
-      return next;
+      return { ...prev, [group]: next };
     });
   }
+
+  const GROUP_META: Record<NavGroup, { label: string; icon: React.ElementType }> = {
+    loans: { label: t("nav.loanManagement"), icon: Wallet },
+    idcard: { label: "Employee ID Card", icon: IdCard },
+    admin: { label: "Administration", icon: ShieldCheck },
+  };
 
   async function logout() {
     await fetch("/api/auth/logout", {
@@ -250,35 +293,39 @@ export function Shell({
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
         {items.map((item) => {
-          if (item.group === "loans") {
-            // The loan group renders once, at the position of its first item.
-            if (item !== loanItems[0]) return null;
-            const open = loansOpen || loanActive || isCollapsed;
+          if (item.group) {
+            const g = item.group;
+            const gItems = items.filter((entry) => entry.group === g);
+            if (item !== gItems[0]) return null;
+            const gActive = gItems.some((entry) => isActive(entry.href));
+            const open = groupOpen[g] || gActive || isCollapsed;
+            const meta = GROUP_META[g];
+            const GroupIcon = meta.icon;
             return (
-              <div key="group-loans" className="py-0.5">
+              <div key={`group-${g}`} className="py-0.5">
                 {!isCollapsed ? (
                   <button
                     type="button"
-                    onClick={toggleLoans}
+                    onClick={() => toggleGroup(g)}
                     aria-expanded={open}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
-                      loanActive ? "text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                      gActive ? "text-brand-800 dark:text-brand-300" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
                     )}
                   >
-                    <Wallet className={cn("h-[18px] w-[18px] shrink-0", loanActive ? "text-brand-700" : "text-slate-400")} />
-                    <span className="flex-1 truncate">{t("nav.loanManagement")}</span>
+                    <GroupIcon className={cn("h-[18px] w-[18px] shrink-0", gActive ? "text-brand-700 dark:text-brand-400" : "text-slate-400")} />
+                    <span className="flex-1 truncate">{meta.label}</span>
                     <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open ? "rotate-0" : "-rotate-90")} />
                   </button>
                 ) : (
-                  <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden />
+                  <div className="mx-auto my-1 h-px w-8 bg-slate-200 dark:bg-slate-700" aria-hidden />
                 )}
                 {open ? (
-                  <div className={cn("space-y-0.5", !isCollapsed && "ml-4 border-l border-slate-200 pl-2")}>
-                    {loanItems.map((loanItem) => renderLink(loanItem, isCollapsed))}
+                  <div className={cn("space-y-0.5", !isCollapsed && "ml-4 border-l border-slate-200 pl-2 dark:border-slate-700")}>
+                    {gItems.map((gItem) => renderLink(gItem, isCollapsed))}
                   </div>
                 ) : null}
-                {isCollapsed ? <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden /> : null}
+                {isCollapsed ? <div className="mx-auto my-1 h-px w-8 bg-slate-200 dark:bg-slate-700" aria-hidden /> : null}
               </div>
             );
           }
@@ -334,6 +381,15 @@ export function Shell({
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
             <LanguageSwitcher />
             {user.permissions.includes("notifications.view") ? (
               <Link

@@ -46,6 +46,9 @@ export const en = {
   "nav.roles": "Roles & Permissions",
   "nav.access": "Access Overview",
   "nav.audit": "Audit Logs",
+  "nav.auditTrail": "Audit & Activity Tracking",
+  "nav.lifecycle": "Lifecycle Tracking",
+  "nav.myCardStatus": "My ID Card Status",
   "nav.settings": "System Settings",
 
   "header.employeeManagement": "Employee Management",
@@ -315,6 +318,9 @@ export const kn: Record<MessageKey, string> = {
   "nav.roles": "ಪಾತ್ರಗಳು ಮತ್ತು ಅನುಮತಿಗಳು",
   "nav.access": "ಪ್ರವೇಶ ಅವಲೋಕನ",
   "nav.audit": "ಆಡಿಟ್ ದಾಖಲೆಗಳು",
+  "nav.auditTrail": "ಆಡಿಟ್ ಮತ್ತು ಚಟುವಟಿಕೆ ಟ್ರ್ಯಾಕಿಂಗ್",
+  "nav.lifecycle": "ಜೀವನಚಕ್ರ ಟ್ರ್ಯಾಕಿಂಗ್",
+  "nav.myCardStatus": "ನನ್ನ ಗುರುತಿನ ಚೀಟಿ ಸ್ಥಿತಿ",
   "nav.settings": "ಸಿಸ್ಟಂ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
 
   "header.employeeManagement": "ನೌಕರ ನಿರ್ವಹಣೆ",

@@ -8,6 +8,7 @@ import { db } from "@bsc/backend/lib/db";
 import { generateQrDataUrl, qrVerifyUrl } from "@bsc/backend/lib/qr";
 import { getSettings } from "@bsc/backend/lib/settings";
 import { PrintButton } from "@/components/employees/print-button";
+import { recordFromPage } from "@bsc/backend/lib/audit-trail/page";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,24 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
   const token = await db.employeeQrToken.findFirst({ where: { employeeId: employee.id, isActive: true } }).catch(() => null);
   const settings = await getSettings();
   const qrDataUrl = token ? await generateQrDataUrl(qrVerifyUrl(token.token), 320) : null;
+  if (qrDataUrl) {
+    await recordFromPage(
+      user,
+      {
+        eventType: "ID_CARD_PREVIEWED",
+        description: `ID card preview opened for ${employee.employeeCode}`,
+        permission: "qr.print",
+        employeeId: employee.id,
+        employeeCode: employee.employeeCode,
+        employeeName: employee.fullName,
+        locationId: employee.locationId,
+        entity: "id_card",
+        entityId: employee.id,
+        idempotencyKey: `card-preview:${employee.id}:${user.id}:${Math.floor(Date.now() / 600_000)}`,
+      },
+      `/dashboard/employees/${employee.id}/card`,
+    );
+  }
 
   return (
     <div>
@@ -36,7 +55,7 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
         <Link href={`/dashboard/employees/${employee.id}?tab=idCard`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-700">
           <ArrowLeft className="h-4 w-4" /> Back to employee
         </Link>
-        {qrDataUrl ? <PrintButton /> : null}
+        {qrDataUrl ? <PrintButton employeeId={employee.id} /> : null}
       </div>
 
       {!qrDataUrl ? (

@@ -5,6 +5,8 @@ import { employeeWhereFor } from "../../lib/scope";
 import { parseCsv } from "../../lib/csv-parser";
 import { saveUploadedFile, ALLOWED_IMAGE_TYPES } from "../../lib/storage";
 import { writeAudit } from "../../lib/audit";
+import { getAuditContext } from "../../lib/audit-trail/context";
+import { recordAuditEvent } from "../../lib/audit-trail/ledger";
 import JSZip from "jszip";
 
 type ChangeRecord = {
@@ -383,9 +385,27 @@ export const POST = handler(async (req: NextRequest) => {
   // Action is commit: execute updates inside transaction
   const confirmedCodes = new Set(validUpdates.map((u) => u.employeeCode.toUpperCase()));
   let updatedCount = 0;
+  const importTx = getAuditContext()?.transactionId ?? `IMP-${Date.now().toString(36)}`;
+  const codeCounts = new Map<string, number>();
+  for (const pv of previews) codeCounts.set(pv.employeeCode.toUpperCase(), (codeCounts.get(pv.employeeCode.toUpperCase()) ?? 0) + 1);
+  const duplicateRows = [...codeCounts.values()].filter((n) => n > 1).reduce((sum, n) => sum + n - 1, 0);
+  const unchangedRows = previews.filter((pv) => pv.status === "UNCHANGED").length;
+  const notFoundRows = previews.filter((pv) => pv.status === "NOT_FOUND").length;
+  const rowErrors: { employeeCode: string; error: string }[] = previews
+    .filter((pv) => pv.status === "NOT_FOUND")
+    .map((pv) => ({ employeeCode: pv.employeeCode, error: pv.message ?? "Employee not found" }));
+  await recordAuditEvent({
+    eventType: "IMPORT_STARTED",
+    description: `Employee import started: ${file.name} (${rows.length} row(s), ${validUpdates.length} with changes)`,
+    permission: "employees.edit",
+    entity: "import",
+    entityId: "employees",
+    import: { importTransactionId: importTx, importType: "EMPLOYEE_CSV_ZIP", fileName: file.name, totalRows: rows.length, status: "STARTED" },
+  });
 
   for (const update of validUpdates) {
     if (!confirmedCodes.has(update.employeeCode.toUpperCase())) continue;
+    try {
 
     // Handle photo save if provided
     let photoRelPath: string | undefined;
@@ -432,10 +452,52 @@ export const POST = handler(async (req: NextRequest) => {
             },
           });
         }
+        await recordAuditEvent(
+          {
+            eventType: "EMPLOYEE_UPDATED",
+            description: `${update.employeeCode} updated by import ${file.name}: ${update.changes.map((c) => c.label).join(", ")}`,
+            permission: "employees.edit",
+            employeeId: update.employeeId,
+            employeeCode: update.employeeCode,
+            entity: "employee",
+            entityId: update.employeeId,
+            previousData: Object.fromEntries(update.changes.map((c) => [c.field, c.current ?? null])),
+            updatedData: Object.fromEntries(update.changes.map((c) => [c.field, c.next ?? null])),
+            metadata: { importTransactionId: importTx, fileName: file.name },
+          },
+          { tx },
+        );
       });
       updatedCount++;
     }
+    } catch (error) {
+      rowErrors.push({ employeeCode: update.employeeCode, error: error instanceof Error ? error.message : String(error) });
+    }
   }
+
+  const failedCount = rowErrors.length - notFoundRows;
+  const status = failedCount > 0 ? (updatedCount > 0 ? "PARTIAL" : "FAILED") : "COMPLETED";
+  await recordAuditEvent({
+    eventType: status === "FAILED" ? "IMPORT_FAILED" : "IMPORT_COMPLETED",
+    result: status === "COMPLETED" ? "SUCCESS" : status === "PARTIAL" ? "PARTIAL" : "FAILED",
+    description: `Employee import ${status.toLowerCase()}: ${file.name}: ${updatedCount} updated, ${failedCount} failed, ${unchangedRows} unchanged, ${notFoundRows} not found, ${duplicateRows} duplicate`,
+    permission: "employees.edit",
+    entity: "import",
+    entityId: "employees",
+    import: {
+      importTransactionId: importTx,
+      importType: "EMPLOYEE_CSV_ZIP",
+      fileName: file.name,
+      totalRows: rows.length,
+      successRows: updatedCount,
+      failedRows: failedCount,
+      duplicateRows,
+      updatedRows: updatedCount,
+      skippedRows: unchangedRows + notFoundRows,
+      errorReport: rowErrors.length ? rowErrors : null,
+      status,
+    },
+  });
 
   // Write audit log
   await writeAudit({
@@ -444,11 +506,18 @@ export const POST = handler(async (req: NextRequest) => {
     action: "EMPLOYEES_CSV_IMPORT",
     entity: "EMPLOYEE",
     details: `Updated ${updatedCount} employee records via CSV/ZIP import (${validUpdates.map((u) => u.employeeCode).join(", ")})`,
+    skipLedger: true,
   });
 
   return json({
-    success: true,
-    message: `Successfully updated ${updatedCount} employee record(s).`,
+    success: failedCount === 0,
+    message:
+      failedCount > 0
+        ? `Updated ${updatedCount} employee record(s); ${failedCount} failed.`
+        : `Successfully updated ${updatedCount} employee record(s).`,
     updatedCount,
+    failedCount,
+    errors: rowErrors,
+    transactionId: importTx,
   });
 });

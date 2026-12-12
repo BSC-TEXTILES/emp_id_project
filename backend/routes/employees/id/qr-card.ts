@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { canSection, requireSection } from "../../../lib/section-guard";
 import { db } from "../../../lib/db";
 import { requireApiUser, handler, HttpError } from "../../../lib/http";
+import { recordAuditEvent } from "../../../lib/audit-trail/ledger";
+import { trackDownload } from "../../../lib/audit-trail/tracker";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { createEmployeeCardPdf } from "../../../lib/exports/pdf";
 import { generateQrPng, qrVerifyUrl, createQrToken } from "../../../lib/qr";
@@ -10,7 +12,7 @@ import { tryReadLocal } from "../../../lib/storage";
 import { can } from "../../../lib/auth";
 import { composeAddress, readAddress } from "../../../lib/address";
 
-export const GET = handler(async (_req: NextRequest, ctx) => {
+async function cardImpl(_req: NextRequest, ctx: { params: Promise<Record<string, string>> }): Promise<Response> {
   const user = await requireApiUser("qr.view");
   requireSection(user, "qr");
   if (!can(user, "qr.print")) throw new HttpError(403, "You do not have permission to print ID cards");
@@ -27,6 +29,14 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   if (!token) {
     if (!can(user, "qr.manage")) throw new HttpError(404, "No active QR code for this employee");
     token = await createQrToken(employeeId, user.id);
+    await recordAuditEvent({
+      eventType: "QR_GENERATED",
+      description: `QR code generated for ${employee.employeeCode} while producing the ID card`,
+      employeeId,
+      permission: "qr.manage",
+      entity: "employee",
+      entityId: employeeId,
+    });
   }
 
   const [qrPng, settings, photo] = await Promise.all([
@@ -74,4 +84,19 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
       "Cache-Control": "no-store",
     },
   });
-});
+}
+
+export const GET = handler(
+  trackDownload(cardImpl, (req) => {
+    const sp = req.nextUrl.searchParams;
+    const isDownload = sp.has("download");
+    return {
+      kind: "ID_CARD",
+      reportName: "employee-id-card",
+      format: `pdf-${sp.get("side") ?? "both"}`,
+      employeeId: Number(req.nextUrl.pathname.split("/").at(-2)) || null,
+      permission: "qr.print",
+      deliveredEventType: isDownload ? "ID_CARD_DOWNLOADED" : "ID_CARD_PREVIEWED",
+    };
+  }),
+);

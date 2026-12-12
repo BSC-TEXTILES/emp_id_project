@@ -5,6 +5,7 @@ import { handler, json, parseJson, requireApiUser, HttpError, clientIp } from ".
 import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { assignmentPathLabel, resolveAssignmentPath, resolveOrgAssignment } from "../../../lib/org";
 import { notifyRoles, HR_ROLES } from "../../../lib/audit";
+import { recordAuditEvent } from "../../../lib/audit-trail/ledger";
 
 const optionalId = z.preprocess(
   (value) => (value === "" || value === null || value === undefined ? undefined : Number(value)),
@@ -177,26 +178,72 @@ export const POST = handler(async (req: NextRequest, ctx) => {
       select: { id: true },
     });
 
-    await tx.employeeActivityLog.create({
+    const activityLog = await tx.employeeActivityLog.create({
       data: {
         employeeId,
         actorId: user.id,
         action: "DEPARTMENT_TRANSFERRED",
         details: `${fromPath} → ${toPath}${data.reason ? ` (${data.reason})` : ""}`,
       },
+      select: { id: true },
     });
 
-    await tx.auditLog.create({
+    const legacyAudit = await tx.auditLog.create({
       data: {
         actorId: user.id,
         actorName: user.name,
+        actorRole: user.roleCode,
+        result: "SUCCESS",
+        employeeCode: updated.employeeCode,
         action: "EMPLOYEE_TRANSFERRED",
         entity: "employee",
         entityId: String(employeeId),
         details: `${updated.employeeCode}: ${fromPath} → ${toPath}${data.reason ? ` — ${data.reason}` : ""}`,
         ip: clientIp(req),
+        userAgent: req.headers.get("user-agent"),
       },
+      select: { id: true },
     });
+
+    await recordAuditEvent(
+      {
+        eventType: "EMPLOYEE_TRANSFERRED",
+      description: `${updated.employeeCode}: ${fromPath} → ${toPath}`,
+      result: "SUCCESS",
+      actor: user,
+      permission: "employees.edit",
+      employeeId,
+      employeeCode: updated.employeeCode,
+      employeeName: employee.fullName,
+      locationId: resolved.storeId,
+      entity: "employee",
+      entityId: employeeId,
+      previousData: {
+        locationId: employee.locationId,
+        floorId: employee.floorId,
+        departmentId: employee.departmentId,
+        sectionId: employee.sectionId,
+        subsectionId: employee.subsectionId,
+        designationId: employee.designationId,
+        reportingManagerId: employee.reportingManagerId,
+        path: fromPath,
+      },
+      updatedData: {
+        locationId: resolved.storeId,
+        floorId: resolved.floorId,
+        departmentId: resolved.departmentId,
+        sectionId: resolved.sectionId,
+        subsectionId: resolved.subsectionId,
+        designationId,
+        reportingManagerId,
+        path: toPath,
+      },
+      remarks: data.reason ?? null,
+      ip: clientIp(req),
+      userAgent: req.headers.get("user-agent"),
+      legacyAuditId: legacyAudit.id,
+      activityLogId: activityLog.id,
+    }, { tx });
 
     return { employeeId: updated.id, employeeCode: updated.employeeCode, historyId: history.id };
   });

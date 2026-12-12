@@ -29,6 +29,8 @@ export function RealtimeListener() {
 
         es.onopen = () => {
           if (!active) return;
+          // After a dropped connection, live views re-fetch what they may have missed.
+          if (retryCountRef.current > 0) window.dispatchEvent(new CustomEvent("bsc:realtime-reconnected"));
           retryCountRef.current = 0;
           setStatus("connected");
         };
@@ -58,6 +60,9 @@ export function RealtimeListener() {
             // 1. Dispatch custom DOM event for micro-components (avatars, widgets, metrics)
             window.dispatchEvent(new CustomEvent("bsc:realtime", { detail: data }));
 
+            // Audit pushes only tell audit views to re-fetch; they do not reload pages.
+            if (data.type === "AUDIT_EVENT") return;
+
             // 2. Automatically refresh Next.js Server Components without manual reload
             router.refresh();
 
@@ -71,6 +76,13 @@ export function RealtimeListener() {
                 break;
               case "REGISTRATION_CREATED":
                 toast.info(`New pending registration: ${data.payload?.fullName || ""} (${data.payload?.referenceNo || ""})`);
+                break;
+              case "LIFECYCLE_UPDATED":
+                if (data.payload?.eventType === "MANAGEMENT_REJECTED") {
+                  toast.error(`Management rejected ${data.payload?.fullName || ""} (${data.payload?.employeeCode || ""})`);
+                } else {
+                  toast.info(`${String(data.payload?.eventType || "").replace(/_/g, " ").toLowerCase()}: ${data.payload?.fullName || ""} (${data.payload?.employeeCode || ""})`);
+                }
                 break;
               case "REGISTRATION_STATUS_CHANGED":
                 if (data.payload?.status === "REJECTED") {

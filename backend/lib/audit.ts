@@ -1,4 +1,6 @@
 import { db } from "./db";
+import { getAuditContext } from "./audit-trail/context";
+import { recordAuditEvent } from "./audit-trail/ledger";
 
 function maskSensitiveInDetails(details: string | null | undefined): string | null {
   if (!details) return null;
@@ -9,7 +11,7 @@ function maskSensitiveInDetails(details: string | null | undefined): string | nu
     .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, (m) => `${m.slice(0, 2)}XXXXX${m.slice(-2)}`);
 }
 
-export async function writeAudit(params: {
+export type WriteAuditParams = {
   actorId?: number | null;
   actorName?: string | null;
   action: string;
@@ -23,9 +25,37 @@ export async function writeAudit(params: {
   referenceId?: string | null;
   correlationId?: string | null;
   employeeCode?: string | null;
-}) {
+  /** Audit-trail extras (all optional). */
+  employeeId?: number | null;
+  registrationId?: number | null;
+  previousData?: unknown;
+  updatedData?: unknown;
+  remarks?: string | null;
+  permission?: string | null;
+  metadata?: Record<string, unknown>;
+  /** The caller already recorded this event in the ledger (e.g. inside its transaction). */
+  skipLedger?: boolean;
+};
+
+/** Resolves which employee / registration a legacy audit row is about. */
+function auditSubject(params: WriteAuditParams) {
+  const numericId = params.entityId != null && /^\d+$/.test(String(params.entityId)) ? Number(params.entityId) : null;
+  return {
+    employeeId: params.employeeId ?? (params.entity === "employee" ? numericId : null),
+    registrationId:
+      params.registrationId ?? (params.entity === "employee_registration" || params.entity === "registration" ? numericId : null),
+  };
+}
+
+/**
+ * Writes the classic audit_logs row and appends the same event to the
+ * tamper-evident audit ledger (audit_transaction_logs). Never throws: a ledger
+ * write that fails is spooled to disk and retried.
+ */
+export async function writeAudit(params: WriteAuditParams) {
+  let legacyId: number | null = null;
   try {
-    await db.auditLog.create({
+    const row = await db.auditLog.create({
       data: {
         actorRole: params.actorRole ?? null,
         result: params.result ?? null,
@@ -41,8 +71,47 @@ export async function writeAudit(params: {
         userAgent: params.userAgent ?? null,
       },
     });
+    legacyId = (row as { id?: number } | null)?.id ?? null;
   } catch (error) {
     console.error("[audit] failed to write log", error);
+  }
+
+  if (params.skipLedger) return;
+  try {
+    const ctxActor = getAuditContext()?.actor ?? null;
+    const actor =
+      params.actorId != null
+        ? {
+            id: params.actorId,
+            name: params.actorName ?? ctxActor?.name ?? "Unknown",
+            roleCode: params.actorRole ?? (ctxActor?.id === params.actorId ? ctxActor.roleCode : ""),
+            sessionId: ctxActor?.id === params.actorId ? ctxActor.sessionId : null,
+          }
+        : undefined; // fall back to the request's authenticated user (or none)
+    const subject = auditSubject(params);
+    await recordAuditEvent({
+      eventType: params.action,
+      description: maskSensitiveInDetails(params.details) ?? undefined,
+      result: params.result ?? "SUCCESS",
+      actor,
+      permission: params.permission ?? null,
+      employeeId: subject.employeeId,
+      employeeCode: params.employeeCode ?? null,
+      registrationId: subject.registrationId,
+      entity: params.entity,
+      entityId: params.entityId ?? null,
+      previousData: params.previousData,
+      updatedData: params.updatedData,
+      remarks: params.remarks ?? null,
+      metadata: params.referenceId || params.correlationId
+        ? { ...(params.metadata ?? {}), referenceId: params.referenceId ?? params.correlationId }
+        : params.metadata,
+      ip: params.ip ?? undefined,
+      userAgent: params.userAgent ?? undefined,
+      legacyAuditId: legacyId,
+    });
+  } catch (error) {
+    console.error("[audit-trail] failed to record event", error);
   }
 }
 

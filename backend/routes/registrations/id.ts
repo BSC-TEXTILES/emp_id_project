@@ -1,6 +1,7 @@
 import { assertRegistrationInScope } from "../../lib/scope";
 import { deleteRegistration, parseId, requireDeleteUser } from "../../lib/deletion";
 import { broadcast } from "../../lib/realtime";
+import { recordAuditEvent } from "../../lib/audit-trail/ledger";
 import { NextRequest } from "next/server";
 import { db } from "../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../lib/http";
@@ -28,6 +29,19 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
     },
   });
   if (!registration) throw new HttpError(404, "Registration not found");
+
+  // "HR opened the registration": one event per reviewer per registration per 10 minutes.
+  void recordAuditEvent({
+    eventType: "REGISTRATION_VIEWED",
+    description: `${user.name} opened registration ${registration.referenceNo} (status ${registration.statusCode})`,
+    permission: "registrations.view",
+    registrationId: registration.id,
+    employeeName: registration.fullName,
+    locationId: registration.locationId,
+    entity: "employee_registration",
+    entityId: registration.id,
+    idempotencyKey: `reg-view:${registration.id}:${user.id}:${Math.floor(Date.now() / 600_000)}`,
+  });
 
   return json({
     ...registration,

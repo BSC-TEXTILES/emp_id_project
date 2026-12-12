@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { subscribe, RealtimeEvent } from "../lib/realtime";
 import { requireApiUser } from "../lib/http";
+import { can } from "../lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +30,14 @@ export async function GET(req: NextRequest) {
       // 2. Real-time event subscriber (scoped to user's allowed locations when restricted)
       const onEvent = (event: RealtimeEvent) => {
         try {
+          if (event.permission?.length && !event.permission.some((key) => can(user, key))) return;
           const payload = event.payload as Record<string, unknown> | undefined;
-          const evLocId = typeof payload?.locationId === "number" ? payload.locationId : null;
+          const evLocId =
+            typeof payload?.locationId === "number"
+              ? payload.locationId
+              : typeof event.locationId === "number"
+                ? event.locationId
+                : null;
           if (user.locationScoped && evLocId !== null && !user.scopeLocationIds.includes(evLocId)) {
             return;
           }

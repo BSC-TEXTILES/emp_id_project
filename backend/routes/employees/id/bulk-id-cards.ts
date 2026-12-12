@@ -9,8 +9,9 @@ import { generateQrPng, qrVerifyUrl, createQrToken } from "../../../lib/qr";
 import { getSettings } from "../../../lib/settings";
 import { tryReadLocal } from "../../../lib/storage";
 import { PassThrough } from "stream";
+import { filtersFromQuery, trackDownload } from "../../../lib/audit-trail/tracker";
 
-export const GET = handler(async (req: NextRequest, ctx) => {
+async function bulkCardsImpl(req: NextRequest, ctx: { params: Promise<Record<string, string>> }): Promise<Response> {
   const user = await requireApiUser("exports.view");
   if (!can(user, "qr.print")) throw new HttpError(403, "You do not have permission to print ID cards");
   const p = req.nextUrl.searchParams;
@@ -61,7 +62,20 @@ export const GET = handler(async (req: NextRequest, ctx) => {
   }
 
   return bulkIdCardsAsZip(employees, settings, dateStamp);
-});
+}
+
+export const GET = handler(
+  trackDownload(bulkCardsImpl, (req) => {
+    const p = req.nextUrl.searchParams;
+    return {
+      kind: "EXPORT",
+      reportName: "bulk-id-cards",
+      format: p.get("format") ?? "pdf",
+      filters: filtersFromQuery(req, ["format"]),
+      permission: "qr.print",
+    };
+  }),
+);
 
 async function bulkIdCardsAsZip(
   employees: Array<{

@@ -67,6 +67,11 @@ async function syncDatabase(): Promise<void> {
       console.log(`[db] applied migrations: ${migrations.applied.join(", ")}`);
     }
 
+    // Audit ledger: database-level append-only guards (best effort; hosts that
+    // deny CREATE TRIGGER still have the hash chain to detect tampering).
+    const { ensureAuditGuards } = await import("./audit-trail/guards");
+    await ensureAuditGuards();
+
     // Ensure auth/login columns exist even on older pre-migration schemas.
     await addColumn("users", "employeeId", "INTEGER NULL");
     await addColumn("users", "dataScope", "ENUM('ALL', 'DEPARTMENTS', 'SELECTED', 'OWN') NOT NULL DEFAULT 'ALL'");

@@ -1,4 +1,6 @@
 import { NextRequest } from "next/server";
+import { createHash } from "node:crypto";
+import { recordAuditEvent } from "../lib/audit-trail/ledger";
 import type { DbTypes } from "../database/types";
 import { db } from "../lib/db";
 import { can } from "../lib/auth";
@@ -30,6 +32,22 @@ export const GET = handler(async (req: NextRequest) => {
   if (teamId && Number.isInteger(Number(teamId))) where.user = { teamId: Number(teamId) };
   if (statusCode) where.statusCode = statusCode;
   narrow(where, employeeWhereFor(user));
+
+  const filterValues = Object.fromEntries(
+    ["locationId", "departmentId", "sectionId", "teamId", "statusCode"].flatMap((k) => (p.get(k) ? [[k, p.get(k)]] : [])),
+  );
+  if (q.length >= 2 || Object.keys(filterValues).length) {
+    // One event per user, query and filter set per minute (type-ahead fires often).
+    const key = `${q.toLowerCase()}|${JSON.stringify(filterValues)}`;
+    void recordAuditEvent({
+      eventType: q ? "SEARCH_PERFORMED" : "FILTER_APPLIED",
+      description: q ? `Employee search: "${q.slice(0, 80)}"` : "Employee filter applied",
+      permission: "employees.view",
+      entity: "search",
+      metadata: { query: q.slice(0, 120), filters: filterValues },
+      idempotencyKey: `search:${user.id}:${Math.floor(Date.now() / 60_000)}:${createHash("sha1").update(key).digest("hex")}`,
+    });
+  }
 
   if (q) {
     where.OR = [

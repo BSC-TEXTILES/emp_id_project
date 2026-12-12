@@ -159,6 +159,18 @@ export const MODULES: ModuleDef[] = [
     description: "ID cards and QR codes",
     actions: { view: ["qr.view"], print: ["qr.print"], manage: ["qr.manage"] },
   },
+  {
+    key: "id_card_lifecycle",
+    label: "Employee Lifecycle Tracking",
+    group: "Employee Management",
+    description: "Registration-to-issue workflow diagram and timeline; management approval and card issue steps",
+    actions: {
+      view: ["lifecycle.view"],
+      approve: ["lifecycle.approve"],
+      print: ["lifecycle.issue"],
+      manage: ["lifecycle.manage"],
+    },
+  },
   { key: "reports", label: "Reports & Exports", group: "Employee Management", description: "Reports and Excel/PDF exports", actions: { view: ["exports.view"], export: ["exports.view"] } },
   { key: "birthday_dashboard", label: "Birthday Dashboard", group: "Employee Management", description: "Today's birthdays and upcoming birthdays widget", actions: { view: ["birthdays.view"] } },
   { key: "birthday_wishes", label: "Birthday Wishes", group: "Employee Management", description: "Send and view birthday wishes", actions: { view: ["birthdays.view"], create: ["birthdays.wish"] } },
@@ -175,6 +187,18 @@ export const MODULES: ModuleDef[] = [
   { key: "users", label: "User Management", group: "Administration", description: "User accounts and individual access", actions: { manage: ["users.manage"] } },
   { key: "roles", label: "Roles & Permissions", group: "Administration", description: "Role templates and access overview", actions: { manage: ["roles.manage"] } },
   { key: "audit_logs", label: "Audit Logs", group: "Administration", description: "System audit trail", actions: { view: ["audit.view"] } },
+  {
+    key: "audit_trail",
+    label: "Audit & Activity Tracking",
+    group: "Administration",
+    description: "Tamper-evident activity ledger, audit dashboard, reports and integrity checks (location-scoped users see only their locations)",
+    actions: {
+      view: ["audit_trail.view"],
+      export: ["audit_trail.export"],
+      // Precise GPS, full IP addresses, integrity verification.
+      manage: ["audit_trail.manage", "audit_trail.sensitive"],
+    },
+  },
   { key: "settings", label: "System Settings", group: "Administration", description: "Company and system configuration", actions: { manage: ["settings.manage"] } },
 
   // Employee profile sections (see sections.ts)

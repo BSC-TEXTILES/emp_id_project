@@ -12,6 +12,8 @@ import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/card";
 import { formatDate, formatDateTime } from "@bsc/backend/lib/format";
+import { auditedFetch } from "@/lib/audit-client";
+import { CorrectionForm } from "./correction-form";
 
 type Row = {
   id: number;
@@ -151,15 +153,22 @@ export function RegistrationTable({
       return;
     }
     setActing(action);
-    const res = await fetch(`/api/registrations/${detail.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
-      body: JSON.stringify({
-        action,
-        remarks: remarks.trim() || undefined,
-        employeeCode: employeeCode.trim() || undefined,
-      }),
-    }).catch(() => null);
+    const res = await auditedFetch(
+      `/api/registrations/${detail.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          remarks: remarks.trim() || undefined,
+          employeeCode: employeeCode.trim() || undefined,
+        }),
+      },
+      {
+        sensitive: action !== "CORRECTION",
+        purpose: `${action === "APPROVE" ? "approve" : "reject"} registration ${detail.referenceNo}`,
+      },
+    ).catch(() => null);
     const data = await res?.json().catch(() => ({}));
     setActing(null);
     if (!res || !res.ok) {
@@ -376,7 +385,12 @@ export function RegistrationTable({
                   <p className="text-sm text-slate-500">
                     {detail.guardianRelation === "HUSBAND" ? "W/O" : "S/O"} {detail.fatherName}
                   </p>
-                  <p className="mt-1 font-mono text-xs text-slate-500">{detail.referenceNo}</p>
+                  <p className="mt-1 font-mono text-xs text-slate-500">
+                    {detail.referenceNo}
+                    <Link href={`/dashboard/lifecycle/r-${detail.id}`} className="ml-2 font-sans text-brand-700 hover:underline">
+                      View lifecycle &amp; timeline
+                    </Link>
+                  </p>
                   <p className="mt-1 text-xs text-slate-500">Submitted {formatDateTime(detail.createdAt)}</p>
                 </div>
               </div>
@@ -442,6 +456,16 @@ export function RegistrationTable({
                   Last reviewed by {detail.reviewedBy.name} on {formatDateTime(detail.reviewedAt)}
                   {detail.hrRemarks ? ` — "${detail.hrRemarks}"` : ""}
                 </div>
+              ) : null}
+
+              {canReview && detail.statusCode === "CORRECTION_REQUESTED" ? (
+                <CorrectionForm
+                  detail={detail as unknown as Record<string, unknown> & { id: number }}
+                  onDone={() => {
+                    setSelected(null);
+                    router.refresh();
+                  }}
+                />
               ) : null}
 
               {canReview ? (

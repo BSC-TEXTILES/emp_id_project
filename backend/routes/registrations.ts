@@ -13,6 +13,7 @@ import { rateLimit, rateLimitKey } from "../lib/rate-limit";
 import { resolveOrgAssignment } from "../lib/org";
 import { resolveAddressPayload } from "../lib/services/address-payload";
 import { broadcast } from "../lib/realtime";
+import { recordAuditEvent } from "../lib/audit-trail/ledger";
 
 export const POST = handler(async (req: NextRequest) => {
   const settings = await getSettings();
@@ -97,7 +98,9 @@ export const POST = handler(async (req: NextRequest) => {
   const stored = await saveUploadedFile(photo, { folder: "photos/registrations", allowed: ALLOWED_IMAGE_TYPES });
 
   try {
-    const registration = await db.employeeRegistration.create({
+    const sessionUser = await getSessionUser();
+    const registration = await db.$transaction(async (tx) => {
+    const created = await tx.employeeRegistration.create({
       data: {
         referenceNo: randomReference("REG"),
         fullName: data.fullName,
@@ -147,7 +150,44 @@ export const POST = handler(async (req: NextRequest) => {
         submittedIp: ip,
         statusCode: "PENDING",
       },
-      select: { id: true, referenceNo: true, fullName: true, createdAt: true },
+      select: { id: true, referenceNo: true, fullName: true, createdAt: true, locationId: true },
+    });
+    const subject = {
+      registrationId: created.id,
+      employeeName: created.fullName,
+      locationId: created.locationId,
+      entity: "employee_registration",
+      entityId: created.id,
+      ip,
+    };
+    await recordAuditEvent(
+      {
+        ...subject,
+        eventType: "REGISTRATION_PHOTO_UPLOADED",
+        description: `Employee photograph uploaded for ${created.referenceNo}`,
+        metadata: { mimeType: photo.type, sizeBytes: photo.size },
+      },
+      { tx },
+    );
+    await recordAuditEvent(
+      {
+        ...subject,
+        eventType: "REGISTRATION_SUBMITTED",
+        description: `Registration ${created.referenceNo} submitted${sessionUser ? ` by ${sessionUser.name}` : " via public form"}`,
+        permission: sessionUser ? "registrations.create" : null,
+        updatedData: {
+          referenceNo: created.referenceNo,
+          fullName: created.fullName,
+          mobile: `******${mobile.slice(-4)}`,
+          locationId: created.locationId,
+          departmentId: assignment.departmentId,
+          designationId: data.designationId ?? null,
+          requestedEmployeeCode: requestedCode || null,
+        },
+      },
+      { tx },
+    );
+    return created;
     });
 
     await Promise.all([
@@ -158,19 +198,23 @@ export const POST = handler(async (req: NextRequest) => {
         link: `/dashboard/registrations?status=PENDING`,
       }),
       writeAudit({
+        actorId: sessionUser?.id ?? null,
+        actorName: sessionUser?.name ?? null,
+        actorRole: sessionUser?.roleCode ?? null,
         action: "REGISTRATION_SUBMITTED",
         entity: "employee_registration",
         entityId: registration.id,
         details: `Reference ${registration.referenceNo}`,
         ip,
+        skipLedger: true,
       }),
     ]);
 
-    broadcast("REGISTRATION_CREATED", {
-      id: registration.id,
-      referenceNo: registration.referenceNo,
-      fullName: registration.fullName,
-    });
+    broadcast(
+      "REGISTRATION_CREATED",
+      { id: registration.id, referenceNo: registration.referenceNo, fullName: registration.fullName },
+      registration.locationId,
+    );
     broadcast("METRICS_UPDATED", {});
 
     return json(

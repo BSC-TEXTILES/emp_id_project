@@ -18,6 +18,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
+import { recordFromPage } from "@bsc/backend/lib/audit-trail/page";
 import { db, ensureDbSynced } from "@bsc/backend/lib/db";
 import { decryptSecret, maskAccount, maskAadhaar, maskPan } from "@bsc/backend/lib/crypto";
 import { formatDate, formatDateTime, initials, titleCase } from "@bsc/backend/lib/format";
@@ -34,6 +35,7 @@ import { QrPanel } from "@/components/employees/qr-panel";
 import { SensitiveReveal } from "@/components/employees/sensitive-reveal";
 import { BirthdayWishes } from "@/components/employees/birthday-wishes";
 import { LoanDetails } from "@/components/employees/loan-details";
+import { LifecycleDetail } from "@/components/audit/lifecycle-detail";
 import { getRegistrationOptions } from "@bsc/backend/lib/masters";
 import { composeAddress, readAddress } from "@bsc/backend/lib/address";
 import type { EmployeeDocumentDbRow, AssignmentHistoryRow, ActivityLogRow } from "@/types/db-rows";
@@ -102,6 +104,23 @@ export default async function EmployeeProfilePage({
   if (!employee) notFound();
   // Record-level access: other employees' records look like they do not exist.
   if (!employeeInScope(user, employee)) notFound();
+  // Profile view audit: once per viewer per employee per 10 minutes (live refreshes re-render this page).
+  await recordFromPage(
+    user,
+    {
+      eventType: "EMPLOYEE_VIEWED",
+      description: `${user.name} viewed the profile of ${employee.employeeCode}`,
+      permission: "employees.view",
+      employeeId: employee.id,
+      employeeCode: employee.employeeCode,
+      employeeName: employee.fullName,
+      locationId: employee.locationId,
+      entity: "employee",
+      entityId: employee.id,
+      idempotencyKey: `emp-view:${employee.id}:${user.id}:${Math.floor(Date.now() / 600_000)}`,
+    },
+    `/dashboard/employees/${employee.id}`,
+  );
   // Section-level access: hidden sections are removed before anything renders
   // or is passed to client components.
   const sections = sectionAccess(user);
@@ -219,6 +238,14 @@ export default async function EmployeeProfilePage({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pb-1">
+              {can(user, "lifecycle.view") || can(user, "audit_trail.view") ? (
+                <Link
+                  href={`/dashboard/lifecycle/e-${employee.id}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Lifecycle &amp; activity
+                </Link>
+              ) : null}
               <EmployeeActions
                 employee={{
                   id: employee.id,
@@ -763,27 +790,38 @@ export default async function EmployeeProfilePage({
           </TabsContent>
 
           {/* Tab 9: Activity History */}
-          <TabsContent value="activity" className="p-6">
-            <div className="mb-4">
-              <h2 className="text-base font-semibold text-slate-900">Employee Activity & Audit Trail</h2>
-              <p className="text-xs text-slate-500">Chronological history of profile edits, photo uploads, status updates, transfers, and document actions.</p>
+          <TabsContent value="activity" className="space-y-6 p-6">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Employee Lifecycle &amp; Audit Trail</h2>
+              <p className="text-xs text-slate-500">Interactive workflow diagram, seconds-precision activity timeline (IST), and immutable audit history.</p>
             </div>
+            <LifecycleDetail
+              subject={{ employeeId: employee.id }}
+              perms={{
+                approve: can(user, "lifecycle.approve"),
+                issue: can(user, "lifecycle.issue"),
+                manage: can(user, "lifecycle.manage"),
+                print: can(user, "qr.print"),
+                viewAudit: can(user, "audit_trail.view"),
+              }}
+            />
             {employee.activityLogs.length ? (
-              <ol className="relative space-y-4 border-l border-slate-200 pl-5">
-                {employee.activityLogs.map((log: ActivityLogRow) => (
-                  <li key={log.id} className="relative">
-                    <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-600" />
-                    <p className="text-sm font-semibold text-slate-800">{titleCase(log.action)}</p>
-                    {log.details ? <p className="text-sm text-slate-600">{log.details}</p> : null}
-                    <p className="text-xs text-slate-400">
-                      {formatDateTime(log.createdAt)} {log.actor ? `· by ${log.actor.name}` : "· System"}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="text-sm text-slate-500">No activity recorded for this employee yet.</p>
-            )}
+              <div className="border-t border-slate-200 pt-5">
+                <h3 className="mb-3 text-sm font-semibold text-slate-800">Legacy Activity Log</h3>
+                <ol className="relative space-y-4 border-l border-slate-200 pl-5">
+                  {employee.activityLogs.map((log: ActivityLogRow) => (
+                    <li key={log.id} className="relative">
+                      <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-600" />
+                      <p className="text-sm font-semibold text-slate-800">{titleCase(log.action)}</p>
+                      {log.details ? <p className="text-sm text-slate-600">{log.details}</p> : null}
+                      <p className="text-xs text-slate-400">
+                        {formatDateTime(log.createdAt)} {log.actor ? `· by ${log.actor.name}` : "· System"}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : null}
           </TabsContent>
         </div>
       </Tabs>

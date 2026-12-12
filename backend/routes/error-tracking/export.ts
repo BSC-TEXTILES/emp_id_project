@@ -4,8 +4,9 @@ import { handler, requireApiUser, HttpError } from "../../lib/http";
 import { createWorkbook, xlsxResponse } from "../../lib/exports/xlsx";
 import { createTablePdf } from "../../lib/exports/pdf";
 import { getSettings } from "../../lib/settings";
+import { filtersFromQuery, trackDownload } from "../../lib/audit-trail/tracker";
 
-export const GET = handler(async (req: NextRequest) => {
+async function errorExportImpl(req: NextRequest): Promise<Response> {
   const user = await requireApiUser();
   if (
     user.roleCode !== "SUPER_ADMIN" &&
@@ -94,4 +95,17 @@ export const GET = handler(async (req: NextRequest) => {
   );
 
   return xlsxResponse(buffer, "BSC_Error_Tracking_Report.xlsx");
-});
+}
+
+export const GET = handler(
+  trackDownload(errorExportImpl, (req) => {
+    const p = req.nextUrl.searchParams;
+    return {
+      kind: "EXPORT",
+      reportName: "error-tracking",
+      format: p.get("format") ?? "csv",
+      filters: filtersFromQuery(req, ["format"]),
+      permission: "error_tracking.view",
+    };
+  }),
+);

@@ -1,4 +1,5 @@
 import { cookies, headers } from "next/headers";
+import { setAuditActor } from "./audit-trail/context";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db, ensureDbSynced } from "./db";
@@ -177,6 +178,17 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
       session.expiresAt.getTime() <= now || now - session.lastSeenAt.getTime() > IDLE_MS;
     if (expired || session.user.status !== "ACTIVE") {
       await db.session.deleteMany({ where: { id: session.id } }).catch(() => undefined);
+      if (expired) {
+        void import("./audit-trail/ledger").then(({ recordAuditEvent }) =>
+          recordAuditEvent({
+            eventType: "SESSION_EXPIRED",
+            actor: { id: session.user.id, name: session.user.name, roleCode: session.user.role.code, sessionId: session.id },
+            description: `Session expired (${session.expiresAt.getTime() <= now ? "absolute lifetime reached" : `idle for more than ${IDLE_MINUTES} minutes`})`,
+            entity: "session",
+            entityId: session.id,
+          }),
+        );
+      }
       return null;
     }
 
@@ -207,6 +219,13 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
       locationId: u.locationId,
       dataScope: u.dataScope,
       rows: u.dataScopes,
+    });
+
+    setAuditActor({
+      id: session.user.id,
+      name: session.user.name,
+      roleCode: session.user.role.code,
+      sessionId: session.id,
     });
 
     return {

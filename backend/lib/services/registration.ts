@@ -3,8 +3,9 @@ import { HttpError } from "../http";
 import { generateEmployeeCode, reserveManualEmployeeCode } from "../employee-code";
 import { createQrToken } from "../qr";
 import { getSettings } from "../settings";
-import { notifyRoles, writeAudit, HR_ROLES } from "../audit";
+import { notifyRoles, HR_ROLES } from "../audit";
 import { broadcast } from "../realtime";
+import { recordAuditEvent } from "../audit-trail/ledger";
 import type { SessionUser } from "../auth";
 
 export type ReviewInput = {
@@ -26,20 +27,44 @@ export async function reviewRegistration(registrationId: number, actor: SessionU
 
   const registration = await db.employeeRegistration.findUnique({
     where: { id: registrationId },
-    select: { id: true, fullName: true, referenceNo: true, statusCode: true },
+    select: { id: true, fullName: true, referenceNo: true, statusCode: true, hrRemarks: true, locationId: true },
   });
   if (!registration) throw new HttpError(404, "Registration not found");
   if (registration.statusCode === "APPROVED") throw new HttpError(409, "This registration has already been approved");
 
   const statusCode = input.action === "REJECT" ? "REJECTED" : "CORRECTION_REQUESTED";
-  await db.employeeRegistration.update({
-    where: { id: registrationId },
-    data: {
-      statusCode,
-      hrRemarks: input.remarks ?? null,
-      reviewedById: actor.id,
-      reviewedAt: new Date(),
-    },
+  // The status change and its audit event commit together or not at all.
+  await db.$transaction(async (tx) => {
+    await tx.employeeRegistration.update({
+      where: { id: registrationId },
+      data: {
+        statusCode,
+        hrRemarks: input.remarks ?? null,
+        reviewedById: actor.id,
+        reviewedAt: new Date(),
+      },
+    });
+    await recordAuditEvent(
+      {
+        eventType: `REGISTRATION_${input.action}`,
+        description:
+          input.action === "REJECT"
+            ? `HR rejected registration ${registration.referenceNo}`
+            : `HR requested corrections for registration ${registration.referenceNo}`,
+        actor: { id: actor.id, name: actor.name, roleCode: actor.roleCode, sessionId: actor.sessionId },
+        permission: "registrations.review",
+        registrationId,
+        employeeName: registration.fullName,
+        locationId: registration.locationId,
+        entity: "employee_registration",
+        entityId: registrationId,
+        previousData: { status: registration.statusCode, hrRemarks: registration.hrRemarks },
+        updatedData: { status: statusCode, hrRemarks: input.remarks ?? null },
+        remarks: input.remarks ?? null,
+        ip,
+      },
+      { tx },
+    );
   });
 
   await Promise.all([
@@ -53,18 +78,23 @@ export async function reviewRegistration(registrationId: number, actor: SessionU
       },
       actor.id,
     ),
-    writeAudit({
-      actorId: actor.id,
-      actorName: actor.name,
-      action: `REGISTRATION_${input.action}`,
-      entity: "employee_registration",
-      entityId: registrationId,
-      details: input.remarks ?? null,
-      ip,
-    }),
+    db.auditLog
+      .create({
+        data: {
+          actorId: actor.id,
+          actorName: actor.name,
+          actorRole: actor.roleCode,
+          action: `REGISTRATION_${input.action}`,
+          entity: "employee_registration",
+          entityId: String(registrationId),
+          details: input.remarks ?? null,
+          ip,
+        },
+      })
+      .catch((error: unknown) => console.error("[audit] failed to write log", error)),
   ]);
 
-  broadcast("REGISTRATION_STATUS_CHANGED", { id: registrationId, status: statusCode });
+  broadcast("REGISTRATION_STATUS_CHANGED", { id: registrationId, referenceNo: registration.referenceNo, status: statusCode }, registration.locationId);
   broadcast("METRICS_UPDATED", {});
 
   return { status: statusCode };
@@ -238,17 +268,91 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
       },
     });
 
-    await tx.auditLog.create({
+    const legacy = await tx.auditLog.create({
       data: {
         actorId: actor.id,
         actorName: actor.name,
+        actorRole: actor.roleCode,
         action: "REGISTRATION_APPROVED",
         entity: "employee",
         entityId: String(employee.id),
+        employeeCode,
         details: `Registration ${reg.referenceNo} approved; employee ID ${employeeCode}`,
         ip,
       },
     });
+
+    // Lifecycle events are part of the approval transaction: if any cannot be
+    // stored the approval rolls back instead of leaving an untracked employee.
+    const auditActor = { id: actor.id, name: actor.name, roleCode: actor.roleCode, sessionId: actor.sessionId };
+    const subject = {
+      employeeId: employee.id,
+      employeeCode,
+      employeeName: employee.fullName,
+      registrationId,
+      locationId: employee.locationId,
+    };
+    await recordAuditEvent(
+      {
+        ...subject,
+        eventType: "HR_VERIFICATION_COMPLETED",
+        description: `HR verified the details of registration ${reg.referenceNo}`,
+        actor: auditActor,
+        permission: "registrations.review",
+        entity: "employee_registration",
+        entityId: registrationId,
+        ip,
+      },
+      { tx },
+    );
+    await recordAuditEvent(
+      {
+        ...subject,
+        eventType: "REGISTRATION_APPROVED",
+        description: `HR approved registration ${reg.referenceNo}; employee ID ${employeeCode}`,
+        actor: auditActor,
+        permission: "registrations.review",
+        entity: "employee_registration",
+        entityId: registrationId,
+        previousData: { status: locked.statusCode },
+        updatedData: { status: "APPROVED", employeeCode, employeeId: employee.id },
+        remarks: input.remarks ?? null,
+        legacyAuditId: (legacy as { id?: number } | null)?.id ?? null,
+        ip,
+      },
+      { tx },
+    );
+    await recordAuditEvent(
+      {
+        ...subject,
+        eventType: "EMPLOYEE_CREATED",
+        description: `Employee record ${employeeCode} created from registration ${reg.referenceNo}`,
+        actor: auditActor,
+        entity: "employee",
+        entityId: employee.id,
+        updatedData: {
+          employeeCode,
+          fullName: employee.fullName,
+          locationId: employee.locationId,
+          departmentId: employee.departmentId,
+          designationId: employee.designationId,
+        },
+        ip,
+      },
+      { tx },
+    );
+    await recordAuditEvent(
+      {
+        ...subject,
+        eventType: "QR_GENERATED",
+        description: `ID card QR code generated for ${employeeCode}`,
+        actor: auditActor,
+        entity: "employee",
+        entityId: employee.id,
+        ip,
+      },
+      { tx },
+    );
 
     await tx.notification.createMany({
       data: (

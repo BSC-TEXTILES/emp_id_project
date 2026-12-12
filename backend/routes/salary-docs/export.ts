@@ -5,8 +5,9 @@ import { employeeWhereFor } from "../../lib/scope";
 import { createWorkbook, xlsxResponse } from "../../lib/exports/xlsx";
 import { createTablePdf } from "../../lib/exports/pdf";
 import { getSettings } from "../../lib/settings";
+import { filtersFromQuery, trackDownload } from "../../lib/audit-trail/tracker";
 
-export const GET = handler(async (req: NextRequest) => {
+async function salaryExportImpl(req: NextRequest): Promise<Response> {
   const user = await requireApiUser();
   if (
     user.roleCode !== "SUPER_ADMIN" &&
@@ -128,4 +129,17 @@ export const GET = handler(async (req: NextRequest) => {
   );
 
   return xlsxResponse(buffer, "BSC_Salary_Documentation_Report.xlsx");
-});
+}
+
+export const GET = handler(
+  trackDownload(salaryExportImpl, (req) => {
+    const p = req.nextUrl.searchParams;
+    return {
+      kind: "EXPORT",
+      reportName: `salary-docs:${p.get("type") ?? p.get("report") ?? "export"}`,
+      format: p.get("format") ?? "xlsx",
+      filters: filtersFromQuery(req, ["format"]),
+      permission: "salary_docs.export",
+    };
+  }),
+);

@@ -1,3 +1,4 @@
+import type { NextRequest } from "next/server";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
 import { ensureDbSynced } from "../../lib/db";
 import { can } from "../../lib/auth";
@@ -5,10 +6,11 @@ import { xlsxResponse } from "../../lib/exports/xlsx";
 import { buildReport, REPORT_TYPES, reportRowsForScreen, reportToPdf, reportToXlsx, type ReportType } from "../../lib/loans/recovery/reports";
 import { writeLoanAudit } from "../../lib/loans/recovery/common";
 import { PERM, intParam, ip, portfolioFilters } from "./_shared";
+import { filtersFromQuery, trackDownload } from "../../lib/audit-trail/tracker";
 
 const STATUSES = ["ACTIVE", "CLOSED", "OVERDUE", "PARTIAL", "DUE_TODAY", "DUE_SOON", "UPCOMING", "NOT_STARTED"];
 
-export const GET = handler(async (req) => {
+async function loanReportImpl(req: NextRequest): Promise<Response> {
   const user = await requireApiUser(PERM.view);
   await ensureDbSynced().catch(() => undefined);
   const sp = req.nextUrl.searchParams;
@@ -35,4 +37,18 @@ export const GET = handler(async (req) => {
     });
   }
   throw new HttpError(422, "Unknown format");
-});
+}
+
+export const GET = handler(
+  trackDownload(loanReportImpl, (req) => {
+    const p = req.nextUrl.searchParams;
+    const format = p.get("format") ?? "json";
+    return {
+      kind: "EXPORT",
+      skip: format === "json",
+      reportName: `loan-report:${p.get("type") ?? "summary"}`,
+      format,
+      filters: filtersFromQuery(req, ["format"]),
+    };
+  }),
+);

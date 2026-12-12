@@ -7,6 +7,8 @@ export type RealtimeEvent = {
   type: string;
   payload: unknown;
   locationId?: number | null;
+  /** When set, only users holding one of these permission keys receive the event. */
+  permission?: string[];
   timestamp: number;
 };
 
@@ -29,7 +31,12 @@ if (process.env.NODE_ENV !== "production") {
  * Broadcasts an application-wide real-time event to all connected clients via SSE.
  * Includes unique event ID and sequence number for client-side deduplication.
  */
-export function broadcast(type: string, payload: unknown = {}, locationId?: number | null) {
+export function broadcast(
+  type: string,
+  payload: unknown = {},
+  locationId?: number | null,
+  opts: { permission?: string[] } = {},
+) {
   seqCounter++;
   const event: RealtimeEvent = {
     id: `evt_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`,
@@ -37,6 +44,7 @@ export function broadcast(type: string, payload: unknown = {}, locationId?: numb
     type,
     payload,
     locationId: locationId ?? null,
+    permission: opts.permission,
     timestamp: Date.now(),
   };
   emitter.emit("event", event);

@@ -5,7 +5,8 @@ import { NextRequest } from "next/server";
 import crypto from "node:crypto";
 import QRCode from "qrcode";
 import { db } from "../../lib/db";
-import { handler, json, requireApiUser, HttpError } from "../../lib/http";
+import { handler, json, requireApiUser, HttpError, clientIp } from "../../lib/http";
+import { writeAudit, logActivity } from "../../lib/audit";
 
 export const GET = handler(async (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => {
   const user = await requireApiUser("qr.view");
@@ -29,7 +30,28 @@ export const GET = handler(async (req: NextRequest, ctx: { params: Promise<Recor
         employeeId,
         token,
         isActive: true,
+        createdById: user.id,
       },
+    });
+    await writeAudit({
+      actorId: user.id,
+      actorName: user.name,
+      actorRole: user.roleCode,
+      action: "QR_GENERATED",
+      entity: "employee",
+      entityId: employeeId,
+      employeeId,
+      employeeCode: employee.employeeCode,
+      permission: "qr.view",
+      details: `Generated QR token for ${employee.employeeCode}`,
+      ip: clientIp(req),
+      userAgent: req.headers.get("user-agent"),
+    });
+    await logActivity({
+      employeeId,
+      actorId: user.id,
+      action: "QR_GENERATED",
+      details: `Generated QR token for ${employee.employeeCode}`,
     });
   }
 
@@ -40,6 +62,28 @@ export const GET = handler(async (req: NextRequest, ctx: { params: Promise<Recor
     margin: 2,
     width: 320,
     color: { dark: "#1e293b", light: "#ffffff" },
+  });
+
+  await writeAudit({
+    actorId: user.id,
+    actorName: user.name,
+    actorRole: user.roleCode,
+    action: "QR_GENERATED",
+    entity: "employee",
+    entityId: employeeId,
+    employeeId,
+    employeeCode: employee.employeeCode,
+    permission: "qr.manage",
+    details: `Regenerated QR token for ${employee.employeeCode} (previous active token revoked)`,
+    remarks: "QR token regenerated and previous active token revoked",
+    ip: clientIp(req),
+    userAgent: req.headers.get("user-agent"),
+  });
+  await logActivity({
+    employeeId,
+    actorId: user.id,
+    action: "QR_REGENERATED",
+    details: `Regenerated QR token for ${employee.employeeCode}`,
   });
 
   return json({
@@ -82,6 +126,28 @@ export const POST = handler(async (req: NextRequest, ctx: { params: Promise<Reco
     margin: 2,
     width: 320,
     color: { dark: "#1e293b", light: "#ffffff" },
+  });
+
+  await writeAudit({
+    actorId: user.id,
+    actorName: user.name,
+    actorRole: user.roleCode,
+    action: "QR_GENERATED",
+    entity: "employee",
+    entityId: employeeId,
+    employeeId,
+    employeeCode: employee.employeeCode,
+    permission: "qr.manage",
+    details: `Regenerated QR token for ${employee.employeeCode} (previous active token revoked)`,
+    remarks: "QR token regenerated and previous active token revoked",
+    ip: clientIp(req),
+    userAgent: req.headers.get("user-agent"),
+  });
+  await logActivity({
+    employeeId,
+    actorId: user.id,
+    action: "QR_REGENERATED",
+    details: `Regenerated QR token for ${employee.employeeCode}`,
   });
 
   return json({

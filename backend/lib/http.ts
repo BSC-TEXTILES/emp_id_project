@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import { getSessionUser, SessionUser, can } from "./auth";
 import { ensureDbSynced } from "./db";
 import { recordError, recordPerformanceMetric } from "./error-tracker";
+import { buildContext, getAuditContext, runWithAuditContext, setAuditActor } from "./audit-trail/context";
 
 export class HttpError extends Error {
   status: number;
@@ -54,7 +55,16 @@ function assertSameOrigin(req: NextRequest) {
 export async function requireApiUser(permission?: string): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) throw new HttpError(401, "Authentication required");
+  setAuditActor({
+    id: user.id,
+    name: user.name,
+    roleCode: user.roleCode,
+    sessionId: user.sessionId,
+    permissions: user.permissions,
+  });
   if (permission && !can(user, permission)) {
+    const ctx = getAuditContext();
+    if (ctx) ctx.notes.deniedPermission = permission;
     throw new HttpError(403, "You do not have permission to perform this action");
   }
   return user;
@@ -62,8 +72,64 @@ export async function requireApiUser(permission?: string): Promise<SessionUser> 
 
 type Handler = (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
 
-/** Wraps route handlers with CSRF, error mapping and no-store defaults. */
+const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * Wraps route handlers with CSRF, error mapping and no-store defaults, and opens
+ * the audit context (transaction ID, IP, device) every audit event in the
+ * request inherits. Failed state-changing requests and permission denials are
+ * recorded in the audit ledger.
+ */
 export function handler(fn: Handler): Handler {
+  const inner = baseHandler(fn);
+  return (req, routeCtx) => {
+    const auditCtx = buildContext({
+      ip: resolveClientIp(req),
+      userAgent: req.headers.get("user-agent"),
+      method: req.method,
+      path: req.nextUrl?.pathname ?? null,
+      transactionId: req.headers.get("x-transaction-id") ?? req.nextUrl?.searchParams.get("atx"),
+    });
+    return runWithAuditContext(auditCtx, async () => {
+      const res = await inner(req, routeCtx);
+      try {
+        res.headers.set("x-transaction-id", auditCtx.transactionId);
+      } catch {
+        // immutable headers
+      }
+      const denied = res.status === 403 && auditCtx.notes.deniedPermission;
+      if (denied || (MUTATING.has(req.method) && res.status >= 400 && res.status !== 401)) {
+        void recordFailure(req, res, auditCtx.notes.deniedPermission as string | undefined);
+      }
+      return res;
+    });
+  };
+}
+
+async function recordFailure(req: NextRequest, res: Response, deniedPermission?: string) {
+  try {
+    let message = "";
+    if ((res.headers.get("content-type") ?? "").includes("application/json")) {
+      const body = (await res.clone().json().catch(() => null)) as { error?: string } | null;
+      message = body?.error ?? "";
+    }
+    const { recordAuditEvent } = await import("./audit-trail/ledger");
+    const path = req.nextUrl?.pathname ?? "";
+    await recordAuditEvent({
+      eventType: res.status === 403 ? "ACCESS_DENIED" : "OPERATION_FAILED",
+      result: res.status === 403 ? "DENIED" : "FAILED",
+      description: `${req.method} ${path} → ${res.status}${message ? `: ${message}` : ""}`.slice(0, 500),
+      permission: deniedPermission ?? null,
+      entity: "api",
+      entityId: path.slice(0, 60),
+      metadata: { status: res.status },
+    });
+  } catch (error) {
+    console.error("[audit-trail] could not record failed request", error);
+  }
+}
+
+function baseHandler(fn: Handler): Handler {
   return async (req, ctx) => {
     const startedAt = Date.now();
     const correlationId = req.headers.get("x-request-id") || crypto.randomUUID().slice(0, 12);

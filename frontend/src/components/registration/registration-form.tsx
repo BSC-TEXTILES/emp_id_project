@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { auditedFetch, newTransactionId, reportClientEvent } from "@/lib/audit-client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -153,6 +154,14 @@ export function RegistrationForm({
       : Math.round(((step + 1) / steps.length) * 100);
 
   // Restore a text-only draft; photographs are never stored in the browser.
+  // Audit: "registration initiated" when an HR user opens the internal form.
+  const auditTxRef = useRef<string>("");
+  useEffect(() => {
+    if (mode !== "hr") return;
+    auditTxRef.current = newTransactionId("REG");
+    void reportClientEvent("REGISTRATION_FORM_OPENED", { transactionId: auditTxRef.current, details: "Internal registration form opened" });
+  }, [mode]);
+
   useEffect(() => {
     if (mode !== "public") return;
     try {
@@ -425,11 +434,20 @@ export function RegistrationForm({
     form.append("photo", photo);
 
     try {
-      const response = await fetch("/api/registrations", {
-        method: "POST",
-        headers: { "x-requested-with": "bsc-hrms" },
-        body: form,
-      });
+      // HR submissions share the form's transaction ID (so "registration initiated"
+      // links to the submission) and ask once for location consent.
+      const response =
+        mode === "hr"
+          ? await auditedFetch(
+              "/api/registrations",
+              { method: "POST", body: form },
+              { transactionId: auditTxRef.current, sensitive: true, purpose: "submit a new employee registration" },
+            )
+          : await fetch("/api/registrations", {
+              method: "POST",
+              headers: { "x-requested-with": "bsc-hrms" },
+              body: form,
+            });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (data.fieldErrors) {

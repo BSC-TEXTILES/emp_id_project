@@ -12,8 +12,9 @@ import { getSettings } from "../../lib/settings";
 import { generateQrPng, qrVerifyUrl, createQrToken } from "../../lib/qr";
 import { createEmployeeCardPdf } from "../../lib/exports/pdf";
 import { PassThrough } from "stream";
+import { filtersFromQuery, trackDownload } from "../../lib/audit-trail/tracker";
 
-export const GET = handler(async (req: NextRequest) => {
+async function zipImpl(req: NextRequest): Promise<Response> {
   const user = await requireApiUser("exports.view");
   const p = req.nextUrl.searchParams;
   const settings = await getSettings();
@@ -342,4 +343,16 @@ export const GET = handler(async (req: NextRequest) => {
       "Cache-Control": "no-store",
     },
   });
-});
+}
+
+export const GET = handler(
+  trackDownload(zipImpl, (req) => {
+    return {
+      kind: "EXPORT",
+      reportName: "complete-zip-export",
+      format: "zip",
+      filters: filtersFromQuery(req),
+      permission: "exports.view",
+    };
+  }),
+);

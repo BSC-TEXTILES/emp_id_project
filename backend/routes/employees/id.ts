@@ -267,6 +267,10 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       action: "EMPLOYEE_UPDATED",
       entity: "employee",
       entityId: employeeId,
+      employeeId,
+      employeeCode: updated.employeeCode,
+      permission: "employees.edit",
+      ...changeSnapshot(existing as unknown as Record<string, unknown>, updated as unknown as Record<string, unknown>, Object.keys(data)),
       details: `${existing.employeeCode} details edited${codeChanged ? `; Employee ID changed to ${newEmployeeCode}` : ""}${orgChanged ? `; assignment ${fromPath} → ${toPath}` : ""}${locked.length ? `; ignored  field(s) in sections without edit access` : ""}`,
       ip: clientIp(req),
     }),
@@ -316,3 +320,13 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
         : `Employee ${result.employeeCode} anonymised. Loan, payroll and PF/ESI records were retained as legally required`,
   });
 });
+
+/** Before/after values of the fields that actually changed (secrets are redacted by the audit ledger). */
+function changeSnapshot(before: Record<string, unknown>, after: Record<string, unknown>, keys: string[]) {
+  const norm = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null || v === "" ? null : String(v));
+  const changed = keys.filter((k) => k in after && norm(before[k]) !== norm(after[k]));
+  return {
+    previousData: Object.fromEntries(changed.map((k) => [k, before[k] ?? null])),
+    updatedData: Object.fromEntries(changed.map((k) => [k, after[k] ?? null])),
+  };
+}
