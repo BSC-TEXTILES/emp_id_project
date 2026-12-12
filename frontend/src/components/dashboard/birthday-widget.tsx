@@ -177,7 +177,7 @@ export function BirthdayWidget({ employees: propEmployees }: BirthdayWidgetProps
                 <Link
                   key={emp.id}
                   href={`/dashboard/employees/${emp.id}`}
-                  className="flex items-center gap-3 p-3 rounded-lg border border-rose-100 bg-rose-50 hover:bg-rose-100 transition-colors group"
+                  className="flex items-center gap-3 p-3 rounded-lg border border-rose-100 bg-rose-50 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 transition-colors group"
                 >
                   <div className="relative h-12 w-10 flex-shrink-0">
                     {emp.photoPath ? (

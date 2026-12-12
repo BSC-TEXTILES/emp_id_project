@@ -280,7 +280,7 @@ export default async function DashboardPage({
             </div>
             <Link
               href="/dashboard/registrations/new"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-900 shadow hover:bg-brand-50 transition"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-900 shadow hover:bg-brand-50 dark:bg-slate-900 dark:text-white dark:ring-1 dark:ring-white/25 dark:hover:bg-slate-800 transition"
             >
               <UserPlus className="h-4 w-4 text-brand-700" /> Register Employee
             </Link>

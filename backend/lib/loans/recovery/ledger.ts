@@ -215,6 +215,32 @@ export async function createImportedLoan(
   return state;
 }
 
+const generatedColumnCache = new Map<string, boolean>();
+
+export async function isGeneratedColumn(table: string, column: string, conn?: Executor): Promise<boolean> {
+  const key = `${table}.${column}`;
+  const cached = generatedColumnCache.get(key);
+  if (cached !== undefined) return cached;
+  try {
+    const rows = await query<{ extra: string | null }[]>(
+      `SELECT EXTRA AS extra FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1`,
+      [table, column],
+      conn,
+    );
+    const result = Boolean(rows[0]?.extra && rows[0].extra.toUpperCase().includes("GENERATED"));
+    generatedColumnCache.set(key, result);
+    return result;
+  } catch {
+    generatedColumnCache.set(key, false);
+    return false;
+  }
+}
+
+export async function isImportKeyGenerated(conn?: Executor): Promise<boolean> {
+  return isGeneratedColumn("loan_recovery_records", "importKey", conn);
+}
+
 /** In-memory loan used while previewing rows that would create a loan. */
 export function virtualLoan(input: { employeeId: number; principal: number; emi: number | null; tenure: number | null; disbursementDate: string; firstDueDate: string }): LoanState {
   const schedule = newLoanSchedule(input.principal, input.emi, input.tenure, input.firstDueDate);
@@ -310,19 +336,22 @@ export async function applyRecovery(state: LoanState, input: RecoveryInput, conn
         conn,
       );
     }
+    const generatedKey = await isImportKeyGenerated(conn);
     const importKey = input.source === "EXCEL_IMPORT" ? `${state.id}-${input.period.year}-${input.period.month}` : null;
-    const rec = await execute(
-      `INSERT INTO loan_recovery_records
-         (loanId, employeeId, periodYear, periodMonth, scheduledAmount, arrearsBefore, principalRecovered, interestRecovered,
+    const baseCols = `loanId, employeeId, periodYear, periodMonth, scheduledAmount, arrearsBefore, principalRecovered, interestRecovered,
           totalRecovered, shortfall, advanceAmount, principalOutstandingAfter, outstandingAfter, status, allocation, source,
-          importId, importRowId, repaymentId, recoveryDate, remarks, createdById, importKey)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [
-        state.id, state.employeeId, input.period.year, input.period.month, cls.scheduledAmount, cls.arrearsBefore,
-        principalRecovered, interestRecovered, input.total, cls.shortfall, cls.advanceAmount, position.principalOutstanding,
-        position.balance, cls.status, input.split ? "EXPLICIT" : "SCHEDULE", input.source, input.importId, input.importRowId,
-        repaymentId, input.recoveryDate, input.remarks, input.actorId, importKey,
-      ],
+          importId, importRowId, repaymentId, recoveryDate, remarks, createdById`;
+    const baseParams = [
+      state.id, state.employeeId, input.period.year, input.period.month, cls.scheduledAmount, cls.arrearsBefore,
+      principalRecovered, interestRecovered, input.total, cls.shortfall, cls.advanceAmount, position.principalOutstanding,
+      position.balance, cls.status, input.split ? "EXPLICIT" : "SCHEDULE", input.source, input.importId, input.importRowId,
+      repaymentId, input.recoveryDate, input.remarks, input.actorId,
+    ];
+    const rec = await execute(
+      generatedKey
+        ? `INSERT INTO loan_recovery_records (${baseCols}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+        : `INSERT INTO loan_recovery_records (${baseCols}, importKey) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      generatedKey ? baseParams : [...baseParams, importKey],
       conn,
     );
     recordId = rec.insertId;
@@ -369,8 +398,11 @@ export async function reverseRecoveryRecord(conn: Executor, recordId: number, ac
   );
   if (!record) throw new Error("Recovery record not found");
   if (record.reversedAt) throw new Error("Recovery record is already reversed");
+  const generatedKey = await isImportKeyGenerated(conn);
   await execute(
-    "UPDATE loan_recovery_records SET reversedAt = CURRENT_TIMESTAMP(3), reversedById = ?, reversalReason = ?, importKey = NULL WHERE id = ?",
+    generatedKey
+      ? "UPDATE loan_recovery_records SET reversedAt = CURRENT_TIMESTAMP(3), reversedById = ?, reversalReason = ? WHERE id = ?"
+      : "UPDATE loan_recovery_records SET reversedAt = CURRENT_TIMESTAMP(3), reversedById = ?, reversalReason = ?, importKey = NULL WHERE id = ?",
     [actorId, reason, recordId],
     conn,
   );
