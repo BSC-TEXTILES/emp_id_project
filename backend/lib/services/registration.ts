@@ -1,7 +1,7 @@
 import { db } from "../db";
 import { HttpError } from "../http";
 import { generateEmployeeCode, reserveManualEmployeeCode } from "../employee-code";
-import { createQrToken } from "../qr";
+import { completeOnboarding } from "./onboarding";
 import { getSettings } from "../settings";
 import { notifyRoles, HR_ROLES } from "../audit";
 import { broadcast } from "../realtime";
@@ -217,19 +217,6 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
       });
     }
 
-    await tx.employeeDepartmentAssignment.create({
-      data: {
-        employeeId: employee.id,
-        storeId: employee.locationId,
-        floorId: employee.floorId,
-        departmentId: employee.departmentId,
-        sectionId: employee.sectionId,
-        subsectionId: employee.subsectionId,
-        designationId: employee.designationId,
-        reportingManagerId: employee.reportingManagerId,
-      },
-    });
-
     if (reg.bankName || reg.accountNumber) {
       await tx.employeeBankDetail.create({
         data: {
@@ -246,8 +233,6 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
       });
     }
 
-    const qr = await createQrToken(employee.id, actor.id, tx);
-
     await tx.employeeRegistration.update({
       where: { id: registrationId },
       data: {
@@ -256,15 +241,6 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
         reviewedById: actor.id,
         reviewedAt: new Date(),
         approvedEmployeeId: employee.id,
-      },
-    });
-
-    await tx.employeeActivityLog.create({
-      data: {
-        employeeId: employee.id,
-        actorId: actor.id,
-        action: "EMPLOYEE_CREATED",
-        details: `Created from registration ${reg.referenceNo} with employee ID ${employeeCode}`,
       },
     });
 
@@ -282,8 +258,7 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
       },
     });
 
-    // Lifecycle events are part of the approval transaction: if any cannot be
-    // stored the approval rolls back instead of leaving an untracked employee.
+    // Approval events and on-boarding share one transaction: all or nothing.
     const auditActor = { id: actor.id, name: actor.name, roleCode: actor.roleCode, sessionId: actor.sessionId };
     const subject = {
       employeeId: employee.id,
@@ -322,51 +297,14 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
       },
       { tx },
     );
-    await recordAuditEvent(
-      {
-        ...subject,
-        eventType: "EMPLOYEE_CREATED",
-        description: `Employee record ${employeeCode} created from registration ${reg.referenceNo}`,
-        actor: auditActor,
-        entity: "employee",
-        entityId: employee.id,
-        updatedData: {
-          employeeCode,
-          fullName: employee.fullName,
-          locationId: employee.locationId,
-          departmentId: employee.departmentId,
-          designationId: employee.designationId,
-        },
-        ip,
-      },
-      { tx },
-    );
-    await recordAuditEvent(
-      {
-        ...subject,
-        eventType: "QR_GENERATED",
-        description: `ID card QR code generated for ${employeeCode}`,
-        actor: auditActor,
-        entity: "employee",
-        entityId: employee.id,
-        ip,
-      },
-      { tx },
-    );
-
-    await tx.notification.createMany({
-      data: (
-        await tx.user.findMany({
-          where: { status: "ACTIVE", role: { code: { in: HR_ROLES } }, id: { not: actor.id } },
-          select: { id: true },
-        })
-      ).map((u) => ({
-        userId: u.id,
-        type: "REGISTRATION",
-        title: "Registration approved",
-        message: `${reg.fullName} was approved with employee ID ${employeeCode}.`,
-        link: `/dashboard/employees/${employee.id}`,
-      })),
+    const { qrToken } = await completeOnboarding(tx, {
+      employee,
+      actor,
+      ip,
+      sourceLabel: `registration ${reg.referenceNo}`,
+      registrationId,
+      remarks: input.remarks ?? null,
+      permission: "registrations.review",
     });
 
     broadcast("EMPLOYEE_CREATED", {
@@ -378,6 +316,6 @@ async function approveRegistration(registrationId: number, actor: SessionUser, i
     broadcast("REGISTRATION_STATUS_CHANGED", { id: registrationId, status: "APPROVED" });
     broadcast("METRICS_UPDATED", {});
 
-    return { employeeId: employee.id, employeeCode, qrToken: qr.token };
+    return { employeeId: employee.id, employeeCode, qrToken };
   });
 }

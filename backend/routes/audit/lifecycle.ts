@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import crypto from "node:crypto";
 import { z } from "zod";
 import { db, query } from "../../lib/db";
 import { can } from "../../lib/auth";
@@ -99,24 +100,67 @@ export const POST = handler(async (req: NextRequest) => {
         data: { isActive: false, revokedAt: new Date() },
       });
     }
-    return recordAuditEvent(
+
+    const baseSubject = {
+      employeeId: employee.id,
+      employeeCode: employee.employeeCode,
+      employeeName: employee.fullName,
+      locationId: employee.locationId,
+      entity: "employee",
+      entityId: employee.id,
+      ip,
+    };
+
+    const recorded = await recordAuditEvent(
       {
+        ...baseSubject,
         eventType,
         description: `${user.name}: ${eventType.replace(/_/g, " ").toLowerCase()} for ${employee.employeeCode}`,
         permission: def.permission,
-        employeeId: employee.id,
-        employeeCode: employee.employeeCode,
-        employeeName: employee.fullName,
-        locationId: employee.locationId,
-        entity: "employee",
-        entityId: employee.id,
         previousData,
         updatedData,
         remarks: body.remarks ?? null,
-        ip,
       },
       { tx },
     );
+
+    if (body.action === "MANAGEMENT_APPROVE") {
+      if (!activeQr) {
+        const token = `QR_${employee.employeeCode}_${crypto.randomBytes(16).toString("hex")}`;
+        await tx.employeeQrToken.create({
+          data: { employeeId: employee.id, token, isActive: true, createdById: user.id },
+        });
+        await recordAuditEvent(
+          {
+            ...baseSubject,
+            eventType: "QR_GENERATED",
+            description: `ID card QR code generated for ${employee.employeeCode}`,
+            permission: def.permission,
+          },
+          { tx },
+        );
+      }
+      await recordAuditEvent(
+        {
+          ...baseSubject,
+          eventType: "ID_CARD_GENERATED",
+          description: `ID card generated on management approval for ${employee.employeeCode}`,
+          permission: def.permission,
+        },
+        { tx },
+      );
+      await recordAuditEvent(
+        {
+          ...baseSubject,
+          eventType: "ID_CARD_ISSUED",
+          description: `Employee lifecycle completed and ID card issued for ${employee.employeeCode}`,
+          permission: def.permission,
+        },
+        { tx },
+      );
+    }
+
+    return recorded;
   });
 
   await writeAudit({

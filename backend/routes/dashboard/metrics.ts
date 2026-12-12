@@ -51,19 +51,12 @@ export const GET = handler(async (req: NextRequest) => {
     };
   }
 
-  const totalEmployees = await db.employee.count({ where: employeeWhere });
-
-  const mandatoryCategories = await db.documentCategory.findMany({
-    where: { isMandatory: true, isActive: true },
-    select: { id: true },
-  });
-  const mandatoryCount = mandatoryCategories.length;
+  const hasEmployeeFilter = Object.keys(employeeWhere).length > 0;
+  const employeeRelationFilter = hasEmployeeFilter ? { employee: employeeWhere } : {};
 
   const documentWhere: any = {
     isCurrent: true,
-    ...(employeeWhere.locationId || employeeWhere.departmentId
-      ? { employee: employeeWhere }
-      : {}),
+    ...employeeRelationFilter,
     ...(startDate || endDate
       ? {
           createdAt: {
@@ -75,6 +68,8 @@ export const GET = handler(async (req: NextRequest) => {
   };
 
   const [
+    totalEmployees,
+    mandatoryCategories,
     pendingVerificationDocs,
     rejectedDocs,
     verifiedDocs,
@@ -84,7 +79,13 @@ export const GET = handler(async (req: NextRequest) => {
     jobAppsReceived,
     newEmployeesRegistered,
     qrCodesGenerated,
+    employeesWithDocs,
   ] = await Promise.all([
+    db.employee.count({ where: employeeWhere }),
+    db.documentCategory.findMany({
+      where: { isMandatory: true, isActive: true },
+      select: { id: true },
+    }),
     db.employeeDocument.count({
       where: { ...documentWhere, verificationStatus: "PENDING" },
     }),
@@ -97,19 +98,19 @@ export const GET = handler(async (req: NextRequest) => {
     db.employeePfDetail.count({
       where: {
         verificationStatus: "VERIFIED",
-        ...(employeeWhere.locationId || employeeWhere.departmentId ? { employee: employeeWhere } : {}),
+        ...employeeRelationFilter,
       },
     }),
     db.employeeEsiDetail.count({
       where: {
         verificationStatus: "VERIFIED",
-        ...(employeeWhere.locationId || employeeWhere.departmentId ? { employee: employeeWhere } : {}),
+        ...employeeRelationFilter,
       },
     }),
     db.employeeBankDetail.count({
       where: {
         verificationStatus: "VERIFIED",
-        ...(employeeWhere.locationId || employeeWhere.departmentId ? { employee: employeeWhere } : {}),
+        ...employeeRelationFilter,
       },
     }),
     db.jobApplication.count({
@@ -128,26 +129,26 @@ export const GET = handler(async (req: NextRequest) => {
       where: {
         isActive: true,
         ...(startDate || endDate ? dateFilter : {}),
-        ...(employeeWhere.locationId || employeeWhere.departmentId ? { employee: employeeWhere } : {}),
+        ...employeeRelationFilter,
+      },
+    }),
+    db.employee.findMany({
+      where: employeeWhere,
+      select: {
+        id: true,
+        documents: {
+          where: {
+            isCurrent: true,
+            verificationStatus: { in: ["PENDING", "VERIFIED"] },
+            category: { isMandatory: true },
+          },
+          select: { categoryId: true },
+        },
       },
     }),
   ]);
 
-  const employeesWithDocs = await db.employee.findMany({
-    where: employeeWhere,
-    select: {
-      id: true,
-      documents: {
-        where: {
-          isCurrent: true,
-          verificationStatus: { in: ["PENDING", "VERIFIED"] },
-          category: { isMandatory: true },
-        },
-        select: { categoryId: true },
-      },
-    },
-    take: 1000,
-  });
+  const mandatoryCount = mandatoryCategories.length;
 
   let employeesWithCompleteDocs = 0;
   let employeesWithMissingDocs = 0;

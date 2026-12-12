@@ -65,6 +65,8 @@ export function EmployeePhotoAvatar({
       ref={imgRef}
       src={`/api/employees/${employeeId}/photo?t=${cacheBuster}`}
       alt={fullName}
+      loading="lazy"
+      decoding="async"
       onError={() => setFailed(true)}
       onLoad={(e) => {
         if (e.currentTarget.naturalWidth <= 1 || e.currentTarget.naturalHeight <= 1) {

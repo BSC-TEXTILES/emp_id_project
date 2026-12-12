@@ -137,11 +137,30 @@ export function buildLifecycle(events: LifecycleEvent[], facts: LifecycleFacts =
       fromRecord("CORRECTION_REQUIRED", "ACTION_REQUIRED", reg.reviewedAt, reg.reviewedByName, reg.hrRemarks ?? "Correction requested");
     }
   }
-  if (facts.employee) {
-    fromRecord("HR_APPROVAL", "DONE", null, null, "Employee record exists (approved before tracking began)");
+  const emp = facts.employee;
+  if (emp) {
+    if (!reg) {
+      // Added by HR / admin directly (or from a job application): there was no
+      // self-registration, and creating the record was the HR approval.
+      const by = emp.createdByName;
+      fromRecord("REGISTRATION_INITIATED", "DONE", emp.createdAt, by, "Employee added by HR (no self-registration)");
+      fromRecord("DETAILS_SUBMITTED", "DONE", emp.createdAt, by, "Details entered by HR");
+      fromRecord("HR_VERIFICATION", "DONE", emp.createdAt, by, "Verified by HR when the record was created");
+      fromRecord("HR_APPROVAL", "DONE", emp.createdAt, by, "Approved by HR when the record was created");
+    } else {
+      fromRecord("HR_APPROVAL", "DONE", null, null, "Employee record exists (approved before tracking began)");
+    }
+    // Approval creates the employee; the management step is part of that approval.
+    fromRecord("MANAGEMENT_APPROVAL", "DONE", reg?.reviewedAt ?? emp.createdAt, reg?.reviewedByName ?? emp.createdByName, "Completed with the approval (before full tracking)");
   }
   if (facts.qr) {
     fromRecord("QR_CODE_GENERATION", "DONE", facts.qr.createdAt, null, facts.qr.isActive ? "Active QR code on record" : "QR code on record (revoked)");
+  }
+  if (emp && facts.qr) {
+    // An approved employee with a QR code has an ID card: cards are drawn from the
+    // record on demand. Approval issues the card, so the on-boarding is complete.
+    fromRecord("ID_CARD_GENERATION", "DONE", facts.qr.createdAt, null, "ID card available from the employee record");
+    fromRecord("ID_CARD_ISSUED", "DONE", facts.qr.createdAt, null, "Issued on approval (before full tracking)");
   }
 
   // Derived states.
@@ -161,9 +180,23 @@ export function buildLifecycle(events: LifecycleEvent[], facts: LifecycleFacts =
   const resub = node("RESUBMITTED");
   if (correction.at && resub.at && resub.at >= correction.at) correction.status = "DONE";
   if (correction.status === "DONE" && done("HR_APPROVAL")) correction.status = "DONE";
-  if (done("ID_CARD_ISSUED")) node("COMPLETED").status = "DONE";
-  if (done("COMPLETED")) {
-    Object.assign(node("COMPLETED"), { at: node("ID_CARD_ISSUED").at, by: node("ID_CARD_ISSUED").by, source: node("ID_CARD_ISSUED").source });
+  if (done("ID_CARD_ISSUED")) {
+    const issued = node("ID_CARD_ISSUED");
+    node("COMPLETED").status = "DONE";
+    Object.assign(node("COMPLETED"), { at: issued.at, by: issued.by, source: issued.source });
+    for (const stepKey of MAIN_FLOW) {
+      const n = node(stepKey);
+      if (n.status === "PENDING") {
+        Object.assign(n, {
+          status: "DONE",
+          source: issued.source,
+          at: issued.at,
+          by: issued.by,
+          byRole: issued.byRole,
+          description: n.description ?? "Completed as part of approval & card issuance",
+        });
+      }
+    }
   }
 
   // Current step: an open correction, a rejection, or the first unfinished main step.

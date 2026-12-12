@@ -7,6 +7,7 @@ import { randomToken, sha256 } from "./crypto";
 import { resolveClientIp } from "./security/client-ip";
 import { grantsToPermissionKeys, resolveGrants, type Grant } from "./modules";
 import { resolveDataScope, type DataScope } from "./data-scope";
+import { landingPathFor } from "./landing";
 
 import {
   ACCESS_TOKEN_COOKIE,
@@ -260,6 +261,7 @@ export function hasGrant(user: SessionUser | null, grant: Grant): boolean {
 export async function requirePageUser(permission?: string): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  if (permission && !can(user, permission)) redirect("/dashboard?denied=1");
+  // Send a denied user to a page they can open (never back to a page that denies them).
+  if (permission && !can(user, permission)) redirect(`${landingPathFor(user)}?denied=1`);
   return user;
 }

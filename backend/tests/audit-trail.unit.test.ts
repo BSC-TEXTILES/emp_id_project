@@ -287,7 +287,55 @@ describe("lifecycle diagram", () => {
     expect(hr.status).toBe("DONE");
     expect(hr.source).toBe("record");
     expect(hr.by).toBe("Old HR");
-    expect(status(d, "MANAGEMENT_APPROVAL")).toBe("PENDING");
-    expect(d.currentStep).toBe("MANAGEMENT_APPROVAL");
+    // Approval created the employee and the QR code, so on-boarding is complete.
+    expect(d.nodes.filter((n) => !n.branch).every((n) => n.status === "DONE")).toBe(true);
+    expect(d.nodes.find((n) => n.key === "ID_CARD_ISSUED")!.source).toBe("record");
+    expect(d.overallStatus).toBe("COMPLETED");
+    expect(d.currentStep).toBeNull();
+  });
+
+  it("employees added directly by HR complete the lifecycle from their record", () => {
+    const d = buildLifecycle([], {
+      employee: { id: 6, employeeCode: "BSC-BLG-0001", createdAt: new Date("2026-12-01T00:00:00Z"), createdByName: "HR Admin" },
+      qr: { createdAt: new Date("2026-12-01T00:00:00Z"), isActive: true },
+    });
+    expect(d.overallStatus).toBe("COMPLETED");
+    const initiated = d.nodes.find((n) => n.key === "REGISTRATION_INITIATED")!;
+    expect(initiated.status).toBe("DONE");
+    expect(initiated.source).toBe("record");
+    expect(initiated.by).toBe("HR Admin");
+  });
+
+  it("an approved employee without a QR code waits at QR code generation", () => {
+    const d = buildLifecycle([], {
+      employee: { id: 7, employeeCode: "BSC-BLG-0002", createdAt: new Date("2026-12-01T00:00:00Z"), createdByName: "HR Admin" },
+    });
+    expect(status(d, "MANAGEMENT_APPROVAL")).toBe("DONE");
+    expect(d.currentStep).toBe("ID_CARD_GENERATION");
+    expect(d.overallStatus).toBe("IN_PROGRESS");
+  });
+
+  it("recorded events are never overwritten by record facts", () => {
+    const d = buildLifecycle([ev("REGISTRATION_SUBMITTED", "2026-12-12T10:00:00Z"), ev("MANAGEMENT_REJECTED", "2026-12-12T11:00:00Z")], {
+      registration: { id: 2, referenceNo: "REG-2", statusCode: "APPROVED", createdAt: new Date("2026-12-12T10:00:00Z"), reviewedAt: new Date("2026-12-12T10:30:00Z"), reviewedByName: "HR", hrRemarks: null },
+      employee: { id: 8, employeeCode: "BSC-DVG-0099", createdAt: new Date("2026-12-12T10:30:00Z"), createdByName: "HR" },
+    });
+    expect(status(d, "MANAGEMENT_APPROVAL")).toBe("REJECTED");
+    expect(d.overallStatus).toBe("REJECTED");
+  });
+
+  it("HR or Admin approval with card issuance completes the entire main lifecycle", () => {
+    const d = buildLifecycle([
+      ev("REGISTRATION_SUBMITTED", "2026-12-12T10:00:00Z"),
+      ev("HR_VERIFICATION_COMPLETED", "2026-12-12T10:05:00Z"),
+      ev("REGISTRATION_APPROVED", "2026-12-12T10:05:01Z"),
+      ev("QR_GENERATED", "2026-12-12T10:05:02Z"),
+      ev("MANAGEMENT_APPROVED", "2026-12-12T10:05:03Z"),
+      ev("ID_CARD_GENERATED", "2026-12-12T10:05:04Z"),
+      ev("ID_CARD_ISSUED", "2026-12-12T10:05:05Z"),
+    ]);
+    expect(d.nodes.filter((n) => !n.branch).every((n) => n.status === "DONE")).toBe(true);
+    expect(d.overallStatus).toBe("COMPLETED");
+    expect(d.currentStep).toBeNull();
   });
 });

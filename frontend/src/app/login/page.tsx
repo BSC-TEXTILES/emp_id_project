@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { verify } from "@node-rs/argon2";
 import { BadgeCheck, FileText, QrCode, ShieldCheck } from "lucide-react";
 import { getSessionUser } from "@bsc/backend/lib/auth";
+import { landingPathFor } from "@bsc/backend/lib/landing";
 import { db } from "@bsc/backend/lib/db";
 import { getSettings } from "@bsc/backend/lib/settings";
 import { LoginForm, type DemoAccount } from "@/components/auth/login-form";
@@ -39,7 +40,7 @@ async function verifiedDemoAccounts(accounts: DemoAccount[]): Promise<DemoAccoun
 
 export default async function LoginPage() {
   const user = await getSessionUser();
-  if (user) redirect("/dashboard");
+  if (user) redirect(landingPathFor(user));
   const [settings, { t }] = await Promise.all([getSettings(), getI18n()]);
 
   // The panel is opt-in (SHOW_DEMO_LOGIN=true) and every password is checked

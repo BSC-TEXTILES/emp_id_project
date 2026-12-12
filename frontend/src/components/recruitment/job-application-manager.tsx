@@ -41,6 +41,51 @@ interface JobApplication {
   createdAt: string;
 }
 
+type Option = { id: number; name: string };
+type HireOptions = { locations: Option[]; departments: Option[]; designations: Option[]; employmentTypes: Option[] };
+
+type ApplicationRow = {
+  id: number;
+  fullName: string | null;
+  email: string | null;
+  mobile: string | null;
+  applyingPosition: string | null;
+  preferredLocationId: number | null;
+  preferredLocation: { id: number; name: string } | null;
+  status: JobApplication["status"];
+  totalExperience: string | number | null;
+  expectedSalary: string | number | null;
+  interviewNotes: string | null;
+  interviewDate: string | null;
+  convertedEmployeeId: number | null;
+  convertedEmployee: { id: number; employeeCode: string; fullName: string } | null;
+  createdAt: string;
+};
+
+/** Maps a job_applications row from GET /api/job-applications to this screen's shape. */
+function toApplication(r: ApplicationRow): JobApplication {
+  return {
+    id: String(r.id),
+    candidateName: r.fullName ?? "",
+    email: r.email ?? "",
+    phone: r.mobile ?? "",
+    appliedPosition: r.applyingPosition ?? "",
+    storeLocationId: r.preferredLocationId != null ? String(r.preferredLocationId) : null,
+    storeLocation: r.preferredLocation ? { id: String(r.preferredLocation.id), name: r.preferredLocation.name, code: "" } : null,
+    resumeUrl: "",
+    status: r.status,
+    experienceYears: r.totalExperience != null && r.totalExperience !== "" ? Number.parseFloat(String(r.totalExperience)) || 0 : null,
+    expectedSalary: r.expectedSalary != null ? Number(r.expectedSalary) : null,
+    interviewNotes: r.interviewNotes ?? null,
+    interviewDate: r.interviewDate ?? null,
+    createdEmployeeId: r.convertedEmployeeId != null ? String(r.convertedEmployeeId) : null,
+    createdEmployee: r.convertedEmployee
+      ? { id: String(r.convertedEmployee.id), employeeId: r.convertedEmployee.employeeCode, name: r.convertedEmployee.fullName, qrCode: "issued" }
+      : null,
+    createdAt: r.createdAt,
+  };
+}
+
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
   NEW: { label: "New Application", color: "text-blue-700", bg: "bg-blue-50 border-blue-200" },
   UNDER_REVIEW: { label: "Under Review", color: "text-amber-700", bg: "bg-amber-50 border-amber-200" },
@@ -52,7 +97,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }
   JOINED: { label: "Joined (Employee)", color: "text-teal-700", bg: "bg-teal-50 border-teal-200" },
 };
 
-export function JobApplicationManager() {
+export function JobApplicationManager({ canManage = false, options }: { canManage?: boolean; options: HireOptions }) {
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -60,6 +105,7 @@ export function JobApplicationManager() {
   const [selectedApp, setSelectedApp] = useState<JobApplication | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [hired, setHired] = useState<{ id: number; employeeCode: string } | null>(null);
 
   // Status Update & Interview Modal
   const [statusModalOpen, setStatusModalOpen] = useState(false);
@@ -70,9 +116,12 @@ export function JobApplicationManager() {
   // Convert to Employee Modal
   const [convertModalOpen, setConvertModalOpen] = useState(false);
   const [convertForm, setConvertForm] = useState({
-    employmentType: "FULL_TIME",
+    locationId: "",
+    departmentId: "",
+    designationId: "",
+    employmentTypeId: "",
+    fatherName: "",
     dateOfJoining: new Date().toISOString().split("T")[0],
-    grossSalary: 25000,
     uanNumber: "",
     esicNumber: "",
     bankAccountNumber: "",
@@ -84,10 +133,10 @@ export function JobApplicationManager() {
   const fetchApplications = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/job-applications");
+      const res = await fetch("/api/job-applications?pageSize=100", { cache: "no-store" });
       const data = await res.json();
       if (res.ok) {
-        setApplications(data.data || []);
+        setApplications(((data.rows as ApplicationRow[]) || []).map(toApplication));
       } else {
         setMessage({ type: "error", text: data.error || "Failed to load job applications" });
       }
@@ -108,7 +157,7 @@ export function JobApplicationManager() {
     try {
       const res = await fetch(`/api/job-applications/${selectedApp.id}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
         body: JSON.stringify({
           status: newStatus,
           interviewDate: interviewDate || undefined,
@@ -139,11 +188,14 @@ export function JobApplicationManager() {
     try {
       const res = await fetch(`/api/job-applications/${selectedApp.id}/convert`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
         body: JSON.stringify({
-          employmentType: convertForm.employmentType,
-          dateOfJoining: convertForm.dateOfJoining,
-          grossSalary: Number(convertForm.grossSalary),
+          joiningDate: convertForm.dateOfJoining,
+          locationId: convertForm.locationId,
+          departmentId: convertForm.departmentId,
+          designationId: convertForm.designationId,
+          employmentTypeId: convertForm.employmentTypeId || undefined,
+          fatherName: convertForm.fatherName || undefined,
           bankDetails: convertForm.bankAccountNumber ? {
             accountNumber: convertForm.bankAccountNumber,
             ifscCode: convertForm.ifscCode,
@@ -158,14 +210,17 @@ export function JobApplicationManager() {
       });
       const data = await res.json();
       if (res.ok) {
-        setMessage({ 
-          type: "success", 
-          text: `Candidate hired! Employee ID ${data.data.employee.employeeId} created with auto-generated QR code.` 
+        setHired(data.employee);
+        setMessage({
+          type: "success",
+          text: `Candidate hired as ${data.employee.employeeCode}. Employee record, QR code and ID card are ready, and the on-boarding lifecycle is complete.`,
         });
+        setSelectedApp(null);
         setConvertModalOpen(false);
         fetchApplications();
       } else {
-        setMessage({ type: "error", text: data.error || "Failed to convert candidate to employee" });
+        const firstField = data.fieldErrors ? Object.values(data.fieldErrors)[0] : null;
+        setMessage({ type: "error", text: (firstField as string) || data.error || "Failed to convert candidate to employee" });
       }
     } catch {
       setMessage({ type: "error", text: "Error converting candidate to employee" });
@@ -215,6 +270,11 @@ export function JobApplicationManager() {
           <div className="flex items-center gap-3">
             {message.type === "success" ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertCircle className="w-5 h-5 text-rose-600" />}
             <span className="text-sm font-medium">{message.text}</span>
+            {message.type === "success" && hired ? (
+              <a href={`/dashboard/employees/${hired.id}`} className="text-sm font-semibold underline">
+                Open employee
+              </a>
+            ) : null}
           </div>
           <button onClick={() => setMessage(null)} className="text-xs font-semibold uppercase hover:underline">Dismiss</button>
         </div>
@@ -432,13 +492,16 @@ export function JobApplicationManager() {
                   Update Stage & Interview Notes
                 </button>
 
-                {!selectedApp.createdEmployeeId && selectedApp.status !== "REJECTED" && (
+                {canManage && !selectedApp.createdEmployeeId && selectedApp.status !== "REJECTED" && (
                   <button
                     onClick={() => {
                       setConvertForm({
-                        employmentType: "FULL_TIME",
+                        locationId: selectedApp.storeLocationId ?? "",
+                        departmentId: "",
+                        designationId: "",
+                        employmentTypeId: "",
+                        fatherName: "",
                         dateOfJoining: new Date().toISOString().split("T")[0],
-                        grossSalary: selectedApp.expectedSalary || 25000,
                         uanNumber: "",
                         esicNumber: "",
                         bankAccountNumber: "",
@@ -550,21 +613,59 @@ export function JobApplicationManager() {
             <div className="space-y-4 pt-2">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Employment Type</label>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Store <span className="text-rose-600">*</span></label>
                   <select
-                    value={convertForm.employmentType}
-                    onChange={(e) => setConvertForm({ ...convertForm, employmentType: e.target.value })}
+                    value={convertForm.locationId}
+                    onChange={(e) => setConvertForm({ ...convertForm, locationId: e.target.value })}
                     className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white"
                   >
-                    <option value="FULL_TIME">Full Time</option>
-                    <option value="PART_TIME">Part Time</option>
-                    <option value="CONTRACT">Contract</option>
-                    <option value="TRAINEE">Trainee / Intern</option>
+                    <option value="">Choose…</option>
+                    {options.locations.map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
                   </select>
                 </div>
-
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Date of Joining</label>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Department <span className="text-rose-600">*</span></label>
+                  <select
+                    value={convertForm.departmentId}
+                    onChange={(e) => setConvertForm({ ...convertForm, departmentId: e.target.value })}
+                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                  >
+                    <option value="">Choose…</option>
+                    {options.departments.map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Designation <span className="text-rose-600">*</span></label>
+                  <select
+                    value={convertForm.designationId}
+                    onChange={(e) => setConvertForm({ ...convertForm, designationId: e.target.value })}
+                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                  >
+                    <option value="">Choose…</option>
+                    {options.designations.map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Employment type</label>
+                  <select
+                    value={convertForm.employmentTypeId}
+                    onChange={(e) => setConvertForm({ ...convertForm, employmentTypeId: e.target.value })}
+                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                  >
+                    <option value="">Choose…</option>
+                    {options.employmentTypes.map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Date of joining <span className="text-rose-600">*</span></label>
                   <input
                     type="date"
                     value={convertForm.dateOfJoining}
@@ -572,17 +673,19 @@ export function JobApplicationManager() {
                     className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2"
                   />
                 </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Father / guardian name</label>
+                  <input
+                    type="text"
+                    value={convertForm.fatherName}
+                    onChange={(e) => setConvertForm({ ...convertForm, fatherName: e.target.value })}
+                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
               </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Monthly Gross Salary (₹)</label>
-                <input
-                  type="number"
-                  value={convertForm.grossSalary}
-                  onChange={(e) => setConvertForm({ ...convertForm, grossSalary: Number(e.target.value) })}
-                  className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2"
-                />
-              </div>
+              <p className="text-[11px] text-slate-500">
+                Confirming approves the hire: the employee ID, QR code and ID card are created and the on-boarding lifecycle is completed in one step.
+              </p>
 
               {/* Statutory details */}
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
@@ -661,8 +764,8 @@ export function JobApplicationManager() {
               <button
                 type="button"
                 onClick={handleConvertToEmployee}
-                disabled={actionLoading}
-                className="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl flex items-center gap-2"
+                disabled={actionLoading || !convertForm.locationId || !convertForm.departmentId || !convertForm.designationId || !convertForm.dateOfJoining}
+                className="px-5 py-2 text-xs font-semibold bg-emerald-600 disabled:opacity-50 hover:bg-emerald-700 text-white rounded-xl flex items-center gap-2"
               >
                 {actionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Confirm & Create Employee

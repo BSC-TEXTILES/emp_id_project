@@ -3,7 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { HttpError } from "./http";
 import { validateAndSecureFile, EXT_BY_MIME as SECURE_EXT_BY_MIME, detectMagicMime } from "./security/file-validator";
-import { validateAndOptimizeProfilePhoto, OptimizedImage } from "./security/image-optimizer";
+import { validateAndNormalizePhoto, PhotoRejectedError, type NormalizedPhoto } from "./security/image-optimizer";
 
 function resolveStorageRoot(): string {
   const cwd = process.cwd();
@@ -102,40 +102,36 @@ export async function saveUploadedFile(
 }
 
 /**
- * Saves an employee profile photo with optimization.
- * Generates optimized variants: thumbnail, WebP, and square avatar.
+ * Saves an employee profile photo with EXIF-strip, resize, and compression.
+ * Thumbnails are generated on demand and cached in memory by `photoThumbnail`.
  */
 export async function saveProfilePhoto(
   file: File,
   options: { folder: string; maxBytes?: number } = { folder: "photos/employees" },
-): Promise<{ optimized: OptimizedImage; relativePath: string }> {
+): Promise<{ optimized: NormalizedPhoto; relativePath: string }> {
   // Validation failures (bad format, too small, corrupt file) are the uploader's
   // mistake: report them as 422 with the reason instead of a 500.
-  const optimized = await validateAndOptimizeProfilePhoto(file, {
+  const optimized = await validateAndNormalizePhoto(file, {
     maxBytes: options.maxBytes ?? MAX_BYTES,
-    thumbnailSize: 300,
-    avatarSize: 128,
-    webpQuality: 80,
+    webpQuality: 85,
     jpegQuality: 85,
-    maxOriginalDimension: 2000,
+    maxDimension: 2000,
   }).catch((err: unknown) => {
     const message = err instanceof Error ? err.message : "The photograph could not be processed";
-    // Our own validator messages are user-facing; anything else comes from the
-    // image decoder and means the file is not a readable image.
-    const ownMessage = /^(No file|The uploaded file|File |Unsupported image format|Invalid image|Image resolution)/.test(message);
+    const ownMessage =
+      err instanceof PhotoRejectedError ||
+      /^(No file|The uploaded file|File |Unsupported image format|Invalid image|Image resolution)/.test(message);
     throw new HttpError(
       422,
       ownMessage ? message : "The photograph could not be read. Upload a valid JPEG, PNG or WebP image.",
     );
   });
 
-  // Save the optimized original (resized if needed)
-  const originalPath = `photos/employees/${Date.now()}_${crypto.randomBytes(12).toString("hex")}.${optimized.original.format === "jpeg" ? "jpg" : optimized.original.format}`;
+  const safeFolder = options.folder.replace(/[^a-zA-Z0-9/_-]/g, "") || "photos/employees";
+  const originalPath = `${safeFolder}/${Date.now()}_${crypto.randomBytes(12).toString("hex")}.${optimized.extension}`;
   const originalAbs = path.join(STORAGE_ROOT, originalPath);
   await fs.mkdir(path.dirname(originalAbs), { recursive: true });
-  await fs.writeFile(originalAbs, optimized.original.buffer, { mode: 0o600 });
-
-  // The optimized variants are already saved by optimizeProfilePhoto
+  await fs.writeFile(originalAbs, optimized.buffer, { mode: 0o600 });
 
   return {
     optimized,

@@ -20,6 +20,7 @@ type Row = {
   lastStep: string | null;
   lastStepStatus: string | null;
   lastStepAt: string | null;
+  completed: boolean;
 };
 
 const STEPS: [string, string][] = [
@@ -88,6 +89,8 @@ export function LifecycleList({ locations }: { locations: { id: number; code: st
         </Select>
         <Select value={applied.stage} onChange={(e) => { setPage(1); setApplied((a) => ({ ...a, stage: e.target.value })); }} className="w-52" aria-label="Latest stage">
           <option value="">Any latest stage</option>
+          <option value="COMPLETED">Lifecycle completed</option>
+          <option value="IN_PROGRESS">Lifecycle not completed</option>
           {STEPS.map(([k, l]) => (
             <option key={k} value={k}>{l}</option>
           ))}
@@ -129,7 +132,16 @@ export function LifecycleList({ locations }: { locations: { id: number; code: st
                       <td className="table-cell text-xs">{r.locationCode ?? "—"}</td>
                       <td className="table-cell"><Badge tone={r.status === "REJECTED" ? "red" : r.status === "ACTIVE" || r.status === "APPROVED" ? "green" : "amber"}>{r.status.replace(/_/g, " ")}</Badge></td>
                       <td className="table-cell">
-                        {r.lastStep ? <Badge tone={tone(r.lastStepStatus)}>{stepLabel[r.lastStep] ?? r.lastStep}</Badge> : <span className="text-xs text-slate-400">Not tracked yet</span>}
+                        {r.completed ? (
+                          <>
+                            <Badge tone="green">Completed</Badge>
+                            {r.lastStep && r.lastStep !== "ID_CARD_ISSUED" ? <span className="mt-0.5 block text-[11px] text-slate-500">Latest: {stepLabel[r.lastStep] ?? r.lastStep}</span> : null}
+                          </>
+                        ) : r.lastStep ? (
+                          <Badge tone={tone(r.lastStepStatus)}>{stepLabel[r.lastStep] ?? r.lastStep}</Badge>
+                        ) : (
+                          <span className="text-xs text-slate-400">Not tracked yet</span>
+                        )}
                       </td>
                       <td className="table-cell font-mono text-xs">{r.lastStepAt ? formatIst(r.lastStepAt) : "—"}</td>
                     </tr>

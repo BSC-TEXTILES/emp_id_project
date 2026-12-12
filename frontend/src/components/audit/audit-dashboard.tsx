@@ -78,8 +78,8 @@ const REPORTS = [
   ["lifecycle", "J", "Complete Employee Lifecycle Report"],
 ] as const;
 
-const FILTER_KEYS = ["employeeCode", "employeeName", "username", "role", "locationId", "eventType", "result", "from", "to", "at", "ip", "transactionId", "q"] as const;
-type Filters = Partial<Record<(typeof FILTER_KEYS)[number], string>>;
+type FilterKey = "employeeCode" | "employeeName" | "username" | "role" | "locationId" | "eventType" | "result" | "from" | "to" | "at" | "ip" | "transactionId" | "q";
+type Filters = Partial<Record<FilterKey, string>>;
 
 const CARDS: { key: string; label: string; icon: typeof Activity; tone: string; hint?: string }[] = [
   { key: "totalActivities", label: "Total activities", icon: Activity, tone: "text-brand-700 bg-brand-50" },

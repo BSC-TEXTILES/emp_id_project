@@ -1412,7 +1412,10 @@
       "size",
       "isPrimary",
       "uploadedById",
-      "createdAt"
+      "createdAt",
+      "contentHash",
+      "width",
+      "height"
     ],
     "jsonFields": [],
     "boolFields": [

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db, ensureDbSynced } from "../../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
 import { tryReadLocal, saveProfilePhoto } from "../../../lib/storage";
+import { photoThumbnail } from "../../../lib/security/image-optimizer";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { logActivity, writeAudit } from "../../../lib/audit";
 import { broadcast } from "../../../lib/realtime";
@@ -118,16 +119,11 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   }
   if (!found) return placeholderPhoto(employee.fullName);
 
-  // Optional thumbnail for dashboard lists: ?size=96 → square WebP (48–480 px).
+  // Optional thumbnail for dashboard lists: ?size=96 → square WebP (48–480 px), cached in memory.
   const sizeParam = Number(_req.nextUrl.searchParams.get("size"));
   if (Number.isInteger(sizeParam) && sizeParam >= 48 && sizeParam <= 480 && !_req.nextUrl.searchParams.has("download")) {
     try {
-      const { default: sharp } = await import("sharp");
-      const thumb = await sharp(found.buffer, { failOn: "none" })
-        .rotate()
-        .resize(sizeParam, sizeParam, { fit: "cover", position: sharp.strategy.attention })
-        .webp({ quality: 78 })
-        .toBuffer();
+      const thumb = await photoThumbnail(found.path, found.buffer, sizeParam);
       return new Response(new Uint8Array(thumb), {
         headers: { "Content-Type": "image/webp", "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" },
       });
@@ -176,8 +172,8 @@ export const POST = handler(async (req: NextRequest, ctx) => {
       data: {
         employeeId,
         filePath: relativePath,
-        mimeType: optimized.original.format === "jpeg" ? "image/jpeg" : optimized.original.format === "png" ? "image/png" : "image/webp",
-        size: optimized.original.buffer.length,
+        mimeType: optimized.mimeType,
+        size: optimized.buffer.length,
         isPrimary: true,
         uploadedById: user.id,
       },
@@ -203,5 +199,14 @@ export const POST = handler(async (req: NextRequest, ctx) => {
     timestamp: Date.now(),
   });
 
-  return json({ photoPath: relativePath, optimized: { thumbnail: optimized.thumbnail.path, webp: optimized.webp.path, avatar: optimized.avatar.path } });
+  return json({
+    photoPath: relativePath,
+    optimized: {
+      width: optimized.width,
+      height: optimized.height,
+      format: optimized.format,
+      size: optimized.buffer.length,
+      contentHash: optimized.contentHash,
+    },
+  });
 });

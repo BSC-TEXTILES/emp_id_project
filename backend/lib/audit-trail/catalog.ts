@@ -106,6 +106,7 @@ export const EVENT_TYPES: Record<string, EventDef> = {
   REGISTRATION_APPROVED: { category: "HR_VERIFICATION", label: "HR approved registration", step: "HR_APPROVAL", stepStatus: "DONE", sensitive: true },
   HR_VERIFICATION_COMPLETED: { category: "HR_VERIFICATION", label: "HR verification completed", step: "HR_VERIFICATION", stepStatus: "DONE" },
   EMPLOYEE_CREATED: { category: "EMPLOYEE", label: "Employee record created" },
+  CANDIDATE_APPROVED: { category: "HR_VERIFICATION", label: "HR approved candidate (job application)", step: "HR_APPROVAL", stepStatus: "DONE", sensitive: true },
 
   // Stage 3 – management approval
   MANAGEMENT_APPROVED: { category: "MANAGEMENT_APPROVAL", label: "Management approved", step: "MANAGEMENT_APPROVAL", stepStatus: "DONE", sensitive: true },

@@ -14,6 +14,7 @@ type Row = {
   lastStep: string | null;
   lastStepStatus: string | null;
   lastStepAt: Date | null;
+  completed: number;
 };
 
 /**
@@ -82,7 +83,10 @@ export const GET = handler(async (req: NextRequest) => {
     SELECT * FROM (
       SELECT 'EMPLOYEE' AS kind, e.id, e.employeeCode AS code, e.fullName, l.code AS locationCode, e.statusCode AS status,
              e.updatedAt,
-             le.step AS lastStep, le.stepStatus AS lastStepStatus, le.occurredAt AS lastStepAt
+             le.step AS lastStep, le.stepStatus AS lastStepStatus, le.occurredAt AS lastStepAt,
+             -- Same rule as the workflow diagram: card issued, or an approved employee with a QR code.
+             (EXISTS (SELECT 1 FROM employee_lifecycle_events c WHERE c.employeeId = e.id AND c.step = 'ID_CARD_ISSUED' AND c.stepStatus = 'DONE')
+               OR EXISTS (SELECT 1 FROM employee_qr_tokens t WHERE t.employeeId = e.id)) AS completed
         FROM employees e
         LEFT JOIN locations l ON l.id = e.locationId
         LEFT JOIN employee_lifecycle_events le ON le.id = (
@@ -92,7 +96,8 @@ export const GET = handler(async (req: NextRequest) => {
       UNION ALL
       SELECT 'REGISTRATION' AS kind, r.id, r.referenceNo AS code, r.fullName, l.code AS locationCode, r.statusCode AS status,
              r.updatedAt,
-             le.step AS lastStep, le.stepStatus AS lastStepStatus, le.occurredAt AS lastStepAt
+             le.step AS lastStep, le.stepStatus AS lastStepStatus, le.occurredAt AS lastStepAt,
+             0 AS completed
         FROM employee_registrations r
         LEFT JOIN locations l ON l.id = r.locationId
         LEFT JOIN employee_lifecycle_events le ON le.id = (
@@ -100,14 +105,16 @@ export const GET = handler(async (req: NextRequest) => {
         )
        WHERE ${regWhere.join(" AND ")}
     ) s
-    ${stage ? "WHERE s.lastStep = ?" : ""}
+    ${stage === "COMPLETED" ? "WHERE s.completed = 1" : stage === "IN_PROGRESS" ? "WHERE s.completed = 0" : stage ? "WHERE s.lastStep = ?" : ""}
     ORDER BY COALESCE(s.lastStepAt, s.updatedAt) DESC, s.id DESC
     LIMIT ? OFFSET ?`;
-  const params = [...empParams, ...regParams, ...(stage ? [stage] : [])];
+  const stepFilter = stage && stage !== "COMPLETED" && stage !== "IN_PROGRESS";
+  const params = [...empParams, ...regParams, ...(stepFilter ? [stage] : [])];
   const rows = await query<Row[]>(sql, [...params, pageSize + 1, (page - 1) * pageSize]);
   return json({
     rows: rows.slice(0, pageSize).map((r) => ({
       ...r,
+      completed: Boolean(Number(r.completed)),
       updatedAt: new Date(r.updatedAt).toISOString(),
       lastStepAt: r.lastStepAt ? new Date(r.lastStepAt).toISOString() : null,
     })),

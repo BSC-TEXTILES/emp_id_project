@@ -105,7 +105,6 @@ const NAV: NavItem[] = [
   { labelKey: "nav.auditTrail", href: "/dashboard/audit", icon: ShieldCheck, permission: "audit_trail.view", group: "admin" },
   { labelKey: "nav.audit", href: "/dashboard/audit-logs", icon: History, permission: "audit.view", group: "admin" },
   { labelKey: "nav.errorTracking", href: "/dashboard/error-tracking", icon: Bug, permission: "error_tracking.view", group: "admin" },
-  { labelKey: "nav.idCardSettings", href: "/dashboard/settings/id-card", icon: IdCard, permission: "settings.manage", group: "admin" },
   { labelKey: "nav.settings", href: "/dashboard/settings", icon: Settings, permission: "settings.manage", group: "admin" },
 ];
 

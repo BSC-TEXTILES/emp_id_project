@@ -119,17 +119,22 @@ describe.skipIf(!ON_SHADOW)("audit trail end to end (shadow DB)", () => {
     expect(JSON.stringify(upd.updatedData)).toContain("XYZ Corrected Father");
   });
 
-  it("10-13. approval creates the employee and records HR approval, employee creation and QR generation atomically", async () => {
+  it("10-13. approval creates the employee and completes the whole lifecycle atomically", async () => {
     const res = await admin.request(`/api/registrations/${ids.registration}`, { method: "PATCH", json: { action: "APPROVE", remarks: "Verified" } });
     expect(res.status, await res.clone().text()).toBe(200);
     ids.employee = ((await res.json()) as { employeeId: number }).employeeId;
     const rows = await events("employeeId = ?", [ids.employee]);
     const types = rows.map((r) => r.eventType);
-    expect(types).toEqual(expect.arrayContaining(["HR_VERIFICATION_COMPLETED", "REGISTRATION_APPROVED", "EMPLOYEE_CREATED", "QR_GENERATED"]));
-    expect(new Set(rows.filter((r) => ["REGISTRATION_APPROVED", "EMPLOYEE_CREATED"].includes(r.eventType)).map((r) => r.transactionId)).size).toBe(1);
+    expect(types).toEqual(
+      expect.arrayContaining(["HR_VERIFICATION_COMPLETED", "REGISTRATION_APPROVED", "EMPLOYEE_CREATED", "MANAGEMENT_APPROVED", "QR_GENERATED", "ID_CARD_GENERATED", "ID_CARD_ISSUED"]),
+    );
+    // One approval, one transaction.
+    expect(new Set(rows.filter((r) => ["REGISTRATION_APPROVED", "EMPLOYEE_CREATED", "ID_CARD_ISSUED"].includes(r.eventType)).map((r) => r.transactionId)).size).toBe(1);
 
-    const mgmt = await admin.post("/api/audit/lifecycle", { employeeId: ids.employee, action: "MANAGEMENT_APPROVE", remarks: "OK" });
-    expect(mgmt.status).toBe(200);
+    const timeline = await admin.get(`/api/audit/timeline?employeeId=${ids.employee}`);
+    expect(((await timeline.json()) as { diagram: { overallStatus: string } }).diagram.overallStatus).toBe("COMPLETED");
+
+    // Management approval was given with the approval; it cannot be recorded twice.
     expect((await admin.post("/api/audit/lifecycle", { employeeId: ids.employee, action: "MANAGEMENT_APPROVE" })).status).toBe(409);
   });
 
