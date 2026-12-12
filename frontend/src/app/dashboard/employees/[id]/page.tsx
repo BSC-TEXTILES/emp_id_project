@@ -14,14 +14,13 @@ import {
   Mail,
   MapPin,
   Phone,
-  Printer,
   ShieldCheck,
 } from "lucide-react";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { recordFromPage } from "@bsc/backend/lib/audit-trail/page";
 import { db, ensureDbSynced } from "@bsc/backend/lib/db";
 import { decryptSecret, maskAccount, maskAadhaar, maskPan } from "@bsc/backend/lib/crypto";
-import { formatDate, formatDateTime, initials, titleCase } from "@bsc/backend/lib/format";
+import { formatDate, formatDateTime, titleCase } from "@bsc/backend/lib/format";
 import { calculateExactExperience } from "@bsc/backend/lib/experience";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -31,7 +30,7 @@ import { EmployeeActions } from "@/components/employees/employee-actions";
 import { EmployeePhotoAvatar } from "@/components/employees/photo-avatar";
 import { PhotoUploadDialog } from "@/components/employees/photo-upload-dialog";
 import { DocumentsPanel } from "@/components/employees/documents-panel";
-import { QrPanel } from "@/components/employees/qr-panel";
+import { IdCardStudio } from "@/components/id-card/id-card-studio";
 import { SensitiveReveal } from "@/components/employees/sensitive-reveal";
 import { BirthdayWishes } from "@/components/employees/birthday-wishes";
 import { LoanDetails } from "@/components/employees/loan-details";
@@ -660,133 +659,27 @@ export default async function EmployeeProfilePage({
           <TabsContent value="idCard" className="p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Employee Identity Card & QR Code</h2>
-                <p className="text-xs text-slate-500">Official digital identity card with QR verification code and BSC Textiles branding.</p>
+                <h2 className="text-base font-semibold text-slate-900">Employee ID Card &amp; QR Code</h2>
+                <p className="text-xs text-slate-500">
+                  Front and back of the official BSC ID card, generated from this record. The QR opens the employee&apos;s public digital profile.
+                </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {activeQr ? (
-                  <>
-                    <a
-                      href={`/api/employees/${employee.id}/qr?download=1`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <Download className="h-3.5 w-3.5" /> Download QR Code (PNG)
-                    </a>
-                    {can(user, "qr.print") ? (
-                    <Link
-                      href={`/dashboard/employees/${employee.id}/card`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-brand-600 bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
-                    >
-                      <IdCard className="h-3.5 w-3.5" /> Open ID Card Studio (Front, Back & Lanyards)
-                    </Link>
-                    ) : null}
-                    {can(user, "qr.print") ? (
-                    <a
-                      href={`/api/employees/${employee.id}/qr-card`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 hover:bg-brand-100"
-                    >
-                      <Printer className="h-3.5 w-3.5" /> Print ID Card (PDF)
-                    </a>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
+              <Link
+                href={`/dashboard/employees/${employee.id}/card`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <IdCard className="h-3.5 w-3.5" /> Open full-size card view
+              </Link>
             </div>
-
-            <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-              {/* ID Card Visual Preview */}
-              <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg">
-                {/* ID Card Front Header */}
-                <div className="bg-gradient-to-r from-brand-900 to-brand-700 px-5 py-4 text-center text-white">
-                  <p className="text-[10px] font-bold tracking-widest text-brand-200 uppercase">BSC TEXTILES PVT LTD</p>
-                  <p className="text-sm font-extrabold tracking-wide">EMPLOYEE IDENTITY CARD</p>
-                  <p className="text-[10px] text-brand-100">{employee.location?.name ?? "BSC Store"}</p>
-                </div>
-
-                <div className="p-5 text-center">
-                  <div className="mx-auto h-32 w-28 overflow-hidden rounded-xl border-2 border-brand-600 bg-slate-50 shadow">
-                    {employee.photoPath ? (
-                       
-                      <img
-                        src={`/api/employees/${employee.id}/photo?t=${Date.now()}`}
-                        alt={employee.fullName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-brand-50 text-2xl font-bold text-brand-700">
-                        {initials(employee.fullName)}
-                      </div>
-                    )}
-                  </div>
-
-                  <h3 className="mt-3 text-lg font-bold text-slate-900">{employee.fullName}</h3>
-                  <p className="text-xs font-semibold text-brand-700">{employee.designation?.name ?? "Employee"}</p>
-                  <p className="mt-1 font-mono text-xs font-bold text-slate-800 bg-slate-100 inline-block px-2.5 py-0.5 rounded border border-slate-200">
-                    ID: {employee.employeeCode}
-                  </p>
-
-                  <div className="mt-4 border-t border-slate-100 pt-3 text-left text-xs space-y-1.5">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">
-                        {employee.guardianRelation === "HUSBAND" ? "Husband Name:" : "Father Name:"}
-                      </span>
-                      <span className="font-medium text-slate-800">{employee.fatherName}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Department:</span>
-                      <span className="font-medium text-slate-800">{employee.department?.name ?? "—"}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Section:</span>
-                      <span className="font-medium text-slate-800">{employee.section?.name ?? "—"}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Blood Group:</span>
-                      <span className="font-semibold text-red-600">{employee.bloodGroup ?? "—"}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Joining Date:</span>
-                      <span className="font-medium text-slate-800">{formatDate(employee.joiningDate)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Emergency Phone:</span>
-                      <span className="font-medium text-slate-800">{employee.emergencyContactPhone || employee.mobile}</span>
-                    </div>
-                  </div>
-
-                  {activeQr ? (
-                    <div className="mt-4 flex flex-col items-center border-t border-slate-100 pt-3">
-                      <img
-                        src={`/api/employees/${employee.id}/qr?s=130`}
-                        alt={`QR code for ${employee.employeeCode}`}
-                        className="h-24 w-24 rounded border border-slate-200 p-1 bg-white"
-                      />
-                      <p className="mt-1 text-[10px] text-slate-400 font-mono">Scan to verify employee identity</p>
-                    </div>
-                  ) : (
-                    <div className="mt-4 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800">
-                      QR code not generated yet.
-                    </div>
-                  )}
-                </div>
-
-                <div className="bg-slate-100 px-4 py-2 text-center text-[10px] text-slate-500">
-                  Property of BSC Textiles Pvt Ltd · If found, please return to HQ.
-                </div>
-              </div>
-
-              {/* QR Management and Information */}
-              <div>
-                <QrPanel
-                  employeeId={employee.id}
-                  employeeCode={employee.employeeCode}
-                  hasActiveQr={employee.qrTokens.length > 0}
-                  canManage={can(user, "qr.manage")}
-                />
-              </div>
-            </div>
+            <IdCardStudio
+              employeeId={employee.id}
+              employeeCode={employee.employeeCode}
+              fullName={employee.fullName}
+              canPrint={can(user, "qr.print")}
+              canManageQr={can(user, "qr.manage")}
+              initialVersion={`${new Date(employee.updatedAt).getTime()}-${activeQr?.id ?? 0}`}
+              compact
+            />
           </TabsContent>
 
           {/* Tab 9: Activity History */}

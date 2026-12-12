@@ -1,78 +1,103 @@
-import type { DbTypes } from "@bsc/backend/database/types";
-import { redactRows, sectionAccess } from "@bsc/backend/lib/sections";
 import { redirect } from "next/navigation";
+import { sectionAccess } from "@bsc/backend/lib/sections";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { db } from "@bsc/backend/lib/db";
-import { employeeWhereFor, locationWhereFor, narrow } from "@bsc/backend/lib/scope";
-import { QrCardsGrid } from "@/components/employees/qr-cards-grid";
+import { employeeWhereFor, locationWhereFor } from "@bsc/backend/lib/scope";
+import { idCardFilterWhere } from "@bsc/backend/lib/id-card/filters";
+import { IdCardManager, type IdCardRow } from "@/components/id-card/id-card-manager";
 
 export const dynamic = "force-dynamic";
 
-export default async function QrCardsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+const PAGE_SIZE = 24;
+
+type DbRow = {
+  id: number;
+  employeeCode: string;
+  fullName: string;
+  photoPath: string | null;
+  statusCode: string;
+  updatedAt: Date;
+  designation: { name: string } | null;
+  department: { name: string } | null;
+  location: { name: string; code: string } | null;
+  qrTokens: Array<{ id: number; isActive: boolean; lastScannedAt: Date | null; scanCount: number }>;
+};
+
+export default async function IdCardManagementPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requirePageUser("qr.view");
-  const access = sectionAccess(user);
-  if (!access.view.has("qr")) redirect("/dashboard?denied=1");
-  const params = await searchParams;
-  const get = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
-  const q = get("q");
-  const locationId = get("locationId");
-  const page = Math.max(1, Number(get("page") || 1));
-  const pageSize = 12;
-
-  const where: DbTypes.EmployeeWhereInput = { ...employeeWhereFor(user) };
-  if (locationId) where.locationId = Number(locationId);
-  narrow(where, employeeWhereFor(user));
-  if (q) {
-    where.OR = [{ employeeCode: { contains: q } }, { fullName: { contains: q } }];
+  if (!sectionAccess(user).view.has("qr")) redirect("/dashboard?denied=1");
+  const raw = await searchParams;
+  const params: Record<string, string> = {};
+  for (const key of ["q", "locationId", "statusCode", "qr", "page"]) {
+    const v = raw[key];
+    if (typeof v === "string" && v) params[key] = v.slice(0, 80);
   }
+  const page = Math.max(1, Math.floor(Number(params.page) || 1));
+  // Scope first, filters second: a filter can never widen what the user may see.
+  const where = { AND: [employeeWhereFor(user), idCardFilterWhere(params)] };
 
-  const [rows, total, locations] = await Promise.all([
+  const [rows, total, locations, statuses] = await Promise.all([
     db.employee.findMany({
       where,
       orderBy: { employeeCode: "asc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
       select: {
         id: true,
         employeeCode: true,
         fullName: true,
         photoPath: true,
         statusCode: true,
-        department: { select: { name: true } },
+        updatedAt: true,
         designation: { select: { name: true } },
-        location: { select: { name: true } },
-        qrTokens: { where: { isActive: true }, select: { id: true } },
+        department: { select: { name: true } },
+        location: { select: { name: true, code: true } },
+        qrTokens: { orderBy: [{ isActive: "desc" }, { createdAt: "desc" }], take: 1, select: { id: true, isActive: true, lastScannedAt: true, scanCount: true } },
       },
-    }),
+    }) as Promise<DbRow[]>,
     db.employee.count({ where }),
-    db.location.findMany({
-      where: locationWhereFor(user),
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    db.location.findMany({ where: locationWhereFor(user), orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }) as Promise<Array<{ id: number; name: string; code: string }>>,
+    db.employeeStatus.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { code: true, name: true } }).catch(() => []) as Promise<Array<{ code: string; name: string }>>,
   ]);
 
+  const items: IdCardRow[] = rows.map((r) => {
+    const t = r.qrTokens[0];
+    return {
+      id: r.id,
+      employeeCode: r.employeeCode,
+      fullName: r.fullName,
+      hasPhoto: Boolean(r.photoPath),
+      statusCode: r.statusCode,
+      designation: r.designation?.name ?? null,
+      department: r.department?.name ?? null,
+      location: r.location ? `${r.location.name}` : null,
+      locationCode: r.location?.code ?? null,
+      qrStatus: !t ? "NONE" : t.isActive ? "ACTIVE" : "REVOKED",
+      lastScannedAt: t?.lastScannedAt ? new Date(t.lastScannedAt).toISOString() : null,
+      scanCount: t?.scanCount ?? 0,
+      version: `${new Date(r.updatedAt).getTime()}-${t?.id ?? 0}-${t?.isActive ? 1 : 0}`,
+    };
+  });
+
   return (
-    <div>
-      <div className="mb-5">
-        <h1 className="page-title">Employee QR Cards</h1>
+    <div className="space-y-5">
+      <div>
+        <h1 className="page-title">ID Card Management</h1>
         <p className="page-subtitle">
-          Every approved employee has a unique, revocable QR identity card. Download, print or regenerate cards here.
+          Preview, generate and print the official BSC ID card for every employee, and manage the QR code that opens each employee&apos;s digital profile.
         </p>
       </div>
-      <QrCardsGrid
-        rows={redactRows(rows, access).map((r) => ({ ...r, hasQr: r.qrTokens.length > 0 }))}
-        canManage={can(user, "qr.manage")}
-        canExport={can(user, "exports.view")}
-        filters={{ q, locationId }}
+      <IdCardManager
+        rows={items}
         total={total}
         page={page}
-        pageSize={pageSize}
+        pageSize={PAGE_SIZE}
+        filters={params}
         locations={locations}
+        statuses={statuses}
+        canPrint={can(user, "qr.print")}
+        canManageQr={can(user, "qr.manage")}
+        canExport={can(user, "exports.view") || can(user, "qr.print")}
       />
     </div>
   );

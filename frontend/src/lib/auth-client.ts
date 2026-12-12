@@ -13,7 +13,7 @@ function recordActivity() {
   lastActivityTime = Date.now();
 }
 
-const PUBLIC_PATH_PREFIXES = ["/login", "/register", "/apply", "/employee/verify"];
+const PUBLIC_PATH_PREFIXES = ["/login", "/register", "/apply", "/employee/verify", "/employee/profile"];
 
 function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;

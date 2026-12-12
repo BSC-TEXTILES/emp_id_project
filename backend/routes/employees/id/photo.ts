@@ -118,6 +118,24 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   }
   if (!found) return placeholderPhoto(employee.fullName);
 
+  // Optional thumbnail for dashboard lists: ?size=96 → square WebP (48–480 px).
+  const sizeParam = Number(_req.nextUrl.searchParams.get("size"));
+  if (Number.isInteger(sizeParam) && sizeParam >= 48 && sizeParam <= 480 && !_req.nextUrl.searchParams.has("download")) {
+    try {
+      const { default: sharp } = await import("sharp");
+      const thumb = await sharp(found.buffer, { failOn: "none" })
+        .rotate()
+        .resize(sizeParam, sizeParam, { fit: "cover", position: sharp.strategy.attention })
+        .webp({ quality: 78 })
+        .toBuffer();
+      return new Response(new Uint8Array(thumb), {
+        headers: { "Content-Type": "image/webp", "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" },
+      });
+    } catch {
+      // fall through to the original file
+    }
+  }
+
   const { buffer } = found;
   const ext = found.path.split(".").pop() || "jpg";
   const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";

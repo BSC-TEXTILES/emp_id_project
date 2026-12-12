@@ -84,6 +84,7 @@ const NAV: NavItem[] = [
   { labelKey: "nav.rejectedRecords", href: "/dashboard/rejected-records", icon: UserX, permission: "registrations.view", group: "idcard" },
   { labelKey: "nav.employees", href: "/dashboard/employees", icon: Users, permission: "employees.view", group: "idcard" },
   { labelKey: "nav.qrCards", href: "/dashboard/qr-cards", icon: QrCode, permission: "qr.view", group: "idcard" },
+  { labelKey: "nav.idCardSettings", href: "/dashboard/settings/id-card", icon: IdCard, permission: "settings.manage", alternatePermission: "masters.manage", group: "idcard" },
   { labelKey: "nav.lifecycle", href: "/dashboard/lifecycle", icon: Workflow, permission: "lifecycle.view", group: "idcard" },
   { labelKey: "nav.myCardStatus", href: "/dashboard/lifecycle/me", icon: Workflow, permission: "employee.self_service", group: "idcard" },
   { labelKey: "nav.documents", href: "/dashboard/documents", icon: FolderOpen, permission: "documents.view" },
@@ -104,6 +105,7 @@ const NAV: NavItem[] = [
   { labelKey: "nav.auditTrail", href: "/dashboard/audit", icon: ShieldCheck, permission: "audit_trail.view", group: "admin" },
   { labelKey: "nav.audit", href: "/dashboard/audit-logs", icon: History, permission: "audit.view", group: "admin" },
   { labelKey: "nav.errorTracking", href: "/dashboard/error-tracking", icon: Bug, permission: "error_tracking.view", group: "admin" },
+  { labelKey: "nav.idCardSettings", href: "/dashboard/settings/id-card", icon: IdCard, permission: "settings.manage", group: "admin" },
   { labelKey: "nav.settings", href: "/dashboard/settings", icon: Settings, permission: "settings.manage", group: "admin" },
 ];
 

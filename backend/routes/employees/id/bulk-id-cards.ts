@@ -1,167 +1,158 @@
 import { NextRequest } from "next/server";
-import { can } from "../../../lib/auth";
-import { canSection, requireSection } from "../../../lib/section-guard";
-import { db } from "../../../lib/db";
-import { requireApiUser, handler, HttpError } from "../../../lib/http";
-import { employeeWhereFor, assertEmployeeInScope } from "../../../lib/scope";
-import { createEmployeeCardPdf } from "../../../lib/exports/pdf";
-import { generateQrPng, qrVerifyUrl, createQrToken } from "../../../lib/qr";
-import { getSettings } from "../../../lib/settings";
-import { tryReadLocal } from "../../../lib/storage";
 import { PassThrough } from "stream";
+import { z } from "zod";
+import { can } from "../../../lib/auth";
+import { db } from "../../../lib/db";
+import { requireApiUser, handler, HttpError, clientIp } from "../../../lib/http";
+import { employeeWhereFor } from "../../../lib/scope";
+import { writeAudit } from "../../../lib/audit";
+import { createQrToken } from "../../../lib/qr";
 import { filtersFromQuery, trackDownload } from "../../../lib/audit-trail/tracker";
+import { findCardEmployees, prepareCards, safeFileName, toPdfCards, type CardEmployeeRow } from "../../../lib/id-card/data";
+import { renderCardsPdf, type PdfLayout } from "../../../lib/id-card/render-pdf";
+import { assertPrintableBaseUrl } from "../../../lib/id-card/tokens";
+import { createZipArchive } from "../../../lib/exports/zip-archive";
+import type { SessionUser } from "../../../lib/auth";
 
-async function bulkCardsImpl(req: NextRequest, ctx: { params: Promise<Record<string, string>> }): Promise<Response> {
-  const user = await requireApiUser("exports.view");
-  if (!can(user, "qr.print")) throw new HttpError(403, "You do not have permission to print ID cards");
-  const p = req.nextUrl.searchParams;
-  const q = p.get("q")?.trim();
-  const departmentId = p.get("departmentId");
-  const locationId = p.get("locationId");
-  const statusCode = p.get("statusCode");
-  const format = p.get("format") ?? "pdf"; // pdf or zip
+/**
+ * Bulk ID card generation.
+ *  GET  ?q&locationId&departmentId&statusCode&format=pdf|zip&layout=sheet|press|card&side
+ *  POST { ids: number[], format, layout, side }  (selected employees)
+ * PDF output is one combined print file; zip contains one press-ready PDF per employee.
+ */
 
-  const where: Record<string, unknown> = { ...employeeWhereFor(user) };
-  if (departmentId) where.departmentId = Number(departmentId);
-  if (locationId) where.locationId = Number(locationId);
-  if (statusCode) where.statusCode = statusCode;
-  if (q) {
-    where.OR = [
-      { employeeCode: { contains: q } },
-      { fullName: { contains: q } },
-      { fatherName: { contains: q } },
-      { mobile: { contains: q } },
-    ];
+const MAX_CARDS = 300;
+
+const optionsSchema = z.object({
+  format: z.enum(["pdf", "zip"]).default("pdf"),
+  layout: z.enum(["sheet", "press", "card"]).default("sheet"),
+  side: z.enum(["both", "front", "back"]).default("both"),
+});
+
+const postSchema = optionsSchema.extend({
+  ids: z.array(z.coerce.number().int().positive()).min(1, "Select at least one employee").max(MAX_CARDS, `Select at most ${MAX_CARDS} employees at a time`),
+});
+
+/** Issues missing QR codes (QR managers only); employees still without one are skipped. */
+async function withTokens(employees: CardEmployeeRow[], user: SessionUser, req: NextRequest) {
+  const ready: CardEmployeeRow[] = [];
+  const skipped: string[] = [];
+  let created = 0;
+  for (const e of employees) {
+    if (e.qrTokens.length > 0) {
+      ready.push(e);
+    } else if (can(user, "qr.manage")) {
+      const token = await createQrToken(e.id, user.id);
+      created++;
+      ready.push({ ...e, qrTokens: [{ token: token.token }] });
+    } else {
+      skipped.push(e.employeeCode);
+    }
   }
-
-  const employees = await db.employee.findMany({
-    where,
-    include: {
-      department: true,
-      designation: true,
-      location: true,
-      user: { include: { team: true } },
-      qrTokens: { where: { isActive: true }, take: 1 },
-    },
-    orderBy: { employeeCode: "asc" },
-    take: 500,
-  });
-
-  if (employees.length === 0) {
-    throw new HttpError(404, "No employees found matching the criteria");
+  if (created > 0) {
+    await writeAudit({
+      actorId: user.id,
+      actorName: user.name,
+      action: "QR_BULK_GENERATED",
+      entity: "employee",
+      details: `${created} QR code(s) generated during bulk ID card generation`,
+      permission: "qr.manage",
+      ip: clientIp(req),
+    });
   }
-
-  const settings = await getSettings();
-  const dateStamp = new Date().toISOString().slice(0, 10);
-
-  if (format === "pdf") {
-    // Generate individual PDFs and combine? For now return first employee's card
-    // In practice, bulk PDF would need PDF merging which is complex
-    // Return ZIP with individual PDFs instead
-    return bulkIdCardsAsZip(employees, settings, dateStamp);
-  }
-
-  return bulkIdCardsAsZip(employees, settings, dateStamp);
+  return { ready, skipped };
 }
 
-export const GET = handler(
-  trackDownload(bulkCardsImpl, (req) => {
-    const p = req.nextUrl.searchParams;
-    return {
-      kind: "EXPORT",
-      reportName: "bulk-id-cards",
-      format: p.get("format") ?? "pdf",
-      filters: filtersFromQuery(req, ["format"]),
-      permission: "qr.print",
-    };
-  }),
-);
+async function generate(req: NextRequest, user: SessionUser, employees: CardEmployeeRow[], opts: z.infer<typeof optionsSchema>): Promise<Response> {
+  if (employees.length === 0) throw new HttpError(404, "No employees found matching the criteria");
+  assertPrintableBaseUrl();
+  const { ready, skipped } = await withTokens(employees, user, req);
+  if (ready.length === 0) {
+    throw new HttpError(409, "None of the selected employees has an active QR code. Ask an administrator with QR management access to generate them.");
+  }
+  const { cards, logo } = await prepareCards(ready);
+  const pdfCards = toPdfCards(cards);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const headers: Record<string, string> = {
+    "Cache-Control": "no-store",
+    "X-Cards-Generated": String(ready.length),
+    "X-Cards-Skipped": String(skipped.length),
+  };
+  if (skipped.length) headers["X-Cards-Skipped-Codes"] = skipped.slice(0, 50).join(",");
 
-async function bulkIdCardsAsZip(
-  employees: Array<{
-    id: number;
-    employeeCode: string;
-    fullName: string;
-    designation: { name: string } | null;
-    department: { name: string } | null;
-    section: { name: string } | null;
-    employmentType: { name: string } | null;
-    location: { name: string } | null;
-    user?: { team: { name: string } | null } | null;
-    bloodGroup: string | null;
-    mobile: string;
-    emergencyContactPhone?: string | null;
-    permanentAddress?: string | null;
-    currentAddress?: string | null;
-    qrTokens: Array<{ token: string }>;
-    photoPath: string | null;
-  }>,
-  settings: { companyName: string },
-  dateStamp: string,
-): Promise<Response> {
-  const archiverModule = await import("archiver") as unknown as { default: (format: string, options: { zlib: { level: number } }) => any };
-  const archive = archiverModule.default("zip", { zlib: { level: 9 } });
+  await writeAudit({
+    actorId: user.id,
+    actorName: user.name,
+    action: "ID_CARD_BULK_GENERATED",
+    entity: "id_card",
+    details: `${ready.length} ID card(s) generated (${opts.format}, ${opts.layout}, ${opts.side})${skipped.length ? `; ${skipped.length} skipped without QR` : ""}`,
+    permission: "qr.print",
+    ip: clientIp(req),
+  });
+
+  if (opts.format === "pdf") {
+    const pdf = await renderCardsPdf(pdfCards, { layout: opts.layout as PdfLayout, sides: opts.side, logoPng: logo, title: `BSC ID cards (${ready.length})` });
+    return new Response(new Uint8Array(pdf), {
+      headers: { ...headers, "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="BSC_ID_Cards_${stamp}_${ready.length}.pdf"` },
+    });
+  }
+
+  const archive = await createZipArchive(6);
   const stream = new PassThrough();
-
   archive.pipe(stream);
-
-  let generated = 0;
-  let skipped = 0;
-
-  for (const emp of employees) {
-    let token = emp.qrTokens[0];
-    
-    // Auto-generate QR if missing
-    if (!token) {
-      try {
-        token = await createQrToken(emp.id, null);
-      } catch {
-        skipped++;
-        continue;
-      }
-    }
-
-    const [qrPng, photo] = await Promise.all([
-      generateQrPng(qrVerifyUrl(token.token), 400),
-      tryReadLocal(emp.photoPath),
-    ]);
-
-    try {
-      const pdf = await createEmployeeCardPdf({
-        company: settings.companyName,
-        employee: {
-          employeeCode: emp.employeeCode,
-          fullName: emp.fullName,
-          designation: emp.designation?.name ?? null,
-          department: emp.department?.name ?? null,
-          team: emp.user?.team?.name ?? emp.department?.name ?? null,
-          section: emp.section?.name ?? null,
-          role: emp.employmentType?.name ?? null,
-          location: emp.location?.name ?? null,
-          bloodGroup: emp.bloodGroup,
-          mobile: emp.mobile,
-          emergencyContactPhone: emp.emergencyContactPhone ?? null,
-          permanentAddress: emp.permanentAddress || emp.currentAddress || null,
-        },
-        qrPng,
-        photo,
-      });
-
-      const safeName = emp.fullName.replace(/[^a-zA-Z0-9]/g, "_");
-      archive.append(Buffer.from(pdf), { name: `BSC_${emp.employeeCode}_${safeName}_ID_Card.pdf` });
-      generated++;
-    } catch {
-      skipped++;
-    }
+  for (let i = 0; i < pdfCards.length; i++) {
+    const e = cards[i].employee;
+    const pdf = await renderCardsPdf([pdfCards[i]], { layout: opts.layout === "sheet" ? "press" : (opts.layout as PdfLayout), sides: opts.side, logoPng: logo });
+    archive.append(Buffer.from(pdf), { name: `BSC_${safeFileName(e.employeeCode)}_${safeFileName(e.fullName)}_ID_Card.pdf` });
   }
-
-  archive.finalize();
-
+  void archive.finalize();
   return new Response(stream as unknown as ReadableStream, {
-    headers: {
-      "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="BSC_Employee_ID_Cards_${dateStamp}.zip"`,
-      "Cache-Control": "no-store",
-    },
+    headers: { ...headers, "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="BSC_ID_Cards_${stamp}.zip"` },
   });
 }
+
+async function requirePrinter(): Promise<SessionUser> {
+  const user = await requireApiUser("qr.view");
+  if (!can(user, "qr.print")) throw new HttpError(403, "You do not have permission to print ID cards");
+  return user;
+}
+
+async function bulkByFilters(req: NextRequest): Promise<Response> {
+  const user = await requirePrinter();
+  const p = req.nextUrl.searchParams;
+  const opts = optionsSchema.parse({
+    format: p.get("format") ?? undefined,
+    layout: p.get("layout") ?? undefined,
+    side: p.get("side") ?? undefined,
+  });
+  // Scope and filters are separate AND branches so a filter can never widen the user's data scope.
+  const filters: Record<string, unknown> = {};
+  const q = p.get("q")?.trim();
+  if (p.get("departmentId")) filters.departmentId = Number(p.get("departmentId"));
+  if (p.get("locationId")) filters.locationId = Number(p.get("locationId"));
+  if (p.get("statusCode")) filters.statusCode = p.get("statusCode");
+  if (q) filters.OR = [{ employeeCode: { contains: q } }, { fullName: { contains: q } }];
+  const where = { AND: [employeeWhereFor(user), filters] };
+  const total = await db.employee.count({ where });
+  if (total > MAX_CARDS) throw new HttpError(422, `${total} employees match. Narrow the filters to at most ${MAX_CARDS} cards per batch.`);
+  return generate(req, user, await findCardEmployees(where, MAX_CARDS), opts);
+}
+
+async function bulkBySelection(req: NextRequest): Promise<Response> {
+  const user = await requirePrinter();
+  const body = postSchema.parse(await req.json().catch(() => ({})));
+  // Out-of-scope ids are silently excluded (they look like they do not exist).
+  const where = { AND: [employeeWhereFor(user), { id: { in: [...new Set(body.ids)] } }] };
+  return generate(req, user, await findCardEmployees(where, MAX_CARDS), body);
+}
+
+const describe = (req: NextRequest) => ({
+  kind: "EXPORT" as const,
+  reportName: "bulk-id-cards",
+  format: `${req.nextUrl.searchParams.get("format") ?? "pdf"}`,
+  filters: filtersFromQuery(req, ["format"]),
+  permission: "qr.print",
+});
+
+export const GET = handler(trackDownload((req) => bulkByFilters(req), describe));
+export const POST = handler(trackDownload((req) => bulkBySelection(req), describe));

@@ -8,8 +8,12 @@ export function appUrl(): string {
   return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
+/**
+ * URL encoded in every employee QR code: the public digital employee profile.
+ * Older cards printed with /employee/verify/<token> are redirected there.
+ */
 export function qrVerifyUrl(token: string): string {
-  return `${appUrl()}/employee/verify/${token}`;
+  return `${appUrl()}/employee/profile/${token}`;
 }
 
 export async function createQrToken(
@@ -17,10 +21,11 @@ export async function createQrToken(
   createdById: number | null,
   tx: DbTypes.TransactionClient = db,
 ) {
-  // Revoke any active token so only one QR is valid at a time.
+  // Replace any active token so only one QR is valid at a time. Replaced
+  // tokens cannot be reactivated (see id-card/tokens.ts).
   await tx.employeeQrToken.updateMany({
     where: { employeeId, isActive: true },
-    data: { isActive: false, revokedAt: new Date() },
+    data: { isActive: false, revokedAt: new Date(), revokeReason: "REPLACED", revokedById: createdById },
   });
   return tx.employeeQrToken.create({
     data: { employeeId, token: randomToken(24), createdById, isActive: true },

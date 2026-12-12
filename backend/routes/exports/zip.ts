@@ -10,7 +10,8 @@ import { formatDate } from "../../lib/format";
 import { composeAddress, readAddress } from "../../lib/address";
 import { getSettings } from "../../lib/settings";
 import { generateQrPng, qrVerifyUrl, createQrToken } from "../../lib/qr";
-import { createEmployeeCardPdf } from "../../lib/exports/pdf";
+import { createZipArchive } from "../../lib/exports/zip-archive";
+import { renderEmployeeCardPdf } from "../../lib/id-card/data";
 import { PassThrough } from "stream";
 import { filtersFromQuery, trackDownload } from "../../lib/audit-trail/tracker";
 
@@ -144,10 +145,7 @@ async function zipImpl(req: NextRequest): Promise<Response> {
   const csv = createCsv(columns, csvData);
   const dateStamp = new Date().toISOString().slice(0, 10);
 
-  const archiverModule = (await import("archiver")) as unknown as {
-    default: (format: string, options: { zlib: { level: number } }) => any;
-  };
-  const archive = archiverModule.default("zip", { zlib: { level: 9 } });
+  const archive = await createZipArchive(9);
   const stream = new PassThrough();
 
   archive.pipe(stream);
@@ -260,26 +258,8 @@ async function zipImpl(req: NextRequest): Promise<Response> {
     }
     if (token) {
       try {
-        const [qrPng, photo] = await Promise.all([
-          generateQrPng(qrVerifyUrl(token.token), 400),
-          tryReadLocal(r.photoPath),
-        ]);
-        const pdf = await createEmployeeCardPdf({
-          company: settings.companyName,
-          employee: {
-            employeeCode: r.employeeCode,
-            fullName: r.fullName,
-            designation: r.designation?.name ?? null,
-            department: r.department?.name ?? null,
-            section: r.section?.name ?? null,
-            role: r.employmentType?.name ?? null,
-            location: r.location?.name ?? null,
-            bloodGroup: r.bloodGroup,
-            mobile: r.mobile,
-          },
-          qrPng,
-          photo,
-        });
+        const pdf = await renderEmployeeCardPdf(r.id);
+        if (!pdf) continue;
         const safeName = r.fullName.replace(/[^a-zA-Z0-9]/g, "_");
         archive.append(Buffer.from(pdf), { name: `id-cards/BSC_${r.employeeCode}_${safeName}_ID_Card.pdf` });
       } catch {

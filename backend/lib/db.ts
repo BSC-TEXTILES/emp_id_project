@@ -785,6 +785,32 @@ async function syncDatabase(): Promise<void> {
       }
     }
 
+    // ID card digital profile (migration 021): store map links, QR revocation
+    // details and official social media accounts.
+    await addColumn("locations", "pincode", "VARCHAR(10) NULL");
+    await addColumn("locations", "mapUrl", "VARCHAR(500) NULL");
+    await addColumn("locations", "latitude", "DOUBLE NULL");
+    await addColumn("locations", "longitude", "DOUBLE NULL");
+    await addColumn("employee_qr_tokens", "revokedById", "INTEGER NULL");
+    await addColumn("employee_qr_tokens", "revokeReason", "VARCHAR(255) NULL");
+    await addColumn("employee_qr_tokens", "reactivatedAt", "DATETIME(3) NULL");
+    await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`company_social_links\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`platform\` VARCHAR(30) NOT NULL,
+        \`label\` VARCHAR(80) NOT NULL,
+        \`handle\` VARCHAR(120) NULL,
+        \`url\` VARCHAR(500) NOT NULL,
+        \`isActive\` BOOLEAN NOT NULL DEFAULT true,
+        \`sortOrder\` INTEGER NOT NULL DEFAULT 0,
+        \`updatedById\` INTEGER NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (\`id\`),
+        INDEX \`company_social_links_active_idx\` (\`isActive\`, \`sortOrder\`)
+      ) ${CHARSET}
+    `);
+
     // A deployment whose migrations ran but whose seed never completed has an
     // empty `users` table, so every login fails with 401. Seed once on startup.
     // SEED_RESET_PASSWORDS=true also runs the seed on every restart so the two

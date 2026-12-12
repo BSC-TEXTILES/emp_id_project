@@ -77,4 +77,5 @@ export interface TypedModels {
   readonly systemErrorEvent: ModelDelegate;
   readonly performanceMetric: ModelDelegate;
   readonly universalImage: ModelDelegate;
+  readonly companySocialLink: ModelDelegate;
 }

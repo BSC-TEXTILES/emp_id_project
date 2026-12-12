@@ -8,7 +8,10 @@ import { filtersFromQuery, trackDownload } from "../lib/audit-trail/tracker";
 import { employeeWhereFor, registrationWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
 import { createCsv, csvResponse } from "../lib/exports/csv";
 import { createWorkbook, xlsxResponse, loadEmployeePhotos } from "../lib/exports/xlsx";
-import { createTablePdf, createProfilePdf, createEmployeeCardPdf, createRejectedRecordDossierPdf } from "../lib/exports/pdf";
+import { createTablePdf, createProfilePdf, createRejectedRecordDossierPdf } from "../lib/exports/pdf";
+import { renderEmployeeCardPdf } from "../lib/id-card/data";
+import { createZipArchive } from "../lib/exports/zip-archive";
+import { PassThrough } from "node:stream";
 import { getSettings } from "../lib/settings";
 import { tryReadLocal } from "../lib/storage";
 import { generateQrPng, qrVerifyUrl, createQrToken } from "../lib/qr";
@@ -315,27 +318,10 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
 
     if (report === "id-card") {
       if (!qrUrl) throw new HttpError(409, "This employee has no active QR code. Generate one first.");
-      const [qrPng, photo] = await Promise.all([generateQrPng(qrUrl, 400), tryReadLocal(employee.photoPath)]);
       const sideParam = p.get("side");
       const side = sideParam === "front" ? "front" : sideParam === "back" ? "back" : "both";
-      const pdf = await createEmployeeCardPdf({
-        company: settings.companyName,
-        side,
-        employee: {
-          employeeCode: employee.employeeCode,
-          fullName: employee.fullName,
-          designation: employee.designation?.name ?? null,
-          department: employee.department?.name ?? null,
-          section: employee.section?.name ?? null,
-          role: employee.employmentType?.name ?? null,
-          location: employee.location?.name ?? null,
-          locationCode: employee.location?.code ?? null,
-          bloodGroup: employee.bloodGroup,
-          mobile: employee.mobile,
-        },
-        qrPng,
-        photo,
-      });
+      const pdf = await renderEmployeeCardPdf(employee.id, { sides: side });
+      if (!pdf) throw new HttpError(409, "This employee has no active QR code. Generate one first.");
       return new Response(new Uint8Array(pdf), {
         headers: {
           "Content-Type": "application/pdf",
@@ -1221,15 +1207,7 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
 
   if (format === "zip") {
     // Complete ZIP export: CSV + Excel + Photos + Documents + Manifest
-    const archiverMod = (await import("archiver")) as unknown as {
-      default?: (format: string, options: { zlib: { level: number } }) => any;
-    };
-    const archiverFn = archiverMod.default ?? (archiverMod as unknown as (format: string, options: { zlib: { level: number } }) => any);
-    if (typeof archiverFn !== "function") {
-      throw new HttpError(500, "ZIP archiver module is unavailable");
-    }
-    const archive = archiverFn("zip", { zlib: { level: 9 } });
-    const { PassThrough } = await import("stream");
+    const archive = await createZipArchive(9);
     const stream = new PassThrough();
     const chunks: Buffer[] = [];
     const zipBufferPromise = new Promise<Buffer>((resolve, reject) => {
@@ -1387,26 +1365,8 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
       }
       if (token) {
         try {
-          const [qrPng, photo] = await Promise.all([
-            generateQrPng(qrVerifyUrl(token.token), 400),
-            r.photoPath ? tryReadLocal(r.photoPath) : Promise.resolve(null),
-          ]);
-          const pdf = await createEmployeeCardPdf({
-            company: settings.companyName,
-            employee: {
-              employeeCode: r.employeeCode,
-              fullName: r.fullName,
-              designation: r.designation?.name ?? null,
-              department: r.department?.name ?? null,
-              section: r.section?.name ?? null,
-              role: r.employmentType?.name ?? null,
-              location: r.location?.name ?? null,
-              bloodGroup: r.bloodGroup,
-              mobile: r.mobile,
-            },
-            qrPng,
-            photo,
-          });
+          const pdf = await renderEmployeeCardPdf(r.id);
+          if (!pdf) continue;
           const safeName = r.fullName.replace(/[^a-zA-Z0-9]/g, "_");
           archive.append(Buffer.from(pdf), { name: `id-cards/BSC_${r.employeeCode}_${safeName}_ID_Card.pdf` });
         } catch {

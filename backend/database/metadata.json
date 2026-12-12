@@ -538,6 +538,10 @@
       "isActive",
       "isStore",
       "sortOrder",
+      "pincode",
+      "mapUrl",
+      "latitude",
+      "longitude",
       "createdAt",
       "updatedAt"
     ],
@@ -1444,6 +1448,9 @@
       "revokedAt",
       "lastScannedAt",
       "scanCount",
+      "revokedById",
+      "revokeReason",
+      "reactivatedAt",
       "createdAt",
       "updatedAt"
     ],
@@ -3262,6 +3269,28 @@
       "isCurrent",
       "isAnimated",
       "isArchived"
+    ],
+    "decimalFields": [],
+    "relations": []
+  },
+  "CompanySocialLink": {
+    "table": "company_social_links",
+    "pk": "id",
+    "fields": [
+      "id",
+      "platform",
+      "label",
+      "handle",
+      "url",
+      "isActive",
+      "sortOrder",
+      "updatedById",
+      "createdAt",
+      "updatedAt"
+    ],
+    "jsonFields": [],
+    "boolFields": [
+      "isActive"
     ],
     "decimalFields": [],
     "relations": []

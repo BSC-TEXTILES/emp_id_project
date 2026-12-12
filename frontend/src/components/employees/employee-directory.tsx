@@ -75,6 +75,13 @@ export function EmployeeDirectory({
   permissions: { edit: boolean; status: boolean; qr: boolean; export: boolean; delete?: boolean };
 }) {
   const router = useRouter();
+
+  /** Row click opens the employee; links, buttons and checkboxes inside the row keep their own behaviour. */
+  function openRow(e: React.MouseEvent, id: number) {
+    if ((e.target as HTMLElement).closest("a,button,input,label,select,textarea")) return;
+    if (window.getSelection()?.toString()) return; // allow copying text from the row
+    router.push(`/dashboard/employees/${id}`);
+  }
   const [view, setView] = useState<"table" | "cards">("table");
   const [search, setSearch] = useState(filters.q ?? "");
   const [showFilters, setShowFilters] = useState(false);
@@ -317,7 +324,16 @@ export function EmployeeDirectory({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70">
+                  <tr
+                    key={row.id}
+                    tabIndex={0}
+                    aria-label={`Open ${row.fullName.toUpperCase()} (${row.employeeCode})`}
+                    onClick={(e) => openRow(e, row.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && e.target === e.currentTarget) router.push(`/dashboard/employees/${row.id}`);
+                    }}
+                    className="cursor-pointer outline-none hover:bg-slate-50/70 focus-visible:bg-brand-50"
+                  >
                     {permissions.export ? (
                       <td className="px-3 py-3 text-center">
                         <input
@@ -331,7 +347,9 @@ export function EmployeeDirectory({
                     ) : null}
                     <td className="table-cell">
                       <div className="flex items-center gap-3">
-                        <PhotoThumb row={row} />
+                        <Link href={`/dashboard/employees/${row.id}`} aria-label={`Open ${row.fullName.toUpperCase()}`} tabIndex={-1}>
+                          <PhotoThumb row={row} />
+                        </Link>
                         <div>
                           <Link href={`/dashboard/employees/${row.id}`} className="font-medium text-slate-900 hover:text-brand-700">
                             {row.fullName.toUpperCase()}
@@ -342,7 +360,11 @@ export function EmployeeDirectory({
                         </div>
                       </div>
                     </td>
-                    <td className="table-cell font-mono text-xs">{row.employeeCode}</td>
+                    <td className="table-cell font-mono text-xs">
+                      <Link href={`/dashboard/employees/${row.id}`} className="hover:text-brand-700" tabIndex={-1}>
+                        {row.employeeCode}
+                      </Link>
+                    </td>
                     <td className="table-cell">
                       <p>{row.department?.name ?? "—"}</p>
                       <p className="text-xs text-slate-500">{row.section?.name ?? "—"}</p>
@@ -432,7 +454,9 @@ export function EmployeeDirectory({
           {rows.map((row) => (
             <Card key={row.id} className="p-4">
               <div className="flex items-start gap-3">
-                <PhotoThumb row={row} large />
+                <Link href={`/dashboard/employees/${row.id}`} aria-label={`Open ${row.fullName.toUpperCase()}`}>
+                  <PhotoThumb row={row} large />
+                </Link>
                 <div className="min-w-0 flex-1">
                   <Link href={`/dashboard/employees/${row.id}`} className="block truncate font-semibold text-slate-900 hover:text-brand-700">
                     {row.fullName.toUpperCase()}
@@ -592,7 +616,8 @@ export function EmployeeDirectory({
 
 function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
   const [failed, setFailed] = useState(false);
-  const [cacheBuster, setCacheBuster] = useState<number>(Date.now());
+  // 0 until a realtime photo update arrives; a Date.now() initial value differs between server and client render.
+  const [cacheBuster, setCacheBuster] = useState<number>(0);
   const imgRef = useRef<HTMLImageElement>(null);
   const size = large ? "h-14 w-12" : "h-9 w-9";
 
@@ -627,7 +652,9 @@ function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
      
     <img
       ref={imgRef}
-      src={`/api/employees/${row.id}/photo?t=${cacheBuster}`}
+      src={`/api/employees/${row.id}/photo?size=${large ? 112 : 72}${cacheBuster ? `&t=${cacheBuster}` : ""}`}
+      loading="lazy"
+      decoding="async"
       alt={row.fullName.toUpperCase()}
       onError={() => setFailed(true)}
       onLoad={(e) => {

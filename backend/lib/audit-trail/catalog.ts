@@ -120,6 +120,8 @@ export const EVENT_TYPES: Record<string, EventDef> = {
   QR_GENERATED_BULK: { category: "ID_CARD", label: "QR codes generated in bulk" },
   QR_BULK_GENERATED: { category: "ID_CARD", label: "QR codes generated in bulk" },
   QR_REVOKED: { category: "ID_CARD", label: "Old card deactivated (QR revoked)", sensitive: true },
+  QR_REACTIVATED: { category: "ID_CARD", label: "QR code reactivated", sensitive: true },
+  ID_CARD_BULK_GENERATED: { category: "ID_CARD", label: "ID cards generated in bulk" },
   ID_CARD_PREVIEWED: { category: "ID_CARD", label: "ID card preview opened", step: "ID_CARD_PREVIEW", stepStatus: "DONE" },
   ID_CARD_DOWNLOADED: { category: "ID_CARD", label: "ID card downloaded", step: "ID_CARD_DOWNLOAD_PRINT", stepStatus: "DONE" },
   ID_CARD_DOWNLOAD_FAILED: { category: "ID_CARD", label: "ID card download failed" },
@@ -177,6 +179,11 @@ export const EVENT_TYPES: Record<string, EventDef> = {
   ROLE_UPDATED: { category: "ADMIN", label: "Role permissions changed", sensitive: true },
   ROLE_DELETED: { category: "ADMIN", label: "Role deleted", sensitive: true },
   SETTINGS_UPDATED: { category: "ADMIN", label: "Settings changed", sensitive: true },
+  ID_CARD_SETTINGS_UPDATED: { category: "ADMIN", label: "ID card / public profile settings changed", sensitive: true },
+  SOCIAL_LINK_CREATED: { category: "ADMIN", label: "Official social account added" },
+  SOCIAL_LINK_UPDATED: { category: "ADMIN", label: "Official social account changed" },
+  SOCIAL_LINK_DELETED: { category: "ADMIN", label: "Official social account removed" },
+  STORE_SETTINGS_UPDATED: { category: "ADMIN", label: "Store address / map settings changed" },
 
   // Location consent
   LOCATION_CAPTURED: { category: "LOCATION", label: "Location captured with permission" },

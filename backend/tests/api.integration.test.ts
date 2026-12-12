@@ -549,7 +549,11 @@ describe("application pages render for an authenticated HR user", () => {
   });
 
   it("shows an error page for an invalid QR verification link", async () => {
-    const res = await admin.get("/employee/verify/definitely-not-a-token");
+    // Links printed before the digital profile existed redirect to it permanently.
+    const legacy = await admin.get("/employee/verify/definitely-not-a-token");
+    expect(legacy.status).toBe(308);
+    expect(legacy.headers.get("location")).toMatch(/\/employee\/profile\/definitely-not-a-token$/);
+    const res = await admin.get("/employee/profile/definitely-not-a-token");
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("Invalid QR Code");
   });
