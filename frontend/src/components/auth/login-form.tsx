@@ -7,6 +7,7 @@ import { AlertCircle, CheckCircle2, ChevronDown, Clock, Eye, EyeOff, KeyRound, L
 import { Button } from "@/components/ui/button";
 import { Input, Field } from "@/components/ui/input";
 import { useI18n } from "@/components/i18n/i18n-provider";
+import { captureLoginLocation } from "@/lib/audit-client";
 
 export type DemoAccount = {
   role: string;
@@ -109,6 +110,10 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
         setError(data.error ?? t("login.failed"));
         return;
       }
+      await Promise.race([
+        captureLoginLocation(),
+        new Promise((resolve) => setTimeout(resolve, 4500)),
+      ]);
       router.replace(safeRedirect(search.get("next")));
       router.refresh();
     } catch {

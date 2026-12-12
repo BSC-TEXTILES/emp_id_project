@@ -5,12 +5,11 @@
  *
  * The server is the source of truth for every audit event; the browser only
  * (1) sends a transaction ID so related events group together, and
- * (2) for sensitive actions, asks the user (with an explanation) whether to
- *     share their location once, and reports the outcome, including a refusal.
- * Nothing is collected in the background and nothing is retried silently.
+ * (2) captures browser location once at login time (if permitted) without
+ *     interrupting in-app actions like approvals or exports.
  */
 
-const DECLINE_KEY = "bsc.audit.location.declined";
+const LOGIN_LOCATION_KEY = "bsc.audit.location.session";
 
 export function newTransactionId(prefix = "TX"): string {
   const rand = crypto.getRandomValues(new Uint8Array(5));
@@ -21,48 +20,6 @@ export function newTransactionId(prefix = "TX"): string {
 type LocationOutcome =
   | { status: "GRANTED"; latitude: number; longitude: number; accuracy: number; capturedAt: string }
   | { status: "PERMISSION_DENIED" | "UNAVAILABLE" | "TIMEOUT" | "UNSUPPORTED" };
-
-/** Shows a plain-DOM explanation dialog (works outside any React tree). */
-function explain(purpose: string): Promise<"allow" | "skip" | "never"> {
-  return new Promise((resolve) => {
-    const wrap = document.createElement("div");
-    wrap.setAttribute("role", "dialog");
-    wrap.setAttribute("aria-modal", "true");
-    wrap.setAttribute("aria-labelledby", "bsc-loc-title");
-    wrap.className = "fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 p-4";
-    wrap.innerHTML = `
-      <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
-        <h2 id="bsc-loc-title" class="text-base font-semibold text-slate-900">Share your location for this action?</h2>
-        <p class="mt-2 text-sm text-slate-600"></p>
-        <ul class="mt-3 list-disc space-y-1 pl-5 text-xs text-slate-500">
-          <li>Used once, for this action only. Your location is never tracked in the background.</li>
-          <li>Only authorised administrators can see the precise position.</li>
-          <li>If you choose not to share, the action still goes ahead and the audit log records that location was not shared.</li>
-        </ul>
-        <div class="mt-5 flex flex-wrap justify-end gap-2">
-          <button data-c="never" class="h-9 rounded-lg px-3 text-xs font-medium text-slate-500 hover:bg-slate-100">Don't ask on this device</button>
-          <button data-c="skip" class="h-9 rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">Not now</button>
-          <button data-c="allow" class="h-9 rounded-lg bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800">Share location</button>
-        </div>
-      </div>`;
-    wrap.querySelector("p")!.textContent = `BSC Textiles records where sensitive actions are performed. This action: ${purpose}.`;
-    const done = (choice: "allow" | "skip" | "never") => {
-      wrap.remove();
-      document.removeEventListener("keydown", onKey);
-      resolve(choice);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") done("skip");
-    };
-    wrap.addEventListener("click", (e) => {
-      const c = (e.target as HTMLElement).closest("button")?.getAttribute("data-c");
-      if (c === "allow" || c === "skip" || c === "never") done(c);
-    });
-    document.addEventListener("keydown", onKey);
-    document.body.appendChild(wrap);
-    (wrap.querySelector('[data-c="allow"]') as HTMLButtonElement).focus();
-  });
-}
 
 function geolocate(): Promise<LocationOutcome> {
   if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve({ status: "UNSUPPORTED" });
@@ -80,24 +37,46 @@ function geolocate(): Promise<LocationOutcome> {
         resolve({
           status: err.code === err.PERMISSION_DENIED ? "PERMISSION_DENIED" : err.code === err.TIMEOUT ? "TIMEOUT" : "UNAVAILABLE",
         }),
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
+      { enableHighAccuracy: false, timeout: 4_000, maximumAge: 300_000 },
     );
   });
 }
 
+function readSessionLocation(): LocationOutcome | null {
+  try {
+    const raw = sessionStorage.getItem(LOGIN_LOCATION_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as LocationOutcome;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Asks (with an explanation) for the user's location for one sensitive action
- * and reports the outcome to the server under `transactionId`.
+ * Requests browser location once at login time and records it for the login
+ * session. Subsequent sensitive actions reuse this outcome silently.
+ */
+export async function captureLoginLocation(transactionId = newTransactionId("LOGIN")): Promise<void> {
+  const outcome = await geolocate();
+  try {
+    sessionStorage.setItem(LOGIN_LOCATION_KEY, JSON.stringify(outcome));
+  } catch {
+    // ignore storage errors
+  }
+  await fetch("/api/audit/location", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-requested-with": "bsc-hrms" },
+    body: JSON.stringify({ transactionId, purpose: "User login", ...outcome }),
+  }).catch(() => undefined);
+}
+
+/**
+ * Reports the login-captured location outcome for an in-app sensitive action
+ * without showing any modal or prompting the user again.
  */
 export async function captureLocation(transactionId: string, purpose: string): Promise<void> {
-  let outcome: LocationOutcome;
-  if (localStorage.getItem(DECLINE_KEY) === "1") {
-    outcome = { status: "PERMISSION_DENIED" };
-  } else {
-    const choice = await explain(purpose);
-    if (choice === "never") localStorage.setItem(DECLINE_KEY, "1");
-    outcome = choice === "allow" ? await geolocate() : { status: "PERMISSION_DENIED" };
-  }
+  const outcome = readSessionLocation();
+  if (!outcome) return;
   await fetch("/api/audit/location", {
     method: "POST",
     headers: { "content-type": "application/json", "x-requested-with": "bsc-hrms" },
@@ -105,14 +84,18 @@ export async function captureLocation(transactionId: string, purpose: string): P
   }).catch(() => undefined);
 }
 
-/** Lets the user undo "Don't ask on this device". */
+/** Clears cached session location state. */
 export function resetLocationChoice() {
-  localStorage.removeItem(DECLINE_KEY);
+  try {
+    sessionStorage.removeItem(LOGIN_LOCATION_KEY);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 /**
  * fetch() for an audited action: tags the request with a transaction ID and,
- * for sensitive actions, first asks for location consent.
+ * for sensitive actions, attaches the login-captured location outcome silently.
  */
 export async function auditedFetch(
   url: string,
@@ -120,14 +103,14 @@ export async function auditedFetch(
   opts: { purpose?: string; sensitive?: boolean; transactionId?: string } = {},
 ): Promise<Response> {
   const tx = opts.transactionId ?? newTransactionId();
-  if (opts.sensitive && opts.purpose) await captureLocation(tx, opts.purpose);
+  if (opts.sensitive && opts.purpose) void captureLocation(tx, opts.purpose);
   const headers = new Headers(init.headers);
   headers.set("x-transaction-id", tx);
   if (!headers.has("x-requested-with")) headers.set("x-requested-with", "bsc-hrms");
   return fetch(url, { ...init, headers });
 }
 
-/** Navigates to a download URL after the location prompt, keeping the same transaction ID. */
+/** Navigates to a download URL with a transaction ID (no blocking location popup). */
 export async function auditedDownload(url: string, purpose: string) {
   const tx = newTransactionId("EXP");
   await captureLocation(tx, purpose);
