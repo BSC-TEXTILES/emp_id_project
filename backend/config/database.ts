@@ -143,9 +143,11 @@ function isTruthy(value: string | undefined): boolean {
   return v === "true" || v === "1" || v === "yes";
 }
 
-export function buildPoolOptions(passwordIndex = 0): PoolOptions {
+export function buildPoolOptions(passwordIndex = 0): PoolOptions & { maxAllowedPacket?: number } {
   const cfg = getDatabaseConfig();
   const password = cfg.passwordCandidates[passwordIndex] ?? cfg.password;
+  const rawMaxPacket = Number(process.env.DB_MAX_ALLOWED_PACKET || 64 * 1024 * 1024);
+  const maxAllowedPacket = Number.isSafeInteger(rawMaxPacket) && rawMaxPacket >= 1024 * 1024 ? rawMaxPacket : 64 * 1024 * 1024;
   return {
     host: cfg.host,
     port: cfg.port,
@@ -162,6 +164,7 @@ export function buildPoolOptions(passwordIndex = 0): PoolOptions {
     timezone: "+00:00",
     supportBigNumbers: true,
     bigNumberStrings: false,
+    maxAllowedPacket,
     // MySQL 8 users default to caching_sha2_password, which needs the server's
     // RSA key on a non-TLS connection. Over loopback there is no network path to
     // attack, and shared hosts (Hostinger) serve MySQL on 127.0.0.1 without TLS.
