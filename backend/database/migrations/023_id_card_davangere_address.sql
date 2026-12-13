@@ -8,7 +8,7 @@ ON DUPLICATE KEY UPDATE
   `updatedAt` = CURRENT_TIMESTAMP(3);
 
 UPDATE `system_settings`
-SET `value` = 'Dental  College Rd, MCC B Block, Kuvempu Nagar, Davangere, Karnataka 577004',
+SET `value` = 'Dental College Rd, MCC B Block, Kuvempu Nagar, Davangere, Karnataka 577004',
     `updatedAt` = CURRENT_TIMESTAMP(3)
 WHERE `key` = 'company_address'
   AND (`value` IS NULL OR `value` = '' OR `value` LIKE '%Hubballi%' OR `value` LIKE '%Parekh%');
