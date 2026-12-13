@@ -400,26 +400,6 @@ export function buildBack(data: CardData): Op[] {
     ops.push({ t: "text", x: B + b.redX + iconSize + 0.5, y: B + y, runs: [{ text: phone, font: "sans" }], size: 6, fill: COLORS.white, anchor: "start" });
   }
 
-  const actions = data.socialActions ?? [];
-  if (actions.length > 0) {
-    const gap = 8.4;
-    const totalW = (actions.length - 1) * gap;
-    const startX = CX - totalW / 2;
-    const iconY = B + 69.6;
-    const iconR = 2.65;
-    actions.forEach((act, idx) => {
-      ops.push({
-        t: "actionIcon",
-        kind: act.kind,
-        cx: startX + idx * gap,
-        cy: iconY,
-        r: iconR,
-        url: act.url,
-        label: act.label,
-      });
-    });
-  }
-
   const site = centeredText(data.website, "sansBold", b.websiteY, 7.6, 5, CARD.trimW - 2 * CARD.safeMargin, COLORS.white);
   if (site) ops.push(site);
   ops.push(dieLine());

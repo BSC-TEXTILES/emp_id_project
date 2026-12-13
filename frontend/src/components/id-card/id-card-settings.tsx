@@ -103,9 +103,9 @@ export function IdCardSettingsForm({
 
           <fieldset className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
             <div>
-              <legend className="field-label">ID Card &amp; QR Landing Page — Social &amp; Employee Login Icons</legend>
+              <legend className="field-label">QR Landing Page — Social &amp; Employee Login Links</legend>
               <p className="field-hint">
-                Configure the clickable Instagram, Facebook, and Employee ID Card Login icons printed on the ID card and shown on the QR digital profile. Updating URLs here applies to all employee ID cards and QR profiles immediately.
+                Configure the clickable Instagram, Facebook, and Employee ID Card Login options shown on the QR digital profile page. Updating URLs here applies to all employee QR profiles immediately.
               </p>
             </div>
             <div className="grid gap-4 md:grid-cols-3">
@@ -174,7 +174,7 @@ export function IdCardSettingsForm({
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
               <div className="space-y-1">
-                <p className="text-xs font-semibold text-slate-800">Live Card &amp; QR Icon Bar Preview</p>
+                <p className="text-xs font-semibold text-slate-800">Live QR Profile Link Preview</p>
                 <p className="text-[11px] text-slate-500">Click any icon to test its destination.</p>
               </div>
               <div className="flex flex-wrap items-center gap-3">

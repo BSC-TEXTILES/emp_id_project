@@ -298,32 +298,23 @@ describe("ID card social media & employee login icons", () => {
     ],
   };
 
-  it("renders clickable Instagram, Facebook, and Employee Login icons on the SVG back side without overlapping text", () => {
+  it("keeps the red wave area on the card back clean without circular action icon overlays", () => {
     const ops = buildBack(withActions);
     const icons = ops.filter((o) => o.t === "actionIcon");
-    expect(icons).toHaveLength(3);
-    for (const ic of icons) {
-      if (ic.t === "actionIcon") {
-        expect(ic.cy - ic.r).toBeGreaterThan(64);
-        expect(ic.cy + ic.r).toBeLessThan(77);
-      }
-    }
+    expect(icons).toHaveLength(0);
     const svg = renderCardSvg(ops, {}, { mode: "finished" });
-    expect(svg).toContain('href="https://www.instagram.com/houseofbsc/"');
-    expect(svg).toContain('href="https://www.facebook.com/houseofbsc/"');
-    expect(svg).toContain('href="https://empidcard.bsctextiles.in/login?source=id_card"');
+    expect(svg).not.toContain('href="https://www.instagram.com/houseofbsc/"');
+    expect(svg).not.toContain('href="https://www.facebook.com/houseofbsc/"');
+    expect(svg).not.toContain('href="https://empidcard.bsctextiles.in/login?source=id_card"');
   });
 
-  it("embeds PDF Link Annotations (/Subtype /Link) on the back page for all three icons", async () => {
+  it("does not embed circular social/login link annotations onto the ID card PDF back page", async () => {
     const bytes = await renderCardsPdf([card(withActions)], { layout: "card", logoPng });
     const doc = await PDFDocument.load(bytes);
     expect(doc.getPageCount()).toBe(2);
     const backPage = doc.getPage(1);
     const annots = backPage.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
-    expect(annots).toBeDefined();
-    expect(annots?.size()).toBe(3);
-    const firstAnnot = annots?.lookup(0, PDFDict);
-    expect(firstAnnot?.get(PDFName.of("Subtype"))?.toString()).toBe("/Link");
+    expect(annots?.size() ?? 0).toBe(0);
   });
 
   it("validates and filters social & login action URLs safely", () => {

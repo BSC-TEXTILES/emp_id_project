@@ -636,7 +636,7 @@ export function EmployeePortalView() {
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Your Official BSC Digital ID Card</h3>
-                <p className="text-xs text-slate-500">Click the Instagram, Facebook, or Employee Login icons on the back of the card or scan the QR code.</p>
+                <p className="text-xs text-slate-500">Scan the QR code on the back of the card to open your verified digital profile.</p>
               </div>
               <button
                 type="button"
