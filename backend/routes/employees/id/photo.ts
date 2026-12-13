@@ -66,31 +66,17 @@ export const GET = handler(async (_req: NextRequest, ctx) => {
   }
   if (!employee) return placeholderPhoto("Unknown");
 
-  const qrToken = _req.nextUrl.searchParams.get("token")?.trim();
-  let authorizedViaQr = false;
-  if (qrToken) {
-    const tokenRow = await db.employeeQrToken
-      .findFirst({
-        where: { token: qrToken, employeeId: employee.id, isActive: true, revokedAt: null },
-        select: { id: true },
-      })
-      .catch(() => null);
-    authorizedViaQr = Boolean(tokenRow);
-  }
-
-  if (!authorizedViaQr) {
-    // Photos appear across modules (directory, loans, birthdays, ID cards), so any
-    // signed-in user may load one — but only for an employee inside their data scope
-    // (own record for self-service). Anything else gets the initials placeholder.
-    const user = await getSessionUser().catch(() => null);
-    if (!user) throw new HttpError(401, "Authentication required");
-    if (user.employeeId !== employee.id) {
-      if (!PHOTO_PERMISSIONS.some((p) => can(user, p))) return placeholderPhoto("?");
-      try {
-        await assertEmployeeIdInScope(user, employee.id);
-      } catch {
-        return placeholderPhoto("?");
-      }
+  // Photos appear across modules (directory, loans, birthdays, ID cards), so any
+  // signed-in user may load one — but only for an employee inside their data scope
+  // (own record for self-service). Anything else gets the initials placeholder.
+  const user = await getSessionUser().catch(() => null);
+  if (!user) throw new HttpError(401, "Authentication required");
+  if (user.employeeId !== employee.id) {
+    if (!PHOTO_PERMISSIONS.some((p) => can(user, p))) return placeholderPhoto("?");
+    try {
+      await assertEmployeeIdInScope(user, employee.id);
+    } catch {
+      return placeholderPhoto("?");
     }
   }
 

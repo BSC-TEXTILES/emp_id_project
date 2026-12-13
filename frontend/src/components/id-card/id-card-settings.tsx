@@ -103,9 +103,9 @@ export function IdCardSettingsForm({
 
           <fieldset className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
             <div>
-              <legend className="field-label">QR Landing Page — Social &amp; Employee Login Links</legend>
+              <legend className="field-label">ID Card &amp; QR Landing Page — Social &amp; Employee Login Icons</legend>
               <p className="field-hint">
-                Configure the clickable Instagram, Facebook, and Employee ID Card Login options shown on the QR digital profile page. Updating URLs here applies to all employee QR profiles immediately.
+                Configure the clickable Instagram, Facebook, and Employee ID Card Login icons printed on the ID card back and shown on the QR landing page. Scanning a QR code displays only branding and these icons; employee records stay hidden until login.
               </p>
             </div>
             <div className="grid gap-4 md:grid-cols-3">
@@ -174,7 +174,7 @@ export function IdCardSettingsForm({
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
               <div className="space-y-1">
-                <p className="text-xs font-semibold text-slate-800">Live QR Profile Link Preview</p>
+                <p className="text-xs font-semibold text-slate-800">Live Card &amp; QR Icon Bar Preview</p>
                 <p className="text-[11px] text-slate-500">Click any icon to test its destination.</p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -220,9 +220,9 @@ export function IdCardSettingsForm({
           </fieldset>
 
           <fieldset>
-            <legend className="field-label">Shown on the public QR profile</legend>
+            <legend className="field-label">Authorized Digital Profile Visibility</legend>
             <p className="field-hint mb-3">
-              The employee&apos;s name and active/inactive status are always shown. Salary, bank, identity documents and HR records are never shown, whatever is selected here.
+              Public QR scans never display personal employee details. These toggles control what authorized users see after logging in; salary, bank, identity documents, and HR records remain protected.
             </p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {fields.map((f) => (

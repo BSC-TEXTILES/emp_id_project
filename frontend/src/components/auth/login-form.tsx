@@ -103,7 +103,11 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
-        body: JSON.stringify({ email: trimmedEmail, password }),
+        body: JSON.stringify({
+          email: trimmedEmail,
+          password,
+          qrToken: search.get("qr")?.trim() || undefined,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -117,13 +121,16 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
       const perms: string[] = Array.isArray(data.user?.permissions) ? data.user.permissions : [];
       const isEmployeeOnly =
         data.user?.role === "EMPLOYEE" ||
-        (perms.includes("employee.self_service") && !perms.includes("dashboard.view"));
+        (perms.includes("employee.self_service") && !perms.includes("dashboard.view") && !perms.includes("employees.view"));
       const nextParam = search.get("next");
-      const defaultDest =
-        isEmployeeOnly || (search.get("source") === "id_card" && perms.includes("employee.self_service"))
-          ? "/employee/portal?tab=idcard"
-          : "/dashboard";
-      router.replace(nextParam ? safeRedirect(nextParam) : defaultDest);
+      const defaultDest = isEmployeeOnly
+        ? "/employee/portal?tab=idcard"
+        : typeof data.qrEmployeePath === "string" && data.qrEmployeePath
+          ? data.qrEmployeePath
+          : search.get("source") === "id_card" && perms.includes("employee.self_service")
+            ? "/employee/portal?tab=idcard"
+            : "/dashboard";
+      router.replace(isEmployeeOnly ? "/employee/portal?tab=idcard" : nextParam ? safeRedirect(nextParam) : defaultDest);
       router.refresh();
     } catch {
       setError(t("login.networkError"));

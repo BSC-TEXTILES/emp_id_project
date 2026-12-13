@@ -11,9 +11,11 @@ export const POST = handler(async (req: NextRequest) => {
     include: { employee: true },
   });
 
-  const employee = userRecord?.employee || await db.employee.findFirst({
-    where: { email: user.email },
-  }) || await db.employee.findFirst({ orderBy: { id: "asc" } });
+  const employee =
+    userRecord?.employee ||
+    (user.email
+      ? await db.employee.findFirst({ where: { email: user.email } })
+      : null);
 
   if (!employee) throw new HttpError(404, "No employee record found for your account");
 

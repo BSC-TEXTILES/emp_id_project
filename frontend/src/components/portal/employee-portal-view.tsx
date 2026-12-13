@@ -27,6 +27,7 @@ interface EmployeePortalData {
     phone: string;
     designation: string;
     department?: { name: string } | null;
+    section?: { name: string } | null;
     storeLocation?: { name: string; code: string } | null;
     qrCode?: string | null;
     photoUrl?: string | null;
@@ -199,7 +200,7 @@ export function EmployeePortalView() {
   const { employee, documents, pfEsi, bankDetail, missingMandatoryCategories } = data;
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
+    <div className="w-full space-y-6">
       {/* Employee Profile Header Card */}
       <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -221,7 +222,10 @@ export function EmployeePortalView() {
                   {employee.employeeId}
                 </span>
               </div>
-              <p className="text-blue-200 text-sm mt-1">{employee.designation} • {employee.department?.name || "Textile Operations"}</p>
+              <p className="text-blue-200 text-sm mt-1">
+                {employee.designation} • {employee.department?.name || "Textile Operations"}
+                {employee.section?.name ? ` (${employee.section.name})` : ""}
+              </p>
               <p className="text-xs text-blue-300/80 mt-0.5">{employee.storeLocation?.name || "Bengaluru Main Branch"} ({employee.storeLocation?.code || "BLR-01"})</p>
             </div>
           </div>
@@ -631,7 +635,7 @@ export function EmployeePortalView() {
       {/* Tab 4: Digital ID Card & QR */}
       {activeTab === "idcard" && (
         <div className="flex flex-col items-center justify-center gap-6 py-4">
-          <div className="w-full max-w-4xl rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="w-full rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Your Official BSC Digital ID Card</h3>

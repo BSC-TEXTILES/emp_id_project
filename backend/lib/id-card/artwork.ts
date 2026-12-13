@@ -400,6 +400,28 @@ export function buildBack(data: CardData): Op[] {
     ops.push({ t: "text", x: B + b.redX + iconSize + 0.5, y: B + y, runs: [{ text: phone, font: "sans" }], size: 6, fill: COLORS.white, anchor: "start" });
   }
 
+  // Clickable social & employee-login icons placed cleanly in the white zone below
+  // the QR code (x 37..52, y 30..34.4), clear of signature, QR, and wave artwork.
+  const actions = data.socialActions ?? [];
+  if (actions.length > 0) {
+    const gap = 5.4;
+    const totalW = (actions.length - 1) * gap;
+    const startX = qrCx - totalW / 2;
+    const iconY = B + 32.2;
+    const iconR = 2.0;
+    actions.forEach((act, idx) => {
+      ops.push({
+        t: "actionIcon",
+        kind: act.kind,
+        cx: startX + idx * gap,
+        cy: iconY,
+        r: iconR,
+        url: act.url,
+        label: act.label,
+      });
+    });
+  }
+
   const site = centeredText(data.website, "sansBold", b.websiteY, 7.6, 5, CARD.trimW - 2 * CARD.safeMargin, COLORS.white);
   if (site) ops.push(site);
   ops.push(dieLine());

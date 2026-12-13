@@ -12,9 +12,11 @@ export const POST = handler(async (req: NextRequest) => {
     include: { employee: true },
   });
 
-  const employee = userRecord?.employee || await db.employee.findFirst({
-    where: { email: user.email },
-  }) || await db.employee.findFirst({ orderBy: { id: "asc" } });
+  const employee =
+    userRecord?.employee ||
+    (user.email
+      ? await db.employee.findFirst({ where: { email: user.email } })
+      : null);
 
   if (!employee) throw new HttpError(404, "No employee record found for your account");
 
@@ -24,10 +26,37 @@ export const POST = handler(async (req: NextRequest) => {
     throw new HttpError(400, "Please select a document file to upload");
   }
 
-  const categoryId = Number(form.get("categoryId"));
-  const title = (form.get("title") as string)?.trim() || file.name;
+  let categoryId = Number(form.get("categoryId"));
+  const categoryKey = String(form.get("category") ?? "").trim();
+  if ((!categoryId || Number.isNaN(categoryId)) && categoryKey) {
+    const matched = await db.documentCategory.findFirst({
+      where: {
+        isActive: true,
+        OR: [{ code: categoryKey }, { group: categoryKey }, { name: categoryKey }],
+      },
+      orderBy: { sortOrder: "asc" },
+    });
+    if (matched) {
+      categoryId = matched.id;
+    } else {
+      const created = await db.documentCategory.create({
+        data: {
+          group: categoryKey.slice(0, 40),
+          code: `SELF_${categoryKey.toUpperCase().replace(/[^A-Z0-9_]+/g, "_").slice(0, 40)}`,
+          name: categoryKey.replace(/_/g, " "),
+          isMandatory: false,
+        },
+      });
+      categoryId = created.id;
+    }
+  }
 
-  if (!categoryId || isNaN(categoryId)) throw new HttpError(400, "categoryId is required");
+  const title =
+    (form.get("documentName") as string)?.trim() ||
+    (form.get("title") as string)?.trim() ||
+    file.name;
+
+  if (!categoryId || Number.isNaN(categoryId)) throw new HttpError(400, "Document category is required");
 
   const saved = await saveUploadedFile(file, {
     folder: `documents/emp-${employee.employeeCode}`,

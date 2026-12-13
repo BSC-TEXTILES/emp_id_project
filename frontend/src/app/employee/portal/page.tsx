@@ -22,7 +22,7 @@ export default async function EmployeePortalPage() {
   return (
     <div className="min-h-screen bg-canvas">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             <BrandLogo className="h-9 sm:h-10" priority />
             <div>

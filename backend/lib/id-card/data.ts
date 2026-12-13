@@ -2,7 +2,7 @@ import { db } from "../db";
 import { loadLogoPng } from "../brand-server";
 import { readEmployeePhoto } from "./photo";
 import { buildBack, buildFront, type CardData } from "./artwork";
-import { displayWebsite, getIdCardConfig, type IdCardConfig } from "./config";
+import { cardActionLinksFromConfig, displayWebsite, getIdCardConfig, type IdCardConfig } from "./config";
 import { profileUrl } from "./tokens";
 import { fullStoreAddress } from "./stores";
 import type { PdfCard } from "./render-pdf";
@@ -75,6 +75,7 @@ export function toCardData(employee: CardEmployeeRow, config: IdCardConfig, hasP
       phone: useStore ? (store!.phone ?? config.card.returnPhone) : config.card.returnPhone,
     },
     website: displayWebsite(config.company.website),
+    socialActions: cardActionLinksFromConfig(config.actions),
   };
 }
 

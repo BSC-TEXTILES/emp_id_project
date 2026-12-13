@@ -1,26 +1,42 @@
 import { NextRequest } from "next/server";
 import { db } from "../../lib/db";
 import { handler, json, requireApiUser, HttpError } from "../../lib/http";
+import { generateQrDataUrl } from "../../lib/qr";
+import { profileUrl } from "../../lib/id-card/tokens";
 
 export const GET = handler(async (_req: NextRequest) => {
   const user = await requireApiUser("employee.self_service");
 
-  // Find linked employee strictly by user.employeeId or user.email (no cross-employee fallback)
+  const includeEmployee = {
+    designation: { select: { name: true } },
+    department: { select: { name: true } },
+    section: { select: { name: true } },
+    location: { select: { name: true, code: true } },
+  };
+
+  // Find linked employee strictly by user.employeeId or user.email (no cross-employee fallback).
   let employee = null;
   if (user.employeeId) {
-    employee = await db.employee.findUnique({ where: { id: user.employeeId } });
+    employee = await db.employee.findUnique({
+      where: { id: user.employeeId },
+      include: includeEmployee,
+    });
   } else {
     const userRecord = await db.user.findUnique({
       where: { id: user.id },
-      include: { employee: true },
+      select: { employeeId: true, email: true },
     });
-    employee = userRecord?.employee ?? null;
-  }
-
-  if (!employee && user.email) {
-    employee = await db.employee.findFirst({
-      where: { email: user.email },
-    });
+    if (userRecord?.employeeId) {
+      employee = await db.employee.findUnique({
+        where: { id: userRecord.employeeId },
+        include: includeEmployee,
+      });
+    } else if (userRecord?.email) {
+      employee = await db.employee.findFirst({
+        where: { email: userRecord.email },
+        include: includeEmployee,
+      });
+    }
   }
 
   if (!employee) {
@@ -38,7 +54,10 @@ export const GET = handler(async (_req: NextRequest) => {
     }),
     db.employeePfDetail.findUnique({ where: { employeeId: employee.id } }),
     db.employeeEsiDetail.findUnique({ where: { employeeId: employee.id } }),
-    db.employeeBankDetail.findUnique({ where: { employeeId: employee.id } }),
+    db.employeeBankDetail.findUnique({
+      where: { employeeId: employee.id },
+      include: { passbookDocument: { select: { id: true } } },
+    }),
     db.employeeQrToken.findFirst({
       where: { employeeId: employee.id, isActive: true },
       orderBy: { createdAt: "desc" },
@@ -50,31 +69,65 @@ export const GET = handler(async (_req: NextRequest) => {
   ]);
 
   const uploadedCatIds = new Set(documents.map((d) => d.categoryId));
-  const missingDocuments = mandatoryCategories
+  const missingMandatoryCategories = mandatoryCategories
     .filter((cat) => !uploadedCatIds.has(cat.id))
     .map((cat) => ({
-      ...cat,
-      isMissing: true,
-      status: "NOT_UPLOADED",
+      code: cat.code,
+      name: cat.name,
+      group: cat.group,
     }));
 
+  const qrCode = qr?.token ? await generateQrDataUrl(profileUrl(qr.token), 240).catch(() => null) : null;
+
   return json({
-    profile: {
-      id: employee.id,
-      employeeCode: employee.employeeCode,
-      fullName: employee.fullName,
-      email: employee.email,
-      mobile: employee.mobile,
-      joiningDate: employee.joiningDate,
-      statusCode: employee.statusCode,
+    data: {
+      employee: {
+        id: String(employee.id),
+        employeeId: employee.employeeCode,
+        name: employee.fullName,
+        email: employee.email ?? "",
+        phone: employee.mobile ?? "",
+        designation: employee.designation?.name ?? "Employee",
+        department: employee.department ? { name: employee.department.name } : null,
+        section: employee.section ? { name: employee.section.name } : null,
+        storeLocation: employee.location ? { name: employee.location.name, code: employee.location.code } : null,
+        qrCode,
+        photoUrl: employee.photoPath ? `/api/employees/${employee.id}/photo` : null,
+      },
+      documents: documents.map((d) => ({
+        id: String(d.id),
+        documentName: d.title,
+        category: d.category?.name ?? d.category?.group ?? "Document",
+        documentType: d.mimeType,
+        fileUrl: `/api/documents/${d.id}/file`,
+        verificationStatus: d.verificationStatus,
+        version: d.version,
+        uploadedAt: d.uploadedAt instanceof Date ? d.uploadedAt.toISOString() : String(d.uploadedAt ?? ""),
+        verifiedAt: d.verifiedAt instanceof Date ? d.verifiedAt.toISOString() : d.verifiedAt ?? null,
+        rejectionReason: d.rejectionReason ?? d.verificationHistory?.[0]?.remarks ?? null,
+      })),
+      pfEsi:
+        pf || esi
+          ? {
+              uanNumber: pf?.uanNumber ?? null,
+              pfMemberId: pf?.pfMemberId ?? null,
+              pfStatus: pf?.verificationStatus ?? null,
+              esicNumber: esi?.esicNumber ?? null,
+              esiEligibility: Boolean(esi?.isEligible),
+              esiStatus: esi?.verificationStatus ?? null,
+            }
+          : null,
+      bankDetail: bank
+        ? {
+            bankName: bank.bankName,
+            accountHolderName: bank.accountHolderName,
+            accountNumberMasked: bank.accountNumberMasked,
+            ifscCode: bank.ifscCode,
+            verificationStatus: bank.verificationStatus,
+            passbookDocumentUrl: bank.passbookDocument?.id ? `/api/documents/${bank.passbookDocument.id}/file` : null,
+          }
+        : null,
+      missingMandatoryCategories,
     },
-    documents,
-    missingDocuments,
-    statutory: {
-      pf: pf ? { uanNumber: pf.uanNumber, pfMemberId: pf.pfMemberId, status: pf.verificationStatus } : null,
-      esi: esi ? { esicNumber: esi.esicNumber, isEligible: esi.isEligible, status: esi.verificationStatus } : null,
-    },
-    bank: bank ? { bankName: bank.bankName, accountNumberMasked: bank.accountNumberMasked, ifscCode: bank.ifscCode, status: bank.verificationStatus } : null,
-    qrToken: qr?.token ?? null,
   });
 });

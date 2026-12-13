@@ -9,7 +9,7 @@ import { createWorkbook } from "../lib/exports/xlsx";
 import { buildBack, buildFront, formatBloodGroup, formatPhone, printable, type CardData, type Op } from "../lib/id-card/artwork";
 import { renderCardSvg } from "../lib/id-card/render-svg";
 import { renderCardsPdf, type PdfCard } from "../lib/id-card/render-pdf";
-import { buildPublicProfile } from "../lib/id-card/public-profile";
+import { buildPublicProfile, resolveQrLanding } from "../lib/id-card/public-profile";
 import { DEFAULT_PROFILE_FIELDS, cardActionLinksFromConfig, displayWebsite, isPlaceholderPhone, normalizeActionUrl, normalizeWebsite, parseProfileFields } from "../lib/id-card/config";
 import { fullStoreAddress, mapUrlForStore, sanitizeMapUrl } from "../lib/id-card/stores";
 import { socialLinkSchema, validateSocialUrl } from "../lib/id-card/social";
@@ -306,23 +306,44 @@ describe("ID card social media & employee login icons", () => {
     ],
   };
 
-  it("keeps the red wave area on the card back clean without circular action icon overlays", () => {
+  it("renders clickable Instagram, Facebook, and Employee Login icons cleanly on the card back white area without overlapping text or wave", () => {
     const ops = buildBack(withActions);
     const icons = ops.filter((o) => o.t === "actionIcon");
-    expect(icons).toHaveLength(0);
+    expect(icons).toHaveLength(3);
+    for (const ic of icons) {
+      if (ic.t === "actionIcon") {
+        // Upper-right white zone below QR label (3+26.7=29.7) and above red band (3+37=40), clear of signature (3+34=37).
+        expect(ic.cx - ic.r).toBeGreaterThanOrEqual(3 + 37);
+        expect(ic.cx + ic.r).toBeLessThanOrEqual(3 + 52);
+        expect(ic.cy - ic.r).toBeGreaterThan(3 + 29);
+        expect(ic.cy + ic.r).toBeLessThan(3 + 37);
+      }
+    }
     const svg = renderCardSvg(ops, {}, { mode: "finished" });
-    expect(svg).not.toContain('href="https://www.instagram.com/houseofbsc/"');
-    expect(svg).not.toContain('href="https://www.facebook.com/houseofbsc/"');
-    expect(svg).not.toContain('href="https://empidcard.bsctextiles.in/login?source=id_card"');
+    expect(svg).toContain('href="https://www.instagram.com/houseofbsc/"');
+    expect(svg).toContain('href="https://www.facebook.com/houseofbsc/"');
+    expect(svg).toContain('href="https://empidcard.bsctextiles.in/login?source=id_card"');
   });
 
-  it("does not embed circular social/login link annotations onto the ID card PDF back page", async () => {
+  it("embeds PDF Link Annotations (/Subtype /Link) on the back page for all three icons", async () => {
     const bytes = await renderCardsPdf([card(withActions)], { layout: "card", logoPng });
     const doc = await PDFDocument.load(bytes);
     expect(doc.getPageCount()).toBe(2);
     const backPage = doc.getPage(1);
     const annots = backPage.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
-    expect(annots?.size() ?? 0).toBe(0);
+    expect(annots).toBeDefined();
+    expect(annots?.size()).toBe(3);
+    const firstAnnot = annots?.lookup(0, PDFDict);
+    expect(firstAnnot?.get(PDFName.of("Subtype"))?.toString()).toBe("/Link");
+  });
+
+  it("rejects malformed or unauthenticated QR scans without exposing employee PII", async () => {
+    const landing = await resolveQrLanding("not-a-valid-token", { countScan: false });
+    expect(landing).toEqual({ state: "invalid" });
+    const serialized = JSON.stringify(landing);
+    expect(serialized).not.toContain("employeeId");
+    expect(serialized).not.toContain("fullName");
+    expect(serialized).not.toContain("mobile");
   });
 
   it("validates and filters social & login action URLs safely", () => {

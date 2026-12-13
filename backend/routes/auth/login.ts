@@ -5,7 +5,9 @@ import { verify } from "@node-rs/argon2";
 import { db } from "../../lib/db";
 import { loginSchema } from "../../lib/validation";
 import { HttpError, clientIp, handler, json } from "../../lib/http";
-import { createSession, destroySession } from "../../lib/auth";
+import { can, createSession, destroySession } from "../../lib/auth";
+import { employeeInScope, resolveDataScope } from "../../lib/data-scope";
+import { isWellFormedToken } from "../../lib/id-card/tokens";
 import { rateLimit, rateLimitKey, rateLimitRefund } from "../../lib/rate-limit";
 import { writeAudit } from "../../lib/audit";
 import { LOCALE_COOKIE, isLocale } from "../../lib/i18n/config";
@@ -23,9 +25,10 @@ export const POST = handler(async (req: NextRequest) => {
   }
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
-    throw new HttpError(422, "Enter a valid email address and password");
+    throw new HttpError(422, "Enter a valid mobile number, Employee ID, or email and password");
   }
   const { email, password } = parsed.data;
+  const qrToken = typeof body.qrToken === "string" ? body.qrToken.trim() : "";
 
   const identifier = email.trim().toLowerCase();
   const limitKey = rateLimitKey("login", ip, identifier);
@@ -38,7 +41,7 @@ export const POST = handler(async (req: NextRequest) => {
   }
 
   try {
-    return await authenticate(req, { email, password, identifier, ip });
+    return await authenticate(req, { email, password, identifier, ip, qrToken });
   } catch (error) {
     // Only wrong credentials (401) and inactive accounts (403) count against the
     // limit; a database outage (503/500) must not lock users out once it is fixed.
@@ -53,7 +56,7 @@ export const POST = handler(async (req: NextRequest) => {
 
 async function authenticate(
   req: NextRequest,
-  { email, password, identifier, ip }: { email: string; password: string; identifier: string; ip: string },
+  { email, password, identifier, ip, qrToken }: { email: string; password: string; identifier: string; ip: string; qrToken?: string },
 ) {
   const digits = identifier.replace(/\D/g, "");
   const phoneCandidates =
@@ -102,7 +105,7 @@ async function authenticate(
       userAgent,
       result: "FAILED",
     });
-    throw new HttpError(401, "Invalid email or password");
+    throw new HttpError(401, "Invalid mobile number, email, or password");
   }
 
   // A thrown verifier error means the stored hash is unusable (truncated or a
@@ -141,7 +144,7 @@ async function authenticate(
       userAgent,
       result: "FAILED",
     });
-    throw new HttpError(401, "Invalid email or password");
+    throw new HttpError(401, "Invalid mobile number, email, or password");
   }
 
   if (user.status !== "ACTIVE") {
@@ -183,13 +186,58 @@ async function authenticate(
     ip,
   });
 
+  const access = await getEffectiveAccess(user.id);
+  const permissions = access?.permissions ?? [];
+
+  let qrEmployeePath: string | null = null;
+  if (qrToken && isWellFormedToken(qrToken) && permissions.includes("employees.view") && access) {
+    const [qrRow, scopeRows] = await Promise.all([
+      db.employeeQrToken
+        .findUnique({
+          where: { token: qrToken },
+          select: { isActive: true, employee: { select: { id: true, locationId: true, departmentId: true } } },
+        })
+        .catch(() => null),
+      db.userDataScope
+        .findMany({ where: { userId: user.id }, select: { kind: true, refId: true } })
+        .catch(() => []),
+    ]);
+    if (qrRow?.isActive && qrRow.employee) {
+      const scope = resolveDataScope({
+        isSuperAdmin: user.role.code === "SUPER_ADMIN",
+        locationId: user.locationId ?? null,
+        dataScope: user.dataScope,
+        rows: scopeRows,
+      });
+      const holder = {
+        ...scope,
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        roleId: user.roleId,
+        roleCode: user.role.code,
+        roleName: user.role.code,
+        employeeId: user.employeeId ?? null,
+        locationId: user.locationId ?? null,
+        teamId: user.teamId ?? null,
+        permissions,
+        grants: access.grants,
+        sessionId: "",
+      };
+      if (can(holder, "employees.view") && employeeInScope(holder, qrRow.employee)) {
+        qrEmployeePath = `/dashboard/employees/${qrRow.employee.id}?scanned=1`;
+      }
+    }
+  }
+
   return json({
     user: {
       id: user.id,
       name: user.name,
       role: user.role.code,
       language: user.language,
-      permissions: (await getEffectiveAccess(user.id))?.permissions ?? [],
+      permissions,
     },
+    qrEmployeePath,
   });
 }

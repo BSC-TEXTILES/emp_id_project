@@ -48,7 +48,7 @@ export default async function RegisterPage() {
   return (
     <div className="min-h-screen bg-canvas">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
             <BrandLogo className="h-9 sm:h-11" priority />
             <div>
@@ -98,7 +98,7 @@ export default async function RegisterPage() {
           </div>
         </main>
       ) : (
-        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+        <main className="w-full px-4 py-6 sm:px-6 lg:px-8">
           <div className="mb-6">
             <h1 className="page-title">{t("register.title")}</h1>
             <p className="page-subtitle">{t("register.subtitle")}</p>

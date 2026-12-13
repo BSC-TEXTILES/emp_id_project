@@ -32,6 +32,14 @@ export type PublicCompany = {
   website: string | null;
 };
 
+export type PublicQrLanding =
+  | { state: "invalid" }
+  | {
+      state: "active";
+      company: PublicCompany;
+      social: SocialLink[];
+      actions: CardSocialActionsConfig;
+    };
 export type PublicProfile =
   | { state: "invalid" }
   | { state: "inactive"; fullName: string; statusName: string; company: PublicCompany }
@@ -186,4 +194,31 @@ export async function resolvePublicProfile(token: string, opts: { countScan?: bo
     website: config.company.website || null,
   };
   return buildPublicProfile(row, config.profileFields, company, social, config.actions);
+}
+
+/**
+ * Privacy-enforced public QR scan response: verifies the token is active and belongs
+ * to an ACTIVE employee, increments scan telemetry, and returns ONLY BSC Textiles
+ * branding + social media & Employee ID Card login actions. Zero employee details
+ * are exposed without authentication.
+ */
+export async function resolveQrLanding(token: string, opts: { countScan?: boolean } = {}): Promise<PublicQrLanding> {
+  const row = await findActiveToken(token);
+  if (!row || row.employee?.statusCode !== "ACTIVE") {
+    return { state: "invalid" };
+  }
+  const [config, social] = await Promise.all([getIdCardConfig(), listSocialLinks(true)]);
+  if (opts.countScan !== false) await recordScan(row.id);
+  return {
+    state: "active",
+    company: {
+      name: config.company.name,
+      legalName: config.company.legalName,
+      phone: config.company.phone || null,
+      email: config.company.email || null,
+      website: config.company.website || null,
+    },
+    social: config.profileFields.socialLinks ? social : [],
+    actions: config.actions,
+  };
 }

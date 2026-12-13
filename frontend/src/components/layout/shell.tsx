@@ -345,8 +345,8 @@ export function Shell({
         </div>
       ) : null}
 
-      <div className={cn("transition-all duration-200", collapsed ? "lg:pl-[72px]" : "lg:pl-64")}>
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
+      <div className={cn("min-w-0 transition-all duration-200", collapsed ? "lg:pl-[72px]" : "lg:pl-64")}>
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-5 lg:px-6">
           <button
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"
             onClick={() => setMobileOpen(true)}
@@ -429,7 +429,7 @@ export function Shell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">{children}</main>
+        <main className="w-full min-w-0 max-w-none px-4 py-5 sm:px-5 lg:px-6 lg:py-6">{children}</main>
       </div>
 
       <RealtimeListener />

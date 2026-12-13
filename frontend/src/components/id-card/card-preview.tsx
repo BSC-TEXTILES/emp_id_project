@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type CardSide = "front" | "back";
 export type CardMode = "finished" | "print";
+type CardActionHotspot = {
+  kind: "instagram" | "facebook" | "employee_login";
+  label: string;
+  url: string;
+  leftPct: number;
+  topPct: number;
+  widthPct: number;
+  heightPct: number;
+};
 
 /** Card artwork served by the API (same layout as the print PDF). */
 export function cardSvgUrl(employeeId: number, side: CardSide, mode: CardMode, version: string | number = 0): string {
@@ -36,9 +45,29 @@ export function CardSidePreview({
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const key = `${employeeId}-${side}-${mode}-${version}`;
   const [loadedKey, setLoadedKey] = useState<string>("");
+  const [actions, setActions] = useState<CardActionHotspot[]>([]);
   const current = loadedKey === key ? state : "loading";
   const w = (mode === "finished" ? 55 : 61) * scale;
   const h = (mode === "finished" ? 85 : 91) * scale;
+
+  useEffect(() => {
+    if (side !== "back") {
+      setActions([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/employees/${employeeId}/qr-card?format=actions&side=back&mode=${mode}&v=${encodeURIComponent(String(version))}`, {
+      credentials: "same-origin",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { actions?: CardActionHotspot[] } | null) => {
+        if (!cancelled && data?.actions) setActions(data.actions);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [employeeId, side, mode, version]);
 
   return (
     <div
@@ -69,6 +98,24 @@ export function CardSidePreview({
           setState("error");
         }}
       />
+      {current === "ready" &&
+        actions.map((act) => (
+          <a
+            key={act.kind}
+            href={act.url}
+            target={act.kind === "employee_login" ? "_self" : "_blank"}
+            rel={act.kind === "employee_login" ? undefined : "noopener noreferrer"}
+            title={act.label}
+            aria-label={act.label}
+            style={{
+              left: `${act.leftPct}%`,
+              top: `${act.topPct}%`,
+              width: `${act.widthPct}%`,
+              height: `${act.heightPct}%`,
+            }}
+            className="absolute z-10 rounded-full transition hover:ring-2 hover:ring-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          />
+        ))}
     </div>
   );
 }
