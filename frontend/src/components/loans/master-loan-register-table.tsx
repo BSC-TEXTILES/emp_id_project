@@ -171,7 +171,7 @@ export function MasterLoanRegisterTable({
 
           <a
             href={exportUrl}
-            className="inline-flex h-8 items-center gap-1 rounded-md bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex h-8 items-center gap-1 rounded-md bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
           >
             <Download className="h-3.5 w-3.5" />
             Export Master Excel

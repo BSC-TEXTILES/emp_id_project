@@ -527,7 +527,7 @@ export function UniversalImageManager({
                 <a
                   href={previewItem.downloadUrl}
                   download={previewItem.originalFileName}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-800"
                 >
                   <Download className="h-3.5 w-3.5" /> Download Original
                 </a>

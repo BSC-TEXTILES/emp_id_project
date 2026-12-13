@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Receipt, Upload } from "lucide-react";
 import { cn } from "@bsc/backend/lib/utils";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
+import { currentIstPeriod } from "@/lib/format";
 import {
   buildQuery,
   EmployeeCell,
@@ -56,9 +57,8 @@ type Data = {
 };
 
 export function RecoveryRegister({ canImport }: { canImport: boolean }) {
-  const now = new Date();
   const meta = useMeta();
-  const [period, setPeriod] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
+  const [period, setPeriod] = useState(currentIstPeriod);
   const [filters, setFilters] = useState({ q: "", locationId: "", departmentId: "", status: "" });
   const url = useMemo(() => `/api/loan-recovery/recoveries${buildQuery({ ...filters, ...period })}`, [filters, period]);
   const { data, error, loading, reload } = useLoanData<Data>(url);

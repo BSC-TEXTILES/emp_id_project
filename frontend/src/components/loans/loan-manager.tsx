@@ -306,23 +306,23 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
             setPage(1);
           }}
         />
-        <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
+        <Select value={status || "ALL"} onValueChange={(v) => { setStatus(v === "ALL" ? "" : v); setPage(1); }}>
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All statuses</SelectItem>
+            <SelectItem value="ALL">All statuses</SelectItem>
             {["PENDING", "APPROVED", "ACTIVE", "CLOSED", "REJECTED"].map((s) => (
               <SelectItem key={s} value={s}>{s}</SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <Select value={locationFilter} onValueChange={(v) => { setLocationFilter(v); setPage(1); }}>
+        <Select value={locationFilter || "ALL"} onValueChange={(v) => { setLocationFilter(v === "ALL" ? "" : v); setPage(1); }}>
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="All Locations" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All Locations</SelectItem>
+            <SelectItem value="ALL">All Locations</SelectItem>
             {locations.map((loc) => (
               <SelectItem key={loc.id} value={String(loc.id)}>{loc.name} ({loc.code})</SelectItem>
             ))}
@@ -771,7 +771,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                 <td className="p-3 font-semibold text-slate-900 whitespace-nowrap">
                   <div className="flex items-center gap-2">
                     {l.employee.photoPath && (
-                      <img src={l.employee.photoPath} alt="" className="h-8 w-8 rounded-full object-cover" />
+                      <img src={`/api/employees/${l.employee.id}/photo?size=96`} alt="" loading="lazy" className="h-8 w-8 rounded-full object-cover" />
                     )}
                     <span>{l.employee.fullName}</span>
                   </div>
@@ -1493,7 +1493,7 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
                   <div key={ev.id} className="border-l-4 border-brand-700 bg-slate-50 p-3 rounded-r text-xs space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-brand-900 uppercase">{ev.action}</span>
-                      <span className="text-slate-400 font-mono">{new Date(ev.createdAt).toLocaleString("en-IN")}</span>
+                      <span className="text-slate-400 font-mono">{new Date(ev.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
                     </div>
                     <pre className="text-[11px] text-slate-700 bg-white p-2 rounded border overflow-x-auto">
                       {JSON.stringify(ev.details, null, 2)}

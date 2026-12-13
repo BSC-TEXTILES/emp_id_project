@@ -458,16 +458,16 @@ export const GET = handler(async (req) => {
     const schedule = l.installments.map((i: any) => ({
       number: i.number,
       dueDate: iso(i.dueDate),
-      principal: Number(i.principal),
-      interest: Number(i.interest),
-      due: Number(i.principal + i.interest),
+      principal: Number(i.principal ?? 0),
+      interest: Number(i.interest ?? 0),
+      due: Number(i.principal ?? 0) + Number(i.interest ?? 0),
     }));
     const allocations = l.installments.flatMap((i: any) =>
       i.allocations.map((a: any) => ({
         installment: i.number,
-        principal: Number(a.principal),
-        interest: Number(a.interest),
-        amount: Number(a.principal + a.interest),
+        principal: Number(a.principal ?? 0),
+        interest: Number(a.interest ?? 0),
+        amount: Number(a.principal ?? 0) + Number(a.interest ?? 0),
       })),
     );
     const summary = loanSummary(schedule, allocations, today());
@@ -477,12 +477,8 @@ export const GET = handler(async (req) => {
       ...employeeFields(l),
       "Loan ID": l.reference,
       "Employee Display": empDisplay,
-      "Employee ID": l.employee.employeeCode,
-      "Employee Name": l.employee.fullName,
-      "Mobile Number": l.employee.mobile || NOT_AVAILABLE,
       Department: l.employee.department?.name ?? "",
       Designation: l.employee.designation?.name ?? "",
-      Location: l.employee.location?.name || NOT_AVAILABLE,
       "Loan Category": l.category,
       "Loan Purpose": l.purpose,
       "Application Date": iso(l.applicationDate),
@@ -508,15 +504,13 @@ export const GET = handler(async (req) => {
       ...employeeFields(l),
       "Loan ID": l.reference,
       "Employee Display": empDisplay,
-      "Employee ID": l.employee.employeeCode,
-      "Employee Name": l.employee.fullName,
       "Recovery Date": iso(r.paymentDate),
-      Amount: Number(r.amount) / 100,
+      Amount: Number(r.amount ?? 0) / 100,
       "Payment Reference": r.reference,
       Status: r.reversedAt ? "REVERSED" : "POSTED",
       "Reversal Reason": r.reversalReason ?? "",
       Remarks: r.remarks ?? "",
-      "Recorded At": r.createdAt.toISOString(),
+      "Recorded At": r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt ?? ""),
     }));
   });
 
@@ -524,19 +518,17 @@ export const GET = handler(async (req) => {
   const scheduleRows = loans.flatMap((l) => {
     const empDisplay = formatEmployeeDisplay(l.employee.fullName, l.employee.employeeCode);
     return l.installments.map((inst: any) => {
-      const paidPaise = inst.allocations.reduce((sum: any, a: any) => sum + Number(a.principal + a.interest), 0);
+      const paidPaise = inst.allocations.reduce((sum: number, a: any) => sum + Number(a.principal ?? 0) + Number(a.interest ?? 0), 0);
       return {
         ...employeeFields(l),
         "Loan ID": l.reference,
         "Employee Display": empDisplay,
-        "Employee ID": l.employee.employeeCode,
-        "Employee Name": l.employee.fullName,
         "Installment Number": inst.number,
         "Due Date": iso(inst.dueDate),
-        "Principal Amount": Number(inst.principal) / 100,
+        "Principal Amount": Number(inst.principal ?? 0) / 100,
         "Paid Amount": paidPaise / 100,
-        "Remaining Balance": (Number(inst.principal) - paidPaise) / 100,
-        "Installment Status": paidPaise >= Number(inst.principal) ? "PAID" : paidPaise > 0 ? "PARTIAL" : "PENDING",
+        "Remaining Balance": (Number(inst.principal ?? 0) - paidPaise) / 100,
+        "Installment Status": paidPaise >= Number(inst.principal ?? 0) ? "PAID" : paidPaise > 0 ? "PARTIAL" : "PENDING",
       };
     });
   });
@@ -549,8 +541,6 @@ export const GET = handler(async (req) => {
       ...employeeFields(l),
       "Loan ID": l.reference,
       "Employee Display": empDisplay,
-      "Employee ID": l.employee.employeeCode,
-      "Employee Name": l.employee.fullName,
       "Loan Category": l.category,
       "Loan Purpose": l.purpose,
       "Application Date": iso(l.applicationDate),

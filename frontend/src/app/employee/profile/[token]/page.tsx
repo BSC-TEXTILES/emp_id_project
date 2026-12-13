@@ -65,7 +65,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <ThemeSwitcher />
         </div>
         <header className="flex flex-col items-center gap-1.5 px-6 pb-5 pt-2">
-          <div className="rounded-sm p-[3px] shadow-sm" style={{ backgroundColor: COLORS.logoTile }}>
+          <div className="theme-light rounded-sm p-[3px] shadow-sm" style={{ backgroundColor: COLORS.logoTile }}>
             <div className="border border-white px-4 py-2">
               <BrandLogo className="h-12" priority />
             </div>
@@ -207,7 +207,7 @@ export default async function EmployeeProfilePage({ params }: { params: Promise<
         <p className="relative mt-4 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm">
           <BadgeCheck className="h-4 w-4" /> Verified active employee
         </p>
-        <p className="relative mt-2 text-[11px] text-white/85">Checked {verifiedAt} IST</p>
+        <p className="relative mt-2 text-[11px] font-medium text-white">Checked {verifiedAt} IST</p>
       </section>
 
       <div className="space-y-4 px-5 py-5">
@@ -270,8 +270,8 @@ export default async function EmployeeProfilePage({ params }: { params: Promise<
               ) : null}
               {company.website ? (
                 <li>
-                  <a href={company.website} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-2 font-semibold hover:underline" style={{ color: COLORS.red }}>
-                    <Globe className="h-4 w-4" /> {displayWebsite(company.website)}
+                  <a href={company.website} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-2 font-semibold text-red-700 hover:underline">
+                    <Globe className="h-4 w-4" style={{ color: COLORS.red }} /> {displayWebsite(company.website)}
                   </a>
                 </li>
               ) : null}

@@ -582,7 +582,7 @@ export function RegistrationForm({
                   aria-current={active ? "step" : undefined}
                   className={cn(
                     "flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition",
-                    active ? "bg-brand-50" : index < step ? "hover:bg-slate-50" : "opacity-80",
+                    active ? "bg-brand-50" : index < step ? "hover:bg-slate-50" : undefined,
                   )}
                 >
                   <span

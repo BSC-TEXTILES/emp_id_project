@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock, Info, MinusCircle, XCircle } from "lucide-react";
 import { cn } from "@bsc/backend/lib/utils";
-import { initials } from "@/lib/format";
+import { currentIstPeriod, initials } from "@/lib/format";
 
 // ---------------------------------------------------------------------------
 // Types shared with the /api/loan-recovery endpoints
@@ -456,8 +456,8 @@ export function FilterBar({
 }
 
 export function MonthPicker({ year, month, onChange, maxToday = true }: { year: number; month: number; onChange: (y: number, m: number) => void; maxToday?: boolean }) {
-  const now = new Date();
-  const max = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const now = currentIstPeriod();
+  const max = `${now.year}-${String(now.month).padStart(2, "0")}`;
   return (
     <input
       type="month"

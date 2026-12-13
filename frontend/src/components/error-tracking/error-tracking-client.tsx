@@ -243,7 +243,7 @@ export function ErrorTrackingClient({ canManage }: { canManage: boolean }) {
           const Icon = kpi.icon;
           return (
             <div key={kpi.label} className={cn("rounded-xl border p-3.5 shadow-2xs", kpi.tone)}>
-              <div className="flex items-center justify-between text-[11px] font-medium opacity-80">
+              <div className="flex items-center justify-between text-[11px] font-medium">
                 <span>{kpi.label}</span>
                 <Icon className="h-3.5 w-3.5" />
               </div>

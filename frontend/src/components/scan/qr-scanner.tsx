@@ -99,7 +99,7 @@ export function QrScanner() {
             </Button>
           )}
         </div>
-        <div className="relative aspect-[4/3] w-full bg-slate-900">
+        <div className="theme-dark relative aspect-[4/3] w-full bg-slate-900">
           <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
           {!scanning ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400">

@@ -1,8 +1,15 @@
+/**
+ * Dates and times are shown in India Standard Time everywhere. A fixed zone keeps
+ * server-rendered and browser-rendered text identical (no hydration mismatch when
+ * the server runs in UTC) and shows the business's local date to every user.
+ */
+const DISPLAY_TIME_ZONE = "Asia/Kolkata";
+
 export function formatDate(value: Date | string | null | undefined): string {
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(d);
+  return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: DISPLAY_TIME_ZONE }).format(d);
 }
 
 export function formatDateTime(value: Date | string | null | undefined): string {
@@ -15,6 +22,7 @@ export function formatDateTime(value: Date | string | null | undefined): string 
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: DISPLAY_TIME_ZONE,
   }).format(d);
 }
 

@@ -557,27 +557,27 @@ export function PfEsiManager() {
                   <div className="font-bold text-indigo-900 text-sm mb-1">PF Breakdown (12% of Basic up to ₹15,000)</div>
                   <div className="flex justify-between">
                     <span>Eligible PF Wage:</span>
-                    <span className="font-semibold">₹{calcResult.pf.pfWage.toLocaleString()}</span>
+                    <span className="font-semibold">₹{calcResult.pf.pfWage.toLocaleString("en-IN")}</span>
                   </div>
                   <div className="flex justify-between text-indigo-700">
                     <span>Employee Contribution (12%):</span>
-                    <span className="font-bold">₹{calcResult.pf.employeeContribution.toLocaleString()}</span>
+                    <span className="font-bold">₹{calcResult.pf.employeeContribution.toLocaleString("en-IN")}</span>
                   </div>
                   <div className="flex justify-between text-indigo-700">
                     <span>Employer Contribution (12%):</span>
-                    <span className="font-bold">₹{calcResult.pf.employerTotal.toLocaleString()}</span>
+                    <span className="font-bold">₹{calcResult.pf.employerTotal.toLocaleString("en-IN")}</span>
                   </div>
                   <div className="flex justify-between text-slate-500 text-[11px] pl-3">
                     <span>- 3.67% to EPF:</span>
-                    <span>₹{calcResult.pf.employerEpf.toLocaleString()}</span>
+                    <span>₹{calcResult.pf.employerEpf.toLocaleString("en-IN")}</span>
                   </div>
                   <div className="flex justify-between text-slate-500 text-[11px] pl-3">
                     <span>- 8.33% to EPS Pension:</span>
-                    <span>₹{calcResult.pf.employerEps.toLocaleString()}</span>
+                    <span>₹{calcResult.pf.employerEps.toLocaleString("en-IN")}</span>
                   </div>
                   <div className="border-t border-indigo-200 pt-1 flex justify-between font-bold text-indigo-900">
                     <span>Total Monthly PF Deposit:</span>
-                    <span>₹{calcResult.pf.totalContribution.toLocaleString()}</span>
+                    <span>₹{calcResult.pf.totalContribution.toLocaleString("en-IN")}</span>
                   </div>
                 </div>
 
@@ -593,15 +593,15 @@ export function PfEsiManager() {
                     <>
                       <div className="flex justify-between text-blue-700">
                         <span>Employee Share (0.75%):</span>
-                        <span className="font-bold">₹{calcResult.esi.employeeContribution.toLocaleString()}</span>
+                        <span className="font-bold">₹{calcResult.esi.employeeContribution.toLocaleString("en-IN")}</span>
                       </div>
                       <div className="flex justify-between text-blue-700">
                         <span>Employer Share (3.25%):</span>
-                        <span className="font-bold">₹{calcResult.esi.employerContribution.toLocaleString()}</span>
+                        <span className="font-bold">₹{calcResult.esi.employerContribution.toLocaleString("en-IN")}</span>
                       </div>
                       <div className="border-t border-blue-200 pt-1 flex justify-between font-bold text-blue-900">
                         <span>Total Monthly ESI Deposit:</span>
-                        <span>₹{calcResult.esi.totalContribution.toLocaleString()}</span>
+                        <span>₹{calcResult.esi.totalContribution.toLocaleString("en-IN")}</span>
                       </div>
                     </>
                   )}

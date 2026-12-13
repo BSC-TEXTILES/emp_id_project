@@ -537,7 +537,7 @@ export function EmployeeDirectory({
               Showing <span className="font-medium text-slate-900">{startItem}–{endItem}</span> of{" "}
               <span className="font-medium text-slate-900">{total}</span> employees
             </span>
-            <span className="text-slate-300">|</span>
+            <span className="text-slate-400" aria-hidden>|</span>
             <label className="flex items-center gap-2">
               <span className="text-xs font-medium text-slate-500">Show</span>
               <Select

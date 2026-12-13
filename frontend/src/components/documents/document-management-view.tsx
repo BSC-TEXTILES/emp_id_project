@@ -719,7 +719,7 @@ export function DocumentManagementView() {
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t">
               <Button type="button" variant="outline" onClick={() => setIsVerifyOpen(false)}>Cancel</Button>
-              <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+              <Button type="submit" className="bg-emerald-700 hover:bg-emerald-800 text-white">
                 Submit Review
               </Button>
             </div>

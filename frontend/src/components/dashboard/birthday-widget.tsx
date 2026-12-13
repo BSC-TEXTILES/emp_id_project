@@ -191,7 +191,7 @@ export function BirthdayWidget({ employees: propEmployees }: BirthdayWidgetProps
                         {initials(emp.fullName)}
                       </div>
                     )}
-                    <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                    <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
                       <Gift className="h-3 w-3" />
                     </span>
                   </div>

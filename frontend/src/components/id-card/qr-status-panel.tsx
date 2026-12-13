@@ -19,7 +19,7 @@ export type QrStatus = {
 };
 
 const fmt = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—";
 
 const HEADERS = { "x-requested-with": "bsc-hrms", "content-type": "application/json" };
 

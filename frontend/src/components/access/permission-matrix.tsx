@@ -151,7 +151,7 @@ export function PermissionMatrix({
                           {ACTIONS.map((a) => {
                             if (!m.actions[a]) {
                               return (
-                                <td key={a} className="px-1 py-2 text-center text-slate-300" title="Not applicable to this module">
+                                <td key={a} className="px-1 py-2 text-center text-slate-400" title="Not applicable to this module">
                                   —
                                 </td>
                               );

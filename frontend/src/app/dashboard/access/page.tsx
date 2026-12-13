@@ -96,11 +96,14 @@ export default async function AccessOverviewPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map(({ user, grants, denies }) => (
-                <tr key={user.id} className={user.status !== "ACTIVE" ? "opacity-50" : undefined}>
-                  <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-1.5">
+                <tr key={user.id} className={user.status !== "ACTIVE" ? "bg-slate-50" : undefined}>
+                  <td className={`sticky left-0 z-10 whitespace-nowrap px-3 py-1.5 ${user.status !== "ACTIVE" ? "bg-slate-50" : "bg-white"}`}>
                     <Link href={`/dashboard/users/${user.id}`} className="font-medium text-slate-800 hover:text-brand-700 hover:underline">
                       {user.name}
                     </Link>
+                    {user.status !== "ACTIVE" ? (
+                      <span className="ml-1.5 rounded bg-slate-200 px-1.5 py-px text-[10px] font-semibold uppercase text-slate-700">Inactive</span>
+                    ) : null}
                     <span className="block text-[11px] text-slate-500">
                       {user.role.name}
                       {user.team ? ` · ${user.team.name}` : ""}
@@ -116,7 +119,7 @@ export default async function AccessOverviewPage() {
                       <td key={m.key} className="px-1 py-1.5 text-center" title={title}>
                         <span
                           className={`inline-flex h-6 w-6 items-center justify-center rounded ${
-                            on.length === 0 ? "text-slate-300" : on.length === all.length ? "bg-emerald-100 font-semibold text-emerald-800" : "bg-amber-50 text-amber-800"
+                            on.length === 0 ? "text-slate-400" : on.length === all.length ? "bg-emerald-100 font-semibold text-emerald-800" : "bg-amber-50 text-amber-800"
                           } ${restricted ? "ring-1 ring-red-300" : ""}`}
                         >
                           {on.length || "–"}

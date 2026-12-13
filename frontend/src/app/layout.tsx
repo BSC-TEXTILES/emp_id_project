@@ -26,19 +26,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { locale, messages } = await getI18n();
   const stored = (await cookies()).get(THEME_COOKIE)?.value;
   const preference = isThemePreference(stored) ? stored : "system";
-  // Explicit choices render the right class from the server; "system" is
-  // resolved by the head script before first paint.
-  const serverTheme = preference === "system" ? undefined : preference;
 
+  // The theme class, data-theme and color-scheme on <html> are owned by the
+  // head script (first paint) and ThemeProvider (switching). React must not
+  // render them as props: a later router.refresh() would otherwise reconcile
+  // them back to the server's view and undo a "system" resolution.
   return (
-    <html
-      lang={locale}
-      className={serverTheme === "dark" ? "dark" : undefined}
-      data-theme={serverTheme}
-      data-theme-preference={preference}
-      style={serverTheme ? { colorScheme: serverTheme } : undefined}
-      suppressHydrationWarning
-    >
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

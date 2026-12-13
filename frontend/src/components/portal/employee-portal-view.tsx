@@ -16,7 +16,6 @@ import {
   ShieldCheck, 
   Loader2
 } from "lucide-react";
-import { BrandLogo } from "@/components/brand/brand-logo";
 import { CardSidePreview } from "@/components/id-card/card-preview";
 
 interface EmployeePortalData {

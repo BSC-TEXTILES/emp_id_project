@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { cn } from "@bsc/backend/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
+import { currentIstPeriod } from "@/lib/format";
 import {
   buildQuery,
   download,
@@ -41,11 +42,11 @@ type Report = { type: string; title: string; subtitle: string; generatedAt: stri
 
 export function LoanReports({ canExport }: { canExport: boolean }) {
   const meta = useMeta();
-  const now = new Date();
+  const now = currentIstPeriod();
   const [type, setType] = useState("EMPLOYEE");
   const [filters, setFilters] = useState({ q: "", locationId: "", departmentId: "", status: "" });
-  const [year, setYear] = useState(String(now.getFullYear()));
-  const [month, setMonth] = useState(String(now.getMonth() + 1));
+  const [year, setYear] = useState(String(now.year));
+  const [month, setMonth] = useState(String(now.month));
   const [exporting, setExporting] = useState<string | null>(null);
   const def = REPORTS.find((r) => r.id === type)!;
   const params = useMemo(
@@ -58,7 +59,7 @@ export function LoanReports({ canExport }: { canExport: boolean }) {
     [type, filters, year, month, def.period],
   );
   const { data, error, loading, reload } = useLoanData<Report>(`/api/loan-recovery/reports${buildQuery(params)}`);
-  const years = Array.from({ length: 8 }, (_, i) => String(now.getFullYear() - i));
+  const years = Array.from({ length: 8 }, (_, i) => String(now.year - i));
 
   async function exportAs(format: "xlsx" | "pdf") {
     setExporting(format);

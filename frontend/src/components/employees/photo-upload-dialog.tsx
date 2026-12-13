@@ -26,6 +26,7 @@ export function PhotoUploadDialog({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [photoVersion, setPhotoVersion] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -98,6 +99,7 @@ export function PhotoUploadDialog({
       }
 
       toast.success("Employee photograph updated successfully! It is now live across the system.");
+      setPhotoVersion((v) => v + 1);
       handleCancel();
       router.refresh();
     } catch {
@@ -151,7 +153,7 @@ export function PhotoUploadDialog({
                 ) : currentPhotoPath ? (
                    
                   <img
-                    src={`/api/employees/${employeeId}/photo?t=${Date.now()}`}
+                    src={`/api/employees/${employeeId}/photo?v=${photoVersion}`}
                     alt={employeeName}
                     className="h-full w-full object-cover"
                   />

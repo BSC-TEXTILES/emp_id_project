@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, EmptyState } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Textarea } from "@/components/ui/input";
+import { currentIstPeriod } from "@/lib/format";
 import {
   ApiError,
   apiSend,
@@ -147,11 +148,6 @@ const ACTION_LABEL: Record<string, string> = {
   NONE: "No change",
 };
 
-function defaultPeriod() {
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
-}
-
 export function MonthlyImport({ canImport, canReverse }: { canImport: boolean; canReverse: boolean }) {
   const [detail, setDetail] = useState<ImportDetail | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
@@ -262,7 +258,7 @@ export function MonthlyImport({ canImport, canReverse }: { canImport: boolean; c
 }
 
 function UploadCard({ onPreview }: { onPreview: (d: ImportDetail) => void }) {
-  const [period, setPeriod] = useState(defaultPeriod);
+  const [period, setPeriod] = useState(currentIstPeriod);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

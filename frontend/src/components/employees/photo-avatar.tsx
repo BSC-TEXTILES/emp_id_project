@@ -15,7 +15,9 @@ export function EmployeePhotoAvatar({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const [cacheBuster, setCacheBuster] = useState<number>(Date.now());
+  // 0 until a realtime photo update arrives: a Date.now() initial value differs
+  // between the server and client render and causes a hydration mismatch.
+  const [cacheBuster, setCacheBuster] = useState<number>(0);
   const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {

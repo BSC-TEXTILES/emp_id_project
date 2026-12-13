@@ -29,10 +29,10 @@ export type FlowDiagram = {
 };
 
 const STYLE: Record<FlowNode["status"], { box: string; dot: string; text: string; label: string; Icon: typeof CheckCircle2 }> = {
-  DONE: { box: "border-emerald-200 bg-emerald-50/70", dot: "bg-emerald-500 text-white", text: "text-emerald-800", label: "Completed", Icon: CheckCircle2 },
+  DONE: { box: "border-emerald-200 bg-emerald-50/70", dot: "bg-emerald-600 text-white", text: "text-emerald-800", label: "Completed", Icon: CheckCircle2 },
   REJECTED: { box: "border-red-200 bg-red-50/70", dot: "bg-red-500 text-white", text: "text-red-800", label: "Rejected", Icon: XCircle },
-  ACTION_REQUIRED: { box: "border-amber-300 bg-amber-50", dot: "bg-amber-500 text-white", text: "text-amber-900", label: "Action required", Icon: AlertTriangle },
-  IN_PROGRESS: { box: "border-amber-200 bg-amber-50/70", dot: "bg-amber-400 text-white", text: "text-amber-900", label: "In progress", Icon: Loader2 },
+  ACTION_REQUIRED: { box: "border-amber-300 bg-amber-50", dot: "bg-orange-600 text-white", text: "text-amber-900", label: "Action required", Icon: AlertTriangle },
+  IN_PROGRESS: { box: "border-amber-200 bg-amber-50/70", dot: "bg-amber-600 text-white", text: "text-amber-900", label: "In progress", Icon: Loader2 },
   PENDING: { box: "border-amber-100 bg-amber-50/30", dot: "bg-amber-100 text-amber-600", text: "text-slate-600", label: "Pending", Icon: CircleDashed },
 };
 

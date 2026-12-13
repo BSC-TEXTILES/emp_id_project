@@ -357,7 +357,7 @@ export function Shell({
 
           <div className="hidden text-sm text-slate-500 sm:block">
             <span className="font-medium text-slate-700">{t("header.employeeManagement")}</span>
-            <span className="mx-2 text-slate-300">/</span>
+            <span className="mx-2 text-slate-400" aria-hidden>/</span>
             <span className="text-slate-500">{user.roleName}</span>
           </div>
 

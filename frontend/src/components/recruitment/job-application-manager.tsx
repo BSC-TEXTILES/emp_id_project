@@ -257,7 +257,7 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
             href="/apply"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2.5 bg-blue-500 hover:bg-blue-600 text-white font-medium rounded-xl text-sm transition-all shadow-md"
+            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl text-sm transition-all shadow-md"
           >
             <ExternalLink className="w-4 h-4" />
             Public Job Application Form
@@ -392,7 +392,7 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
                         Onboarded as Employee: {app.createdEmployee.employeeId} ({app.createdEmployee.name})
                       </span>
                       {app.createdEmployee.qrCode && (
-                        <span className="bg-emerald-600 text-white px-2 py-0.5 rounded text-[10px] font-semibold">
+                        <span className="bg-emerald-700 text-white px-2 py-0.5 rounded text-[10px] font-semibold">
                           QR Generated
                         </span>
                       )}
@@ -437,7 +437,7 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
                   </div>
                   <div>
                     <span className="text-slate-400 block">Expected Salary</span>
-                    <span className="font-semibold text-slate-700">₹{selectedApp.expectedSalary ? selectedApp.expectedSalary.toLocaleString() : "N/A"}</span>
+                    <span className="font-semibold text-slate-700">₹{selectedApp.expectedSalary ? selectedApp.expectedSalary.toLocaleString("en-IN") : "N/A"}</span>
                   </div>
                 </div>
 
@@ -511,7 +511,7 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
                       });
                       setConvertModalOpen(true);
                     }}
-                    className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-xl text-xs transition-colors shadow-sm flex items-center justify-center gap-2"
+                    className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-medium rounded-xl text-xs transition-colors shadow-sm flex items-center justify-center gap-2"
                   >
                     <UserPlus className="w-4 h-4" />
                     Convert to Employee & Generate QR
@@ -765,7 +765,7 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
                 type="button"
                 onClick={handleConvertToEmployee}
                 disabled={actionLoading || !convertForm.locationId || !convertForm.departmentId || !convertForm.designationId || !convertForm.dateOfJoining}
-                className="px-5 py-2 text-xs font-semibold bg-emerald-600 disabled:opacity-50 hover:bg-emerald-700 text-white rounded-xl flex items-center gap-2"
+                className="px-5 py-2 text-xs font-semibold bg-emerald-700 disabled:opacity-50 hover:bg-emerald-800 text-white rounded-xl flex items-center gap-2"
               >
                 {actionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Confirm & Create Employee

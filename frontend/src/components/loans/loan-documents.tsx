@@ -735,7 +735,7 @@ export function LoanDocuments({ permissions }: { permissions: string[] }) {
                   <div key={v.version} className="p-3 text-xs space-y-1 hover:bg-slate-50">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-brand-900">Version {v.version}</span>
-                      <span className="text-slate-400 font-mono">{new Date(v.createdAt).toLocaleString("en-IN")}</span>
+                      <span className="text-slate-400 font-mono">{new Date(v.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
                     </div>
                     <div className="text-slate-600">
                       Uploaded by: <b>{v.uploadedBy?.name ?? "System User"}</b> ({v.uploadedBy?.roleCode ?? "HR"})

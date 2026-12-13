@@ -613,7 +613,7 @@ export function SalaryDocumentationClient({
           return (
             <div key={kpi.label} className={cn("rounded-xl border p-4 shadow-xs", kpi.tone)}>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium opacity-80">{kpi.label}</span>
+                <span className="text-xs font-medium">{kpi.label}</span>
                 <Icon className="h-4 w-4 opacity-70" />
               </div>
               <div className="mt-2 text-2xl font-bold">{loading ? "—" : kpi.value}</div>
@@ -630,7 +630,7 @@ export function SalaryDocumentationClient({
             onClick={() => setTab("register")}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
-              tab === "register" ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+              tab === "register" ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
             )}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" /> Salary Documentation Register
@@ -640,7 +640,7 @@ export function SalaryDocumentationClient({
             onClick={() => setTab("folders")}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
-              tab === "folders" ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+              tab === "folders" ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
             )}
           >
             <FolderOpen className="h-3.5 w-3.5" /> Folders &amp; Documents
@@ -650,7 +650,7 @@ export function SalaryDocumentationClient({
             onClick={() => setTab("profile")}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
-              tab === "profile" ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+              tab === "profile" ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
             )}
           >
             <UserCheck className="h-3.5 w-3.5" /> Employee Documentation Profile
@@ -661,7 +661,7 @@ export function SalaryDocumentationClient({
               onClick={() => setTab("sheets")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
-                tab === "sheets" ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+                tab === "sheets" ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
               )}
             >
               <Settings2 className="h-3.5 w-3.5" /> Google Sheets Sync

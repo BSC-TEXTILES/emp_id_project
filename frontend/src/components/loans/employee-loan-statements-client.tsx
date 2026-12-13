@@ -73,7 +73,7 @@ type Document = {
 const money = (value: number | string) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value) / 100);
 
-const formatDate = (dateStr?: string | null) => dateStr ? new Date(dateStr + "T00:00:00.000Z").toLocaleDateString("en-IN") : "—";
+const formatDate = (dateStr?: string | null) => dateStr ? new Date(dateStr + "T00:00:00.000Z").toLocaleDateString("en-IN", { timeZone: "UTC" }) : "—";
 
 export function EmployeeLoanStatementsClient() {
   const [employee, setEmployee] = useState<PickedEmployee | null>(null);
@@ -196,7 +196,7 @@ export function EmployeeLoanStatementsClient() {
           <Card className="p-5">
             <div className="flex flex-wrap items-center gap-4">
               {loans[0].employee.photoPath && (
-                <img src={loans[0].employee.photoPath} alt="" className="h-20 w-20 rounded-full object-cover border-2 border-brand-200" />
+                <img src={`/api/employees/${loans[0].employee.id}/photo`} alt="" className="h-20 w-20 rounded-full object-cover border-2 border-brand-200" />
               )}
               <div className="flex-1 min-w-0">
                 <h3 className="text-xl font-bold text-slate-900 truncate">{loans[0].employee.fullName}</h3>

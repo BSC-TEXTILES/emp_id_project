@@ -10,7 +10,7 @@ const variants: Record<Variant, string> = {
   outline: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:ring-brand-400",
   ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-brand-400",
   danger: "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-400",
-  success: "bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-400",
+  success: "bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:ring-emerald-400",
 };
 
 const sizes: Record<Size, string> = {
