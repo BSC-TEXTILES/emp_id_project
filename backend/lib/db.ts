@@ -85,7 +85,7 @@ async function syncDatabase(): Promise<void> {
       UPDATE \`locations\` SET \`address\` = 'BSC Textiles, 1st Gate Road, Tilakwadi, Belagavi – 590006, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'BEL' OR \`name\` LIKE '%Belagavi%';
     `).catch(() => undefined);
     await db.$executeRawUnsafe(`
-      UPDATE \`locations\` SET \`address\` = 'BSC Textiles, Medical College Road, MCC B Block, Kuvempu Nagar, Davangere – 577004, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'DAV' OR \`name\` LIKE '%Davangere%' OR \`name\` LIKE '%Davanagere%';
+      UPDATE \`locations\` SET \`address\` = 'Medical College Rd, MCC B Block, Kuvempu Nagar, Davangere, Karnataka 577004', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'DAV' OR \`name\` LIKE '%Davangere%' OR \`name\` LIKE '%Davanagere%';
     `).catch(() => undefined);
     await db.$executeRawUnsafe(`
       UPDATE \`locations\` SET \`address\` = 'BSC Textiles, Parekh Vinayak Mall, BH Road, Shivamogga, Karnataka, India.', \`phone\` = '+91 90715 55508', \`email\` = 'bscdvgtechteam@gmail.com' WHERE \`code\` = 'SHI' OR \`name\` LIKE '%Shivamogga%' OR \`name\` LIKE '%Shimoga%';

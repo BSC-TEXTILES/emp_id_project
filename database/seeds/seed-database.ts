@@ -413,8 +413,8 @@ export async function seedDatabase() {
   const settings: Record<string, string> = {
     company_name: "BSC Textiles",
     company_tagline: "Employee Management & Digital Records",
-    company_address: "BSC Textiles, Hubballi, Karnataka",
-    company_phone: "+91 00000 00000",
+    company_address: "Medical College Rd, MCC B Block, Kuvempu Nagar, Davangere, Karnataka 577004",
+    company_phone: "+91 90715 55508",
     company_email: "hr@bsctextiles.com",
     employee_id_prefix: "BSC",
     employee_id_padding: "4",

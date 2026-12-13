@@ -65,8 +65,8 @@ export type IdCardConfig = {
 export const ID_CARD_DEFAULTS = {
   legalName: "BSC TEXTILES PVT. LTD",
   website: "https://www.houseofbsc.com",
-  returnAddress: "Parekh Vinayaka Mall, BH Road,\nShivamogga - 577201, Karnataka, India.",
-  returnPhone: "+91 9900025508",
+  returnAddress: "Medical College Rd, MCC B Block,\nKuvempu Nagar, Davangere,\nKarnataka 577004",
+  returnPhone: "+91 90715 55508",
   returnMode: "company" as ReturnAddressMode,
   instagramUrl: "https://www.instagram.com/houseofbsc/",
   facebookUrl: "https://www.facebook.com/houseofbsc/",

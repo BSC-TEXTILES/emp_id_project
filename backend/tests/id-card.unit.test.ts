@@ -27,7 +27,11 @@ const sample: CardData = {
   emergencyPhone: "9845123456",
   profileUrl: PROFILE_URL,
   hasPhoto: false,
-  returnAddress: { name: "BSC TEXTILES PVT. LTD", lines: ["Parekh Vinayaka Mall, BH Road,", "Shivamogga - 577201, Karnataka, India."], phone: "+91 9900025508" },
+  returnAddress: {
+    name: "BSC TEXTILES PVT. LTD",
+    lines: ["Medical College Rd, MCC B Block,", "Kuvempu Nagar, Davangere,", "Karnataka 577004"],
+    phone: "+91 90715 55508",
+  },
   website: "www.houseofbsc.com",
 };
 
@@ -51,6 +55,10 @@ describe("ID card artwork layout", () => {
     expect(t).toContain("+91 9845123456");
     expect(t).toContain("Authorised signatory");
     expect(t).toContain("BSC TEXTILES PVT. LTD");
+    expect(t).toContain("Medical College Rd, MCC B Block,");
+    expect(t).toContain("Kuvempu Nagar, Davangere,");
+    expect(t).toContain("Karnataka 577004");
+    expect(t).toContain("+91 90715 55508");
     expect(t).toContain("www.houseofbsc.com");
     expect(t).toContain("SCAN TO VERIFY");
     expect(back.some((o) => o.t === "qr")).toBe(true);

@@ -57,7 +57,7 @@ export const DEFAULT_LOCATION_MAP: Record<string, string> = {
 const DEFAULTS: AppSettings = {
   companyName: "BSC Textiles",
   companyTagline: "Employee Management & Digital Records",
-  companyAddress: "BSC Textiles, Hubballi, Karnataka",
+  companyAddress: "Medical College Rd, MCC B Block, Kuvempu Nagar, Davangere, Karnataka 577004",
   companyPhone: "+91 90715 55508",
   companyEmail: "bscdvgtechteam@gmail.com",
   employeeIdPrefix: "BSC",

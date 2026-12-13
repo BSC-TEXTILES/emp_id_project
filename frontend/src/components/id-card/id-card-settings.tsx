@@ -88,7 +88,7 @@ export function IdCardSettingsForm({
               </Select>
             </Field>
             <Field label="Return phone" htmlFor="ic-phone" error={errors.returnPhone}>
-              <Input id="ic-phone" value={form.returnPhone} onChange={(e) => set("returnPhone", e.target.value)} placeholder="+91 99000 25508" />
+              <Input id="ic-phone" value={form.returnPhone} onChange={(e) => set("returnPhone", e.target.value)} placeholder="+91 90715 55508" />
             </Field>
             <Field
               label="Company return address"
@@ -125,7 +125,7 @@ export function IdCardSettingsForm({
                     type="url"
                     value={form.instagramUrl}
                     onChange={(e) => set("instagramUrl", e.target.value)}
-                    placeholder="https://www.instagram.com/houseofbsc/"
+                    placeholder="https://www.instagram.com/bsc.since1938/"
                   />
                 </Field>
               </div>
@@ -146,7 +146,7 @@ export function IdCardSettingsForm({
                     type="url"
                     value={form.facebookUrl}
                     onChange={(e) => set("facebookUrl", e.target.value)}
-                    placeholder="https://www.facebook.com/houseofbsc/"
+                    placeholder="https://www.facebook.com/BSC.Since1938/"
                   />
                 </Field>
               </div>
