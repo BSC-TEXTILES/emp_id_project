@@ -87,6 +87,18 @@ export const WAVE_PATHS = [
 const PHONE_ICON =
   "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z";
 
+/** Official vector icons (24-unit viewBox) for Instagram, Facebook, and BSC Employee ID Card Login. */
+export const ACTION_ICON_PATHS = {
+  instagram:
+    "M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3Z",
+  facebook:
+    "M15.12 5.32H17V2.14A26.11 26.11 0 0 0 14.26 2c-2.72 0-4.58 1.66-4.58 4.7v2.62H6.61v3.56h3.07V22h3.68v-9.12h3.06l.46-3.56h-3.52V7.05c0-1.05.28-1.73 1.76-1.73z",
+  employee_login:
+    "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v10h16V7H4zm4.5 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm-3 6.5c0-1.1 1.5-1.75 3-1.75s3 .65 3 1.75V16h-6v-.5zM13 10h5v1.5h-5V10zm0 3h4v1.5h-4V13z",
+} as const;
+
+export type ActionIconKind = keyof typeof ACTION_ICON_PATHS;
+
 export type FontKey = "sans" | "sansBold" | "sansBoldItalic" | "serifBold";
 
 export type TextRun = { text: string; font: FontKey };
@@ -102,6 +114,7 @@ export type Op =
   | { t: "image"; key: "logo" | "photo"; x: number; y: number; w: number; h: number; clipCircle?: Circle }
   | { t: "qr"; x: number; y: number; size: number; modules: QrModules; fill: string }
   | { t: "qrPlaceholder"; x: number; y: number; size: number }
+  | { t: "actionIcon"; kind: ActionIconKind; cx: number; cy: number; r: number; url: string; label: string }
   /** Production guide (die-punch outline): never part of the printed artwork. */
   | { t: "guide"; d: string; stroke: string; width: number };
 
@@ -121,6 +134,7 @@ export type CardData = {
   hasPhoto: boolean;
   returnAddress: { name: string; lines: string[]; phone: string };
   website: string;
+  socialActions?: Array<{ kind: ActionIconKind; url: string; label: string }>;
 };
 
 /* ------------------------------------------------------------------ */
@@ -384,6 +398,26 @@ export function buildBack(data: CardData): Op[] {
     const iconSize = 2.3;
     ops.push({ t: "path", d: PHONE_ICON, x: B + b.redX - 0.15, y: B + y - iconSize + 0.25, scale: iconSize / 24, fill: COLORS.white });
     ops.push({ t: "text", x: B + b.redX + iconSize + 0.5, y: B + y, runs: [{ text: phone, font: "sans" }], size: 6, fill: COLORS.white, anchor: "start" });
+  }
+
+  const actions = data.socialActions ?? [];
+  if (actions.length > 0) {
+    const gap = 8.4;
+    const totalW = (actions.length - 1) * gap;
+    const startX = CX - totalW / 2;
+    const iconY = B + 69.6;
+    const iconR = 2.65;
+    actions.forEach((act, idx) => {
+      ops.push({
+        t: "actionIcon",
+        kind: act.kind,
+        cx: startX + idx * gap,
+        cy: iconY,
+        r: iconR,
+        url: act.url,
+        label: act.label,
+      });
+    });
   }
 
   const site = centeredText(data.website, "sansBold", b.websiteY, 7.6, 5, CARD.trimW - 2 * CARD.safeMargin, COLORS.white);

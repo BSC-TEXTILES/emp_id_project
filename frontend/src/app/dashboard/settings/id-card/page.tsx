@@ -17,7 +17,7 @@ export default async function IdCardSettingsPage() {
   const manageStores = can(user, "masters.manage");
   if (!manageSettings && !manageStores) redirect("/dashboard?denied=1");
 
-  const [config, social, stores] = await Promise.all([
+  const [config, social, stores, sampleEmp] = await Promise.all([
     manageSettings ? getIdCardConfig() : null,
     manageSettings ? listSocialLinks(false) : [],
     manageStores
@@ -26,6 +26,20 @@ export default async function IdCardSettingsPage() {
           select: { id: true, code: true, name: true, address: true, pincode: true, phone: true, email: true, mapUrl: true, latitude: true, longitude: true, isActive: true },
         }) as Promise<Array<StoreRecord & { isActive: boolean }>>)
       : [],
+    manageSettings
+      ? db.employee
+          .findFirst({
+            where: { statusCode: "ACTIVE" },
+            orderBy: { id: "asc" },
+            select: {
+              id: true,
+              employeeCode: true,
+              fullName: true,
+              qrTokens: { where: { isActive: true }, take: 1, select: { token: true } },
+            },
+          })
+          .catch(() => null)
+      : null,
   ]);
 
   const storeValues: StoreValue[] = stores.map((s) => ({
@@ -49,7 +63,7 @@ export default async function IdCardSettingsPage() {
         <div>
           <h1 className="page-title">ID Card &amp; Profile Settings</h1>
           <p className="page-subtitle">
-            Card back-side text, the public QR profile, official social accounts and store directions. Profile links use <span className="font-mono">{appUrl()}</span> (APP_URL).
+            Card back-side text, social &amp; login icons, public QR profile, and store directions. Profile links use <span className="font-mono">{appUrl()}</span> (APP_URL).
           </p>
         </div>
         <Link href="/dashboard/qr-cards" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
@@ -60,6 +74,16 @@ export default async function IdCardSettingsPage() {
       {config ? (
         <IdCardSettingsForm
           fields={PUBLIC_PROFILE_FIELDS.map((f) => ({ key: f.key, label: f.label }))}
+          sampleEmployee={
+            sampleEmp
+              ? {
+                  id: sampleEmp.id,
+                  employeeCode: sampleEmp.employeeCode,
+                  fullName: sampleEmp.fullName,
+                  qrToken: sampleEmp.qrTokens[0]?.token ?? null,
+                }
+              : null
+          }
           initial={{
             legalName: config.company.legalName,
             website: config.company.website,
@@ -67,6 +91,12 @@ export default async function IdCardSettingsPage() {
             returnAddress: config.card.returnAddress,
             returnPhone: config.card.returnPhone,
             profileFields: config.profileFields,
+            instagramUrl: config.actions.instagramUrl,
+            facebookUrl: config.actions.facebookUrl,
+            employeeLoginUrl: config.actions.employeeLoginUrl,
+            showInstagramIcon: config.actions.showInstagramIcon,
+            showFacebookIcon: config.actions.showFacebookIcon,
+            showEmployeeLoginIcon: config.actions.showEmployeeLoginIcon,
           }}
         />
       ) : null}

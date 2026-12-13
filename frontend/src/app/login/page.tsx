@@ -8,6 +8,7 @@ import { db } from "@bsc/backend/lib/db";
 import { getSettings } from "@bsc/backend/lib/settings";
 import { LoginForm, type DemoAccount } from "@/components/auth/login-form";
 import { getI18n } from "@bsc/backend/lib/i18n/server";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { BrandLogo } from "@/components/brand/brand-logo";
 
@@ -69,7 +70,7 @@ export default async function LoginPage() {
         <div>
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-white px-3 py-2 shadow-sm ring-1 ring-white/20">
+              <div className="rounded-xl bg-raw-white px-3 py-2 shadow-sm ring-1 ring-white/20">
                 <BrandLogo className="h-10 sm:h-12" priority />
               </div>
               <div>
@@ -77,7 +78,8 @@ export default async function LoginPage() {
                 <p className="text-xs text-brand-200">{settings.companyTagline}</p>
               </div>
             </div>
-            <div className="shrink-0">
+            <div className="flex shrink-0 items-center gap-2">
+              <ThemeSwitcher />
               <LanguageSwitcher />
             </div>
           </div>

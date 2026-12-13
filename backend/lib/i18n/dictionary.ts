@@ -77,6 +77,10 @@ export const en = {
   "language.english": "English",
   "language.kannada": "ಕನ್ನಡ",
   "language.switched": "Language updated",
+  "theme.label": "Theme",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.system": "System default",
 
   "common.optional": "(optional)",
   "common.required": "This field is required",
@@ -350,6 +354,10 @@ export const kn: Record<MessageKey, string> = {
   "language.english": "English",
   "language.kannada": "ಕನ್ನಡ",
   "language.switched": "ಭಾಷೆ ಬದಲಾಯಿಸಲಾಗಿದೆ",
+  "theme.label": "ಥೀಮ್",
+  "theme.light": "ಬೆಳಕು",
+  "theme.dark": "ಗಾಢ",
+  "theme.system": "ಸಿಸ್ಟಮ್ ಡೀಫಾಲ್ಟ್",
 
   "common.optional": "(ಐಚ್ಛಿಕ)",
   "common.required": "ಈ ಮಾಹಿತಿ ಅಗತ್ಯವಿದೆ",

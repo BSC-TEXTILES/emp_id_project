@@ -1,14 +1,14 @@
 import { NextRequest } from "next/server";
 import { requireSection } from "../../../lib/section-guard";
 import { db } from "../../../lib/db";
-import { requireApiUser, handler, HttpError, clientIp } from "../../../lib/http";
+import { requireApiUser, handler, json, HttpError, clientIp } from "../../../lib/http";
 import { trackDownload } from "../../../lib/audit-trail/tracker";
 import { assertEmployeeIdInScope } from "../../../lib/scope";
 import { can } from "../../../lib/auth";
 import { writeAudit } from "../../../lib/audit";
 import { loadLogoPng } from "../../../lib/brand-server";
 import { readEmployeePhoto } from "../../../lib/id-card/photo";
-import { buildSide } from "../../../lib/id-card/artwork";
+import { BLEED_H, BLEED_W, CARD, buildSide } from "../../../lib/id-card/artwork";
 import { renderCardSvg } from "../../../lib/id-card/render-svg";
 import { renderCardsPdf, type PdfLayout } from "../../../lib/id-card/render-pdf";
 import { CARD_EMPLOYEE_INCLUDE, prepareCards, preparePhoto, safeFileName, toCardData, toPdfCards, type CardEmployeeRow } from "../../../lib/id-card/data";
@@ -31,10 +31,21 @@ async function loadEmployee(id: number): Promise<CardEmployeeRow> {
   return employee;
 }
 
+async function requireCardViewerOrSelf(employeeId: number) {
+  const user = await requireApiUser();
+  if (can(user, "qr.view")) {
+    requireSection(user, "qr");
+    await assertEmployeeIdInScope(user, employeeId);
+    return user;
+  }
+  if (can(user, "employee.self_service") && user.employeeId === employeeId) {
+    return user;
+  }
+  throw new HttpError(403, "You do not have permission to view this ID card");
+}
+
 async function svgPreview(req: NextRequest, employeeId: number): Promise<Response> {
-  const user = await requireApiUser("qr.view");
-  requireSection(user, "qr");
-  await assertEmployeeIdInScope(user, employeeId);
+  await requireCardViewerOrSelf(employeeId);
   const employee = await loadEmployee(employeeId);
   const sp = req.nextUrl.searchParams;
   const side = sp.get("side") === "back" ? "back" : "front";
@@ -62,11 +73,39 @@ async function svgPreview(req: NextRequest, employeeId: number): Promise<Respons
   });
 }
 
+async function cardActionsPreview(req: NextRequest, employeeId: number): Promise<Response> {
+  await requireCardViewerOrSelf(employeeId);
+  const employee = await loadEmployee(employeeId);
+  const config = await getIdCardConfig();
+  const data = toCardData(employee, config, Boolean(employee.photoPath));
+  const sp = req.nextUrl.searchParams;
+  const side = sp.get("side") === "front" ? "front" : "back";
+  const mode = sp.get("mode") === "finished" ? "finished" : "print";
+  const vx = mode === "finished" ? CARD.bleed : 0;
+  const vy = mode === "finished" ? CARD.bleed : 0;
+  const vw = mode === "finished" ? CARD.trimW : BLEED_W;
+  const vh = mode === "finished" ? CARD.trimH : BLEED_H;
+  const ops = buildSide(data, side);
+  const actions = ops
+    .filter((op): op is Extract<(typeof ops)[number], { t: "actionIcon" }> => op.t === "actionIcon")
+    .map((op) => ({
+      kind: op.kind,
+      label: op.label,
+      url: op.url,
+      leftPct: ((op.cx - op.r - vx) / vw) * 100,
+      topPct: ((op.cy - op.r - vy) / vh) * 100,
+      widthPct: ((op.r * 2) / vw) * 100,
+      heightPct: ((op.r * 2) / vh) * 100,
+    }));
+  return json({ actions });
+}
+
 async function cardImpl(req: NextRequest, routeCtx: { params: Promise<Record<string, string>> }): Promise<Response> {
   const { id } = await routeCtx.params;
   const employeeId = Number(id);
   const sp = req.nextUrl.searchParams;
   if (sp.get("format") === "svg") return svgPreview(req, employeeId);
+  if (sp.get("format") === "actions") return cardActionsPreview(req, employeeId);
 
   const user = await requireApiUser("qr.view");
   requireSection(user, "qr");
@@ -118,7 +157,7 @@ export const GET = handler(
     const sp = req.nextUrl.searchParams;
     return {
       // On-screen SVG previews are not downloads.
-      skip: sp.get("format") === "svg",
+      skip: sp.get("format") === "svg" || sp.get("format") === "actions",
       kind: "ID_CARD",
       reportName: "employee-id-card",
       format: `pdf-${sp.get("layout") ?? "press"}-${sp.get("side") ?? "both"}`,

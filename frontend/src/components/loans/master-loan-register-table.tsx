@@ -192,7 +192,7 @@ export function MasterLoanRegisterTable({
         <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700">{error}</div>
       )}
 
-      <div className={`overflow-x-auto ${compact ? "max-h-[420px]" : "max-h-[680px]"}`}>
+      <div className={`theme-light overflow-x-auto bg-white ${compact ? "max-h-[420px]" : "max-h-[680px]"}`}>
         <table className="w-full border-collapse text-[11px] leading-tight text-black">
           <thead className="sticky top-0 z-20">
             <tr>

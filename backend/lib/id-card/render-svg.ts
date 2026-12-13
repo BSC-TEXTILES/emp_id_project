@@ -1,4 +1,4 @@
-import { BLEED_H, BLEED_W, CARD, COLORS, PT_TO_MM, type FontKey, type Op } from "./artwork";
+import { ACTION_ICON_PATHS, BLEED_H, BLEED_W, CARD, COLORS, PT_TO_MM, type ActionIconKind, type FontKey, type Op } from "./artwork";
 
 /**
  * Renders the card operation list as a standalone SVG (millimetre units).
@@ -125,6 +125,31 @@ export function renderCardSvg(ops: Op[], images: SvgImages, options: SvgOptions 
             `<text x="${n(op.x + op.size / 2)}" y="${n(op.y + op.size / 2 + 0.6)}" font-family="${FONT_FAMILY.sansBold.family}" font-weight="700" font-size="1.7" fill="#64748B" text-anchor="middle">QR NOT ISSUED</text>`,
         );
         break;
+      case "actionIcon": {
+        const iconSize = op.r * 1.28;
+        const iconScale = iconSize / 24;
+        const ix = op.cx - iconSize / 2;
+        const iy = op.cy - iconSize / 2;
+        const pathD = ACTION_ICON_PATHS[op.kind];
+        const colorByKind: Record<ActionIconKind, string> = {
+          instagram: "#E1306C",
+          facebook: "#1877F2",
+          employee_login: COLORS.navy,
+        };
+        const glyph =
+          op.kind === "facebook"
+            ? `<circle cx="${n(op.cx)}" cy="${n(op.cy)}" r="${n(op.r * 0.88)}" fill="#1877F2"/>` +
+              `<path d="${pathD}" fill="#FFFFFF" transform="translate(${n(ix)} ${n(iy)}) scale(${n(iconScale)})"/>`
+            : `<path d="${pathD}" fill="${colorByKind[op.kind]}" transform="translate(${n(ix)} ${n(iy)}) scale(${n(iconScale)})"/>`;
+        body.push(
+          `<a href="${esc(op.url)}" target="_blank" rel="noopener noreferrer">` +
+            `<title>${esc(op.label)}</title>` +
+            `<circle cx="${n(op.cx)}" cy="${n(op.cy)}" r="${n(op.r)}" fill="#FFFFFF" stroke="${COLORS.navy}" stroke-width="0.22"/>` +
+            glyph +
+            `</a>`,
+        );
+        break;
+      }
       case "guide":
         if (showGuides) {
           body.push(`<path d="${op.d}" fill="none" stroke="${op.stroke}" stroke-width="${op.width}" data-guide="die-punch"/>`);

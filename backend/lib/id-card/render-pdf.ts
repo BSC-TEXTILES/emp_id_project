@@ -1,4 +1,5 @@
 import {
+  PDFArray,
   PDFDocument,
   PDFName,
   PDFOperator,
@@ -21,7 +22,7 @@ import {
   type PDFPage,
   type PDFRef,
 } from "pdf-lib";
-import { BLEED_H, BLEED_W, CARD, COLORS, type CardSide, type Circle, type FontKey, type Op } from "./artwork";
+import { ACTION_ICON_PATHS, BLEED_H, BLEED_W, CARD, COLORS, type ActionIconKind, type CardSide, type Circle, type FontKey, type Op } from "./artwork";
 
 /**
  * Print-ready PDF output of the BSC ID card (vector artwork, standard fonts,
@@ -118,6 +119,30 @@ function createDieLayer(doc: PDFDocument): PDFRef {
   return ocg;
 }
 
+function addUriLinkAnnotation(page: PDFPage, rect: [number, number, number, number], uri: string) {
+  if (!uri || !/^https?:\/\//i.test(uri)) return;
+  const pdfCtx = page.doc.context;
+  const annot = pdfCtx.register(
+    pdfCtx.obj({
+      Type: "Annot",
+      Subtype: "Link",
+      Rect: rect,
+      Border: [0, 0, 0],
+      A: {
+        Type: "Action",
+        S: "URI",
+        URI: PDFString.of(uri),
+      },
+    }),
+  );
+  const existing = page.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
+  if (existing) {
+    existing.push(annot);
+  } else {
+    page.node.set(PDFName.of("Annots"), pdfCtx.obj([annot]));
+  }
+}
+
 function attachLayer(page: PDFPage, layer: PDFRef) {
   page.node.normalize();
   const { Resources } = page.node.normalizedEntries();
@@ -211,6 +236,48 @@ function drawSide(page: PDFPage, ctx: Ctx, ops: Op[], photo: PDFImage | null, le
       case "qrPlaceholder":
         page.drawRectangle({ x: X(op.x), y: Y(op.y + op.size), width: op.size * MM, height: op.size * MM, borderColor: rgb(0.58, 0.64, 0.72), borderWidth: 0.5, borderDashArray: [2, 1.5] });
         break;
+      case "actionIcon": {
+        const iconSize = op.r * 1.28;
+        const iconScale = (iconSize / 24) * MM;
+        const ix = op.cx - iconSize / 2;
+        const iy = op.cy - iconSize / 2;
+        const colorByKind: Record<ActionIconKind, string> = {
+          instagram: "#E1306C",
+          facebook: "#1877F2",
+          employee_login: COLORS.navy,
+        };
+        page.drawCircle({
+          x: X(op.cx),
+          y: Y(op.cy),
+          size: op.r * MM,
+          color: hex("#FFFFFF"),
+          borderColor: hex(COLORS.navy),
+          borderWidth: 0.22 * MM,
+        });
+        if (op.kind === "facebook") {
+          page.drawCircle({
+            x: X(op.cx),
+            y: Y(op.cy),
+            size: op.r * 0.88 * MM,
+            color: hex("#1877F2"),
+          });
+          page.drawSvgPath(ACTION_ICON_PATHS.facebook, {
+            x: X(ix),
+            y: Y(iy),
+            scale: iconScale,
+            color: hex("#FFFFFF"),
+          });
+        } else {
+          page.drawSvgPath(ACTION_ICON_PATHS[op.kind], {
+            x: X(ix),
+            y: Y(iy),
+            scale: iconScale,
+            color: hex(colorByKind[op.kind]),
+          });
+        }
+        addUriLinkAnnotation(page, [X(op.cx - op.r), Y(op.cy + op.r), X(op.cx + op.r), Y(op.cy - op.r)], op.url);
+        break;
+      }
       case "guide":
         guides.push(op);
         break;

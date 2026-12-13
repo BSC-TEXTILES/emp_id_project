@@ -10,7 +10,7 @@ import { buildBack, buildFront, formatBloodGroup, formatPhone, printable, type C
 import { renderCardSvg } from "../lib/id-card/render-svg";
 import { renderCardsPdf, type PdfCard } from "../lib/id-card/render-pdf";
 import { buildPublicProfile } from "../lib/id-card/public-profile";
-import { DEFAULT_PROFILE_FIELDS, displayWebsite, isPlaceholderPhone, normalizeWebsite, parseProfileFields } from "../lib/id-card/config";
+import { DEFAULT_PROFILE_FIELDS, cardActionLinksFromConfig, displayWebsite, isPlaceholderPhone, normalizeActionUrl, normalizeWebsite, parseProfileFields } from "../lib/id-card/config";
 import { fullStoreAddress, mapUrlForStore, sanitizeMapUrl } from "../lib/id-card/stores";
 import { socialLinkSchema, validateSocialUrl } from "../lib/id-card/social";
 import { idCardFilterWhere } from "../lib/id-card/filters";
@@ -285,5 +285,61 @@ describe("employee QR registry workbook", () => {
       { title: "Employee QR Registry", company: "BSC Textiles" },
     );
     expect(workbookBuf.length).toBeGreaterThan(1000);
+  });
+});
+
+describe("ID card social media & employee login icons", () => {
+  const withActions: CardData = {
+    ...sample,
+    socialActions: [
+      { kind: "instagram", label: "Instagram", url: "https://www.instagram.com/houseofbsc/" },
+      { kind: "facebook", label: "Facebook", url: "https://www.facebook.com/houseofbsc/" },
+      { kind: "employee_login", label: "Employee ID Card Login", url: "https://empidcard.bsctextiles.in/login?source=id_card" },
+    ],
+  };
+
+  it("renders clickable Instagram, Facebook, and Employee Login icons on the SVG back side without overlapping text", () => {
+    const ops = buildBack(withActions);
+    const icons = ops.filter((o) => o.t === "actionIcon");
+    expect(icons).toHaveLength(3);
+    for (const ic of icons) {
+      if (ic.t === "actionIcon") {
+        expect(ic.cy - ic.r).toBeGreaterThan(64);
+        expect(ic.cy + ic.r).toBeLessThan(77);
+      }
+    }
+    const svg = renderCardSvg(ops, {}, { mode: "finished" });
+    expect(svg).toContain('href="https://www.instagram.com/houseofbsc/"');
+    expect(svg).toContain('href="https://www.facebook.com/houseofbsc/"');
+    expect(svg).toContain('href="https://empidcard.bsctextiles.in/login?source=id_card"');
+  });
+
+  it("embeds PDF Link Annotations (/Subtype /Link) on the back page for all three icons", async () => {
+    const bytes = await renderCardsPdf([card(withActions)], { layout: "card", logoPng });
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(2);
+    const backPage = doc.getPage(1);
+    const annots = backPage.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
+    expect(annots).toBeDefined();
+    expect(annots?.size()).toBe(3);
+    const firstAnnot = annots?.lookup(0, PDFDict);
+    expect(firstAnnot?.get(PDFName.of("Subtype"))?.toString()).toBe("/Link");
+  });
+
+  it("validates and filters social & login action URLs safely", () => {
+    expect(normalizeActionUrl("https://www.instagram.com/houseofbsc/", "instagram")).toBe("https://www.instagram.com/houseofbsc/");
+    expect(normalizeActionUrl("https://evil.com/phish", "instagram")).toBe("");
+    expect(normalizeActionUrl("javascript:alert(1)", "employee_login")).toBe("");
+    expect(normalizeActionUrl("/login?source=id_card", "employee_login")).toContain("/login?source=id_card");
+
+    const enabled = cardActionLinksFromConfig({
+      instagramUrl: "https://www.instagram.com/houseofbsc/",
+      facebookUrl: "https://www.facebook.com/houseofbsc/",
+      employeeLoginUrl: "https://empidcard.bsctextiles.in/login?source=id_card",
+      showInstagramIcon: true,
+      showFacebookIcon: false,
+      showEmployeeLoginIcon: true,
+    });
+    expect(enabled.map((e) => e.kind)).toEqual(["instagram", "employee_login"]);
   });
 });

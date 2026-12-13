@@ -33,9 +33,23 @@ export type IdCardSettingsValue = {
   returnAddress: string;
   returnPhone: string;
   profileFields: Record<string, boolean>;
+  instagramUrl: string;
+  facebookUrl: string;
+  employeeLoginUrl: string;
+  showInstagramIcon: boolean;
+  showFacebookIcon: boolean;
+  showEmployeeLoginIcon: boolean;
 };
 
-export function IdCardSettingsForm({ initial, fields }: { initial: IdCardSettingsValue; fields: { key: string; label: string }[] }) {
+export function IdCardSettingsForm({
+  initial,
+  fields,
+  sampleEmployee,
+}: {
+  initial: IdCardSettingsValue;
+  fields: { key: string; label: string }[];
+  sampleEmployee?: { id: number; employeeCode: string; fullName: string; qrToken: string | null } | null;
+}) {
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
@@ -86,6 +100,124 @@ export function IdCardSettingsForm({ initial, fields }: { initial: IdCardSetting
               <Textarea id="ic-addr" rows={3} value={form.returnAddress} onChange={(e) => set("returnAddress", e.target.value)} />
             </Field>
           </div>
+
+          <fieldset className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
+            <div>
+              <legend className="field-label">ID Card &amp; QR Landing Page — Social &amp; Employee Login Icons</legend>
+              <p className="field-hint">
+                Configure the clickable Instagram, Facebook, and Employee ID Card Login icons printed on the ID card and shown on the QR digital profile. Updating URLs here applies to all employee ID cards and QR profiles immediately.
+              </p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                <label className="flex cursor-pointer items-center justify-between text-xs font-semibold text-slate-800">
+                  <span>Enable Instagram Icon</span>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300"
+                    checked={form.showInstagramIcon}
+                    onChange={(e) => set("showInstagramIcon", e.target.checked)}
+                  />
+                </label>
+                <Field label="Instagram profile URL" htmlFor="ic-ig" error={errors.instagramUrl}>
+                  <Input
+                    id="ic-ig"
+                    type="url"
+                    value={form.instagramUrl}
+                    onChange={(e) => set("instagramUrl", e.target.value)}
+                    placeholder="https://www.instagram.com/houseofbsc/"
+                  />
+                </Field>
+              </div>
+
+              <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                <label className="flex cursor-pointer items-center justify-between text-xs font-semibold text-slate-800">
+                  <span>Enable Facebook Icon</span>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300"
+                    checked={form.showFacebookIcon}
+                    onChange={(e) => set("showFacebookIcon", e.target.checked)}
+                  />
+                </label>
+                <Field label="Facebook page URL" htmlFor="ic-fb" error={errors.facebookUrl}>
+                  <Input
+                    id="ic-fb"
+                    type="url"
+                    value={form.facebookUrl}
+                    onChange={(e) => set("facebookUrl", e.target.value)}
+                    placeholder="https://www.facebook.com/houseofbsc/"
+                  />
+                </Field>
+              </div>
+
+              <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                <label className="flex cursor-pointer items-center justify-between text-xs font-semibold text-slate-800">
+                  <span>Enable Employee Login Icon</span>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300"
+                    checked={form.showEmployeeLoginIcon}
+                    onChange={(e) => set("showEmployeeLoginIcon", e.target.checked)}
+                  />
+                </label>
+                <Field label="Employee login URL" htmlFor="ic-login" error={errors.employeeLoginUrl}>
+                  <Input
+                    id="ic-login"
+                    value={form.employeeLoginUrl}
+                    onChange={(e) => set("employeeLoginUrl", e.target.value)}
+                    placeholder="https://empidcard.bsctextiles.in/login?source=id_card"
+                  />
+                </Field>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-800">Live Card &amp; QR Icon Bar Preview</p>
+                <p className="text-[11px] text-slate-500">Click any icon to test its destination.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {form.showInstagramIcon && form.instagramUrl ? (
+                  <a href={form.instagramUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-3 py-1.5 text-xs font-semibold text-pink-700 hover:bg-pink-100">
+                    Instagram <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : null}
+                {form.showFacebookIcon && form.facebookUrl ? (
+                  <a href={form.facebookUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">
+                    Facebook <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : null}
+                {form.showEmployeeLoginIcon && form.employeeLoginUrl ? (
+                  <a href={form.employeeLoginUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200">
+                    Employee Login <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : null}
+                {sampleEmployee ? (
+                  <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+                    <a
+                      href={`/dashboard/employees/${sampleEmployee.id}/card`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-semibold text-brand-700 hover:underline inline-flex items-center gap-1"
+                    >
+                      QR / Card Preview ({sampleEmployee.employeeCode}) <ExternalLink className="h-3 w-3" />
+                    </a>
+                    {sampleEmployee.qrToken ? (
+                      <a
+                        href={`/employee/profile/${encodeURIComponent(sampleEmployee.qrToken)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1"
+                      >
+                        Digital Profile Preview <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </fieldset>
 
           <fieldset>
             <legend className="field-label">Shown on the public QR profile</legend>

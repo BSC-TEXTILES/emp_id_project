@@ -1,4 +1,17 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+import type { CSSRuleObject } from "tailwindcss/types/config";
+import { rawPalette, rolePalette, themeBaseStyles } from "./src/lib/theme/palette";
+
+/*
+ * Theme architecture: see src/lib/theme/palette.ts.
+ * Background, text and border utilities resolve to role-specific CSS variables
+ * that switch between the light (paper) and dark themes. `colors` stays the
+ * raw palette for gradients, fills, strokes and shadows.
+ */
+const bg = rolePalette("bg");
+const fg = rolePalette("fg");
+const bd = rolePalette("bd");
 
 const config: Config = {
   darkMode: "class",
@@ -8,30 +21,15 @@ const config: Config = {
     "./src/lib/**/*.{ts,tsx}",
   ],
   theme: {
+    colors: rawPalette(),
+    backgroundColor: bg,
+    textColor: fg,
+    placeholderColor: fg,
+    borderColor: { ...bd, DEFAULT: "rgb(var(--bd-slate-200) / <alpha-value>)" },
+    outlineColor: bd,
+    ringColor: { ...bd, DEFAULT: "rgb(var(--focus-ring) / <alpha-value>)", white: "#ffffff" },
+    ringOffsetColor: { ...bg, DEFAULT: "rgb(var(--bg-slate-white))" },
     extend: {
-      colors: {
-        // Sampled from the official BSC logo (backend/lib/brand.ts).
-        "bsc-red": "#cc0404",
-        "bsc-blue": "#0454cc",
-        brand: {
-          50: "#eff7ff",
-          100: "#dbedfe",
-          200: "#bfe0fe",
-          300: "#93cdfd",
-          400: "#60b1fa",
-          500: "#3b93f6",
-          600: "#2474eb",
-          700: "#1c5ed8",
-          800: "#1e4daf",
-          900: "#1e438a",
-          950: "#172a54",
-        },
-        ink: {
-          500: "#64748b",
-          700: "#334155",
-          900: "#0f172a",
-        },
-      },
       boxShadow: {
         card: "0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 1px 3px 0 rgba(15, 23, 42, 0.06)",
       },
@@ -40,7 +38,11 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    plugin(({ addBase }) => {
+      addBase(themeBaseStyles() as CSSRuleObject);
+    }),
+  ],
 };
 
 export default config;

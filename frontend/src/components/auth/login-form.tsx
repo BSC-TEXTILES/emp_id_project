@@ -114,7 +114,16 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
         captureLoginLocation(),
         new Promise((resolve) => setTimeout(resolve, 4500)),
       ]);
-      router.replace(safeRedirect(search.get("next")));
+      const perms: string[] = Array.isArray(data.user?.permissions) ? data.user.permissions : [];
+      const isEmployeeOnly =
+        data.user?.role === "EMPLOYEE" ||
+        (perms.includes("employee.self_service") && !perms.includes("dashboard.view"));
+      const nextParam = search.get("next");
+      const defaultDest =
+        isEmployeeOnly || (search.get("source") === "id_card" && perms.includes("employee.self_service"))
+          ? "/employee/portal?tab=idcard"
+          : "/dashboard";
+      router.replace(nextParam ? safeRedirect(nextParam) : defaultDest);
       router.refresh();
     } catch {
       setError(t("login.networkError"));
@@ -126,6 +135,13 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
   return (
     <>
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      {search.get("source") === "id_card" ? (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-blue-900">
+          <p className="font-semibold">BSC Employee ID Card Login</p>
+          <p className="mt-0.5 text-blue-700">Sign in with your registered mobile number (or Employee ID / Email) and password to view your dashboard &amp; digital ID card.</p>
+        </div>
+      ) : null}
+
       {error ? (
         <div
           role="alert"
@@ -137,17 +153,21 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
         </div>
       ) : null}
 
-      <Field label={t("login.email")} required htmlFor="email">
+      <Field
+        label={search.get("source") === "id_card" ? "Mobile Number / Employee ID / Email" : "Email, Mobile Number, or Employee ID"}
+        required
+        htmlFor="email"
+      >
         <div className="relative">
           <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             id="email"
-            type="email"
+            type="text"
             autoComplete="username"
-            inputMode="email"
+            inputMode={search.get("source") === "id_card" ? "tel" : "text"}
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="name@bsctextiles.com"
+            placeholder={search.get("source") === "id_card" ? "e.g. 9876543210 or BSC0004" : "Mobile number, Employee ID, or email"}
             className="pl-9"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

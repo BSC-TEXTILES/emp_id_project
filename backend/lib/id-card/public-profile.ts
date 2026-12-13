@@ -1,5 +1,5 @@
 import { db } from "../db";
-import { getIdCardConfig, type PublicProfileFields } from "./config";
+import { getIdCardConfig, type CardSocialActionsConfig, type PublicProfileFields } from "./config";
 import { listSocialLinks, type SocialLink } from "./social";
 import { storeInfo, type StoreInfo } from "./stores";
 import { isWellFormedToken } from "./tokens";
@@ -42,6 +42,7 @@ export type PublicProfile =
       store: (StoreInfo & { showAddress: boolean; showPhone: boolean; showMap: boolean }) | null;
       company: PublicCompany;
       social: SocialLink[];
+      actions: CardSocialActionsConfig;
       fields: PublicProfileFields;
     };
 
@@ -124,6 +125,7 @@ export function buildPublicProfile(
   fields: PublicProfileFields,
   company: PublicCompany,
   social: SocialLink[],
+  actions?: CardSocialActionsConfig,
 ): PublicProfile {
   const e = row.employee!;
   if (e.statusCode !== "ACTIVE") {
@@ -159,6 +161,14 @@ export function buildPublicProfile(
       website: fields.website ? company.website : null,
     },
     social: fields.socialLinks ? social : [],
+    actions: actions ?? {
+      instagramUrl: "",
+      facebookUrl: "",
+      employeeLoginUrl: "/login?source=id_card",
+      showInstagramIcon: false,
+      showFacebookIcon: false,
+      showEmployeeLoginIcon: true,
+    },
     fields,
   };
 }
@@ -175,5 +185,5 @@ export async function resolvePublicProfile(token: string, opts: { countScan?: bo
     email: config.company.email || null,
     website: config.company.website || null,
   };
-  return buildPublicProfile(row, config.profileFields, company, social);
+  return buildPublicProfile(row, config.profileFields, company, social, config.actions);
 }

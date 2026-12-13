@@ -17,6 +17,7 @@ import {
   Loader2
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { CardSidePreview } from "@/components/id-card/card-preview";
 
 interface EmployeePortalData {
   employee: {
@@ -98,6 +99,13 @@ export function EmployeePortalView() {
   };
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const t = sp.get("tab");
+      if (t === "documents" || t === "pfEsi" || t === "bank" || t === "idcard") {
+        setActiveTab(t);
+      }
+    }
     fetchPortalData();
   }, []);
 
@@ -199,7 +207,7 @@ export function EmployeePortalView() {
         
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 relative z-10">
           <div className="flex items-center gap-5">
-            <div className="w-20 h-20 rounded-2xl bg-white/10 border-2 border-white/20 p-1 flex items-center justify-center backdrop-blur-md overflow-hidden shadow-inner">
+            <div className="w-20 h-20 rounded-2xl bg-raw-white/10 border-2 border-raw-white/20 p-1 flex items-center justify-center backdrop-blur-md overflow-hidden shadow-inner">
               {employee.photoUrl ? (
                 <img src={employee.photoUrl} alt={employee.name} className="w-full h-full object-cover rounded-xl" />
               ) : (
@@ -220,7 +228,7 @@ export function EmployeePortalView() {
           </div>
 
           {employee.qrCode && (
-            <div className="bg-white p-2.5 rounded-2xl shadow-lg border border-white/20 flex flex-col items-center">
+            <div className="theme-light bg-white p-2.5 rounded-2xl shadow-lg border border-raw-white/20 flex flex-col items-center">
               <img src={employee.qrCode} alt="Employee QR Code" className="w-20 h-20 rounded-lg" />
               <span className="text-[10px] text-slate-600 font-mono font-bold mt-1">Official QR ID</span>
             </div>
@@ -623,54 +631,33 @@ export function EmployeePortalView() {
 
       {/* Tab 4: Digital ID Card & QR */}
       {activeTab === "idcard" && (
-        <div className="flex flex-col items-center justify-center py-6">
-          <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
-            {/* ID Card Header */}
-            <div className="bg-gradient-to-r from-blue-900 to-indigo-900 p-5 text-center text-white">
-              <div className="mx-auto mb-2 w-fit rounded-lg bg-white px-3 py-1.5">
-                <BrandLogo className="h-9" />
-              </div>
-              <div className="text-sm font-bold mt-0.5">OFFICIAL EMPLOYEE ID CARD</div>
-            </div>
-
-            {/* ID Card Body */}
-            <div className="p-6 flex flex-col items-center text-center space-y-4">
-              <div className="w-24 h-24 rounded-2xl bg-slate-100 border-2 border-slate-200 overflow-hidden shadow-inner flex items-center justify-center">
-                {employee.photoUrl ? (
-                  <img src={employee.photoUrl} alt={employee.name} className="w-full h-full object-cover" />
-                ) : (
-                  <User className="w-12 h-12 text-slate-400" />
-                )}
-              </div>
-
+        <div className="flex flex-col items-center justify-center gap-6 py-4">
+          <div className="w-full max-w-4xl rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">{employee.name}</h3>
-                <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">{employee.designation}</p>
-                <div className="text-xs text-slate-500 mt-1 font-mono">ID: {employee.employeeId}</div>
+                <h3 className="text-base font-bold text-slate-900">Your Official BSC Digital ID Card</h3>
+                <p className="text-xs text-slate-500">Click the Instagram, Facebook, or Employee Login icons on the back of the card or scan the QR code.</p>
               </div>
-
-              {employee.qrCode && (
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col items-center shadow-xs">
-                  <img src={employee.qrCode} alt="Employee QR Code" className="w-32 h-32" />
-                  <span className="text-[10px] text-slate-500 font-mono mt-1 font-semibold">Scan to verify credentials</span>
-                </div>
-              )}
-
-              <div className="w-full pt-3 border-t border-slate-100 text-xs text-slate-500 space-y-1">
-                <div>{employee.department?.name || "Textile Operations"}</div>
-                <div>{employee.storeLocation?.name || "Main Hub"}</div>
-              </div>
-            </div>
-
-            {/* ID Card Footer */}
-            <div className="bg-slate-50 p-3 text-center border-t border-slate-100">
               <button
+                type="button"
                 onClick={() => window.print()}
-                className="text-xs font-semibold text-blue-600 hover:underline flex items-center justify-center gap-1.5 mx-auto"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                <Download className="w-3.5 h-3.5" />
-                Print / Save ID Card
+                <Download className="h-3.5 w-3.5" />
+                Print Card View
               </button>
+            </div>
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+              <div className="flex min-w-max flex-wrap items-start justify-center gap-8">
+                <figure className="flex flex-col items-center gap-2">
+                  <CardSidePreview employeeId={Number(employee.id)} side="front" mode="finished" scale={1.35} alt={`${employee.name} ID Card Front`} />
+                  <figcaption className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Front side</figcaption>
+                </figure>
+                <figure className="flex flex-col items-center gap-2">
+                  <CardSidePreview employeeId={Number(employee.id)} side="back" mode="finished" scale={1.35} alt={`${employee.name} ID Card Back`} />
+                  <figcaption className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Back side</figcaption>
+                </figure>
+              </div>
             </div>
           </div>
         </div>

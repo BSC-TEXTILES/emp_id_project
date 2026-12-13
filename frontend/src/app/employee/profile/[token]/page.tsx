@@ -30,9 +30,10 @@ import { db } from "@bsc/backend/lib/db";
 import { rateLimit, rateLimitKey } from "@bsc/backend/lib/rate-limit";
 import { resolvePublicProfile, type PublicProfile } from "@bsc/backend/lib/id-card/public-profile";
 import { displayWebsite } from "@bsc/backend/lib/id-card/config";
-import { COLORS, WAVE_PATHS } from "@bsc/backend/lib/id-card/artwork";
+import { ACTION_ICON_PATHS, COLORS, WAVE_PATHS } from "@bsc/backend/lib/id-card/artwork";
 import type { SocialPlatform } from "@bsc/backend/lib/id-card/social";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 
 export const dynamic = "force-dynamic";
 
@@ -58,9 +59,12 @@ const SOCIAL_ICONS: Record<SocialPlatform, React.ElementType> = {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-screen bg-slate-100 text-slate-900">
+    <main className="min-h-screen bg-canvas text-slate-900">
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-white shadow-xl sm:my-6 sm:min-h-0 sm:overflow-hidden sm:rounded-3xl">
-        <header className="flex flex-col items-center gap-1.5 px-6 pb-5 pt-7">
+        <div className="flex w-full justify-end px-5 pt-4 sm:px-6">
+          <ThemeSwitcher />
+        </div>
+        <header className="flex flex-col items-center gap-1.5 px-6 pb-5 pt-2">
           <div className="rounded-sm p-[3px] shadow-sm" style={{ backgroundColor: COLORS.logoTile }}>
             <div className="border border-white px-4 py-2">
               <BrandLogo className="h-12" priority />
@@ -69,8 +73,9 @@ function Shell({ children }: { children: React.ReactNode }) {
           <p className="text-[10px] font-bold tracking-[0.18em] text-slate-800">THE COMPLETE FAMILY STORE</p>
         </header>
         {children}
-        <footer className="mt-auto px-6 py-4 text-center text-[11px] leading-relaxed text-white/85" style={{ backgroundColor: COLORS.navy }}>
-          Official BSC Textiles employee verification. This page shows only information approved by BSC Textiles.
+        <footer className="mt-auto px-6 py-4 text-center text-[11px] leading-relaxed text-white/90" style={{ backgroundColor: COLORS.navy }}>
+          <p className="font-bold tracking-wide text-white">BSC Textiles – Complete Family Store</p>
+          <p className="mt-0.5 text-[10px] text-white/75">Official employee verification. Shows only information approved by BSC Textiles.</p>
         </footer>
       </div>
     </main>
@@ -171,7 +176,12 @@ export default async function EmployeeProfilePage({ params }: { params: Promise<
     staffLink = Boolean(e && employeeInScope(user, e));
   }
 
-  const { employee, store, company, social } = profile;
+  const { employee, store, company, social, actions } = profile;
+  const extraSocial = social.filter((link) => {
+    if (link.platform === "instagram" && actions.showInstagramIcon && actions.instagramUrl) return false;
+    if (link.platform === "facebook" && actions.showFacebookIcon && actions.facebookUrl) return false;
+    return true;
+  });
   const verifiedAt = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
   return (
@@ -269,33 +279,84 @@ export default async function EmployeeProfilePage({ params }: { params: Promise<
           </section>
         ) : null}
 
-        {social.length > 0 ? (
+        {(actions.showInstagramIcon && actions.instagramUrl) || (actions.showFacebookIcon && actions.facebookUrl) || (actions.showEmployeeLoginIcon && actions.employeeLoginUrl) || extraSocial.length > 0 ? (
           <section className="rounded-2xl border border-slate-200 p-4">
-            <h2 className="text-sm font-bold text-slate-900">Social media &amp; official accounts</h2>
-            <ul className="mt-3 grid gap-2">
-              {social.map((link) => {
-                const Icon = SOCIAL_ICONS[link.platform] ?? Globe;
-                return (
-                  <li key={link.id}>
-                    <a
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 transition hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white" style={{ backgroundColor: COLORS.red }}>
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-slate-900">{link.label}</span>
-                        {link.handle ? <span className="block truncate text-xs text-slate-500">{link.handle}</span> : null}
-                      </span>
-                      <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+            <h2 className="text-center text-xs font-extrabold uppercase tracking-[0.14em] text-slate-700">
+              Connect with BSC Textiles
+            </h2>
+
+            {((actions.showInstagramIcon && actions.instagramUrl) || (actions.showFacebookIcon && actions.facebookUrl)) ? (
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                {actions.showInstagramIcon && actions.instagramUrl ? (
+                  <a
+                    href={actions.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50 px-3 py-2.5 text-center transition hover:border-pink-300 hover:bg-pink-100 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden>
+                      <path d={ACTION_ICON_PATHS.instagram} fill="#E1306C" />
+                    </svg>
+                    <span className="text-xs font-bold text-slate-900">Instagram</span>
+                  </a>
+                ) : null}
+
+                {actions.showFacebookIcon && actions.facebookUrl ? (
+                  <a
+                    href={actions.facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-center transition hover:border-blue-300 hover:bg-blue-100 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden>
+                      <circle cx="12" cy="12" r="11" fill="#1877F2" />
+                      <path d={ACTION_ICON_PATHS.facebook} fill="#FFFFFF" />
+                    </svg>
+                    <span className="text-xs font-bold text-slate-900">Facebook</span>
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
+
+            {actions.showEmployeeLoginIcon && actions.employeeLoginUrl ? (
+              <a
+                href={actions.employeeLoginUrl}
+                className="mt-2.5 flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                style={{ backgroundColor: COLORS.navy }}
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden>
+                  <path d={ACTION_ICON_PATHS.employee_login} fill="#FFFFFF" />
+                </svg>
+                <span>Employee ID Card Login</span>
+              </a>
+            ) : null}
+
+            {extraSocial.length > 0 ? (
+              <ul className="mt-3 grid gap-2 border-t border-slate-100 pt-3">
+                {extraSocial.map((link) => {
+                  const Icon = SOCIAL_ICONS[link.platform] ?? Globe;
+                  return (
+                    <li key={link.id}>
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 transition hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white" style={{ backgroundColor: COLORS.red }}>
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold text-slate-900">{link.label}</span>
+                          {link.handle ? <span className="block truncate text-xs text-slate-500">{link.handle}</span> : null}
+                        </span>
+                        <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
           </section>
         ) : null}
 

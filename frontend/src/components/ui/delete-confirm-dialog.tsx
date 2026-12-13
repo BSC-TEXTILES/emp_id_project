@@ -103,8 +103,8 @@ export function DeleteConfirmDialog({
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-40 bg-slate-900/40" />
-        <AlertDialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-white p-5 shadow-xl sm:p-6">
+        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-40 bg-overlay/50" />
+        <AlertDialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
           <AlertDialogPrimitive.Title className="flex items-center gap-2 text-base font-semibold text-slate-900">
             <AlertTriangle className="h-5 w-5 text-rose-600" /> Delete {recordType.toLowerCase()}?
           </AlertDialogPrimitive.Title>
@@ -140,7 +140,7 @@ export function DeleteConfirmDialog({
                 disabled={busy}
                 autoComplete="off"
                 spellCheck={false}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono uppercase focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-200"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-slate-900 uppercase focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-200"
                 aria-label={`Type ${typedConfirmation} to confirm`}
               />
             </label>

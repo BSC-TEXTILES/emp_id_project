@@ -269,7 +269,7 @@ export default async function DashboardPage({
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/15 text-white font-bold text-xs backdrop-blur-sm">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-raw-white/15 text-white font-bold text-xs backdrop-blur-sm">
                   HR
                 </span>
                 <h2 className="text-base font-bold tracking-tight">Direct Employee Registration</h2>
@@ -280,7 +280,7 @@ export default async function DashboardPage({
             </div>
             <Link
               href="/dashboard/registrations/new"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-900 shadow hover:bg-brand-50 dark:bg-slate-900 dark:text-white dark:ring-1 dark:ring-white/25 dark:hover:bg-slate-800 transition"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-brand-900 shadow hover:bg-brand-50 transition"
             >
               <UserPlus className="h-4 w-4 text-brand-700" /> Register Employee
             </Link>

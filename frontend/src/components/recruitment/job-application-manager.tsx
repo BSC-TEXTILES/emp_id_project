@@ -486,7 +486,7 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
                     setInterviewNotes(selectedApp.interviewNotes || "");
                     setStatusModalOpen(true);
                   }}
-                  className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-xl text-xs transition-colors shadow-sm flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-4 bg-brand-700 hover:bg-brand-800 text-white font-medium rounded-xl text-xs transition-colors shadow-sm flex items-center justify-center gap-2"
                 >
                   <Clock className="w-4 h-4" />
                   Update Stage & Interview Notes
@@ -531,7 +531,7 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
 
       {/* Modal 1: Update Application Stage */}
       {statusModalOpen && selectedApp && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-overlay/55 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
             <h3 className="text-lg font-bold text-slate-900">Update Application Stage</h3>
             <p className="text-xs text-slate-500">Update candidate progress for {selectedApp.candidateName}</p>
@@ -596,7 +596,7 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
 
       {/* Modal 2: Convert Candidate to Employee */}
       {convertModalOpen && selectedApp && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-overlay/55 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">

@@ -12,6 +12,7 @@ import {
   Phone
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 
 export default function PublicJobApplicationPage() {
   const [formData, setFormData] = useState({
@@ -84,7 +85,10 @@ export default function PublicJobApplicationPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="relative min-h-screen bg-canvas flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+      <div className="absolute right-4 top-4">
+        <ThemeSwitcher />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <div className="mb-4 flex justify-center">
           <BrandLogo className="h-14 sm:h-16" priority />

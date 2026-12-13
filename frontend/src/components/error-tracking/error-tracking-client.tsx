@@ -468,7 +468,7 @@ export function ErrorTrackingClient({ canManage }: { canManage: boolean }) {
 
               <div>
                 <p className="font-semibold text-slate-700">Sanitized Error Message</p>
-                <pre className="mt-1 whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] text-rose-200">
+                <pre className="mt-1 whitespace-pre-wrap rounded-lg border border-slate-200 bg-raw-slate-900 p-3 font-mono text-[11px] text-raw-rose-200">
                   {selected.message}
                 </pre>
               </div>
@@ -476,7 +476,7 @@ export function ErrorTrackingClient({ canManage }: { canManage: boolean }) {
               {selected.stackTrace && (
                 <div>
                   <p className="font-semibold text-slate-700">Stack Trace</p>
-                  <pre className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] text-slate-300">
+                  <pre className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-raw-slate-950 p-3 font-mono text-[11px] text-raw-slate-300">
                     {selected.stackTrace}
                   </pre>
                 </div>

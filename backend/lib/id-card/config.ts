@@ -1,4 +1,5 @@
 import { db } from "../db";
+import { appUrl } from "../qr";
 import { getSettings } from "../settings";
 
 /**
@@ -32,6 +33,15 @@ export const DEFAULT_PROFILE_FIELDS: PublicProfileFields = Object.fromEntries(
 
 export type ReturnAddressMode = "company" | "store";
 
+export type CardSocialActionsConfig = {
+  instagramUrl: string;
+  facebookUrl: string;
+  employeeLoginUrl: string;
+  showInstagramIcon: boolean;
+  showFacebookIcon: boolean;
+  showEmployeeLoginIcon: boolean;
+};
+
 export type IdCardConfig = {
   company: {
     name: string;
@@ -48,6 +58,7 @@ export type IdCardConfig = {
     returnAddress: string;
     returnPhone: string;
   };
+  actions: CardSocialActionsConfig;
   profileFields: PublicProfileFields;
 };
 
@@ -57,6 +68,11 @@ export const ID_CARD_DEFAULTS = {
   returnAddress: "Parekh Vinayaka Mall, BH Road,\nShivamogga - 577201, Karnataka, India.",
   returnPhone: "+91 9900025508",
   returnMode: "company" as ReturnAddressMode,
+  instagramUrl: "https://www.instagram.com/houseofbsc/",
+  facebookUrl: "https://www.facebook.com/houseofbsc/",
+  showInstagramIcon: true,
+  showFacebookIcon: true,
+  showEmployeeLoginIcon: true,
 };
 
 /** system_settings keys owned by this module. */
@@ -67,6 +83,12 @@ export const ID_CARD_SETTING_KEYS = {
   returnAddress: "id_card_return_address",
   returnPhone: "id_card_return_phone",
   profileFields: "public_profile_fields",
+  instagramUrl: "id_card_instagram_url",
+  facebookUrl: "id_card_facebook_url",
+  employeeLoginUrl: "id_card_employee_login_url",
+  showInstagramIcon: "id_card_show_instagram",
+  showFacebookIcon: "id_card_show_facebook",
+  showEmployeeLoginIcon: "id_card_show_employee_login",
 } as const;
 
 export function parseProfileFields(raw: string | null | undefined): PublicProfileFields {
@@ -109,18 +131,92 @@ export function displayWebsite(url: string): string {
   return url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
 }
 
+/** Validates an external social URL (https only, platform host allowlist) or login URL (https or in-app path). */
+export function normalizeActionUrl(value: string | null | undefined, kind: "instagram" | "facebook" | "employee_login"): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  if (kind === "employee_login" && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\")) {
+    return `${appUrl().replace(/\/$/, "")}${raw}`;
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https?:\/\//i.test(raw)) return "";
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.username || url.password) return "";
+    if (kind === "instagram" || kind === "facebook") {
+      if (url.protocol !== "https:") return "";
+      const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+      const allowed = kind === "instagram" ? ["instagram.com"] : ["facebook.com", "fb.com", "fb.me"];
+      if (!allowed.some((h) => host === h || host.endsWith(`.${h}`))) return "";
+    } else if (url.protocol !== "https:" && url.protocol !== "http:") {
+      return "";
+    }
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
+export type CardActionLink = {
+  kind: "instagram" | "facebook" | "employee_login";
+  label: string;
+  url: string;
+};
+
+export function cardActionLinksFromConfig(actions: CardSocialActionsConfig): CardActionLink[] {
+  const out: CardActionLink[] = [];
+  if (actions.showInstagramIcon && actions.instagramUrl) {
+    out.push({ kind: "instagram", label: "Instagram", url: actions.instagramUrl });
+  }
+  if (actions.showFacebookIcon && actions.facebookUrl) {
+    out.push({ kind: "facebook", label: "Facebook", url: actions.facebookUrl });
+  }
+  if (actions.showEmployeeLoginIcon && actions.employeeLoginUrl) {
+    out.push({ kind: "employee_login", label: "Employee ID Card Login", url: actions.employeeLoginUrl });
+  }
+  return out;
+}
+
 export async function getIdCardConfig(): Promise<IdCardConfig> {
   const settings = await getSettings();
   let map = new Map<string, string>();
+  let socialFallback: { instagram?: string; facebook?: string } = {};
   try {
     const keys = Object.values(ID_CARD_SETTING_KEYS);
-    const rows = await db.systemSetting.findMany({ where: { key: { in: keys } } });
+    const [rows, activeSocial] = await Promise.all([
+      db.systemSetting.findMany({ where: { key: { in: keys } } }),
+      db.companySocialLink
+        .findMany({
+          where: { isActive: true, platform: { in: ["instagram", "facebook"] } },
+          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+          select: { platform: true, url: true },
+        })
+        .catch(() => []),
+    ]);
     map = new Map(rows.map((r: { key: string; value: string | null }) => [r.key, r.value ?? ""]));
+    for (const row of activeSocial as Array<{ platform: string; url: string }>) {
+      if (row.platform === "instagram" && !socialFallback.instagram) socialFallback.instagram = row.url;
+      if (row.platform === "facebook" && !socialFallback.facebook) socialFallback.facebook = row.url;
+    }
   } catch {
     // Database unavailable: fall back to the artwork defaults.
   }
   const get = (key: string) => (map.get(key) ?? "").trim();
   const mode = get(ID_CARD_SETTING_KEYS.returnMode);
+  const defaultLoginUrl = `${appUrl().replace(/\/$/, "")}/login?source=id_card`;
+  const boolVal = (key: string, fallback: boolean) => (map.has(key) ? get(key) !== "false" : fallback);
+
+  const instagramUrl =
+    normalizeActionUrl(get(ID_CARD_SETTING_KEYS.instagramUrl), "instagram") ||
+    normalizeActionUrl(socialFallback.instagram, "instagram") ||
+    ID_CARD_DEFAULTS.instagramUrl;
+  const facebookUrl =
+    normalizeActionUrl(get(ID_CARD_SETTING_KEYS.facebookUrl), "facebook") ||
+    normalizeActionUrl(socialFallback.facebook, "facebook") ||
+    ID_CARD_DEFAULTS.facebookUrl;
+  const employeeLoginUrl =
+    normalizeActionUrl(get(ID_CARD_SETTING_KEYS.employeeLoginUrl), "employee_login") || defaultLoginUrl;
+
   return {
     company: {
       name: settings.companyName,
@@ -139,6 +235,14 @@ export async function getIdCardConfig(): Promise<IdCardConfig> {
       returnPhone: map.has(ID_CARD_SETTING_KEYS.returnPhone)
         ? get(ID_CARD_SETTING_KEYS.returnPhone)
         : ID_CARD_DEFAULTS.returnPhone,
+    },
+    actions: {
+      instagramUrl,
+      facebookUrl,
+      employeeLoginUrl,
+      showInstagramIcon: boolVal(ID_CARD_SETTING_KEYS.showInstagramIcon, ID_CARD_DEFAULTS.showInstagramIcon),
+      showFacebookIcon: boolVal(ID_CARD_SETTING_KEYS.showFacebookIcon, ID_CARD_DEFAULTS.showFacebookIcon),
+      showEmployeeLoginIcon: boolVal(ID_CARD_SETTING_KEYS.showEmployeeLoginIcon, ID_CARD_DEFAULTS.showEmployeeLoginIcon),
     },
     profileFields: parseProfileFields(map.get(ID_CARD_SETTING_KEYS.profileFields)),
   };

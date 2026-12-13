@@ -4,6 +4,7 @@ import { getRegistrationOptions, type RegistrationOptions } from "@bsc/backend/l
 import { getSettings, isPublicRegistrationLocked } from "@bsc/backend/lib/settings";
 import { getI18n } from "@bsc/backend/lib/i18n/server";
 import { RegistrationForm } from "@/components/registration/registration-form";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { BrandLogo } from "@/components/brand/brand-logo";
 
@@ -45,7 +46,7 @@ export default async function RegisterPage() {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -56,6 +57,7 @@ export default async function RegisterPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeSwitcher />
             <LanguageSwitcher />
             <Link
               href="/login"

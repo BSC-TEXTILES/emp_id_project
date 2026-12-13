@@ -7,11 +7,12 @@ import {
   ID_CARD_SETTING_KEYS,
   PUBLIC_PROFILE_FIELDS,
   getIdCardConfig,
+  normalizeActionUrl,
   normalizeWebsite,
   type PublicProfileFieldKey,
 } from "../../lib/id-card/config";
 
-/** GET/PATCH /api/settings/id-card — ID card back-side text and public QR profile visibility. */
+/** GET/PATCH /api/settings/id-card — ID card back-side text, social/login icons, and public QR profile visibility. */
 
 const fieldShape = Object.fromEntries(PUBLIC_PROFILE_FIELDS.map((f) => [f.key, z.boolean()])) as Record<PublicProfileFieldKey, z.ZodBoolean>;
 
@@ -30,6 +31,27 @@ const schema = z.object({
     .refine((v) => v.split(/\r?\n/).filter((l) => l.trim()).length <= 3, "Use at most 3 lines"),
   returnPhone: z.string().trim().max(30).regex(/^[0-9+()\-\s]*$/, "Use digits, spaces, + - ( ) only"),
   profileFields: z.object(fieldShape),
+  instagramUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .refine((v) => !v || normalizeActionUrl(v, "instagram") !== "", "Enter a valid https://instagram.com/... link"),
+  facebookUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .refine((v) => !v || normalizeActionUrl(v, "facebook") !== "", "Enter a valid https://facebook.com/... link"),
+  employeeLoginUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .refine((v) => !v || normalizeActionUrl(v, "employee_login") !== "", "Enter a valid https:// URL or /login path"),
+  showInstagramIcon: z.boolean().optional(),
+  showFacebookIcon: z.boolean().optional(),
+  showEmployeeLoginIcon: z.boolean().optional(),
 });
 
 export const GET = handler(async () => {
@@ -51,6 +73,26 @@ export const PATCH = handler(async (req: NextRequest) => {
     [ID_CARD_SETTING_KEYS.returnPhone]: data.returnPhone,
     [ID_CARD_SETTING_KEYS.profileFields]: JSON.stringify(data.profileFields),
   };
+  if (data.instagramUrl !== undefined) {
+    values[ID_CARD_SETTING_KEYS.instagramUrl] = data.instagramUrl ? normalizeActionUrl(data.instagramUrl, "instagram") : "";
+  }
+  if (data.facebookUrl !== undefined) {
+    values[ID_CARD_SETTING_KEYS.facebookUrl] = data.facebookUrl ? normalizeActionUrl(data.facebookUrl, "facebook") : "";
+  }
+  if (data.employeeLoginUrl !== undefined) {
+    values[ID_CARD_SETTING_KEYS.employeeLoginUrl] = data.employeeLoginUrl
+      ? normalizeActionUrl(data.employeeLoginUrl, "employee_login")
+      : "";
+  }
+  if (data.showInstagramIcon !== undefined) {
+    values[ID_CARD_SETTING_KEYS.showInstagramIcon] = String(data.showInstagramIcon);
+  }
+  if (data.showFacebookIcon !== undefined) {
+    values[ID_CARD_SETTING_KEYS.showFacebookIcon] = String(data.showFacebookIcon);
+  }
+  if (data.showEmployeeLoginIcon !== undefined) {
+    values[ID_CARD_SETTING_KEYS.showEmployeeLoginIcon] = String(data.showEmployeeLoginIcon);
+  }
   await db.$transaction(
     Object.entries(values).map(([key, value]) =>
       db.systemSetting.upsert({

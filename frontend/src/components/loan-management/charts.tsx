@@ -4,13 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@bsc/backend/lib/utils";
 import { money, moneyCompact, STATE_LABEL } from "./shared";
 
-/* Validated reference palette (light surface). Text always uses ink tokens, never series colours. */
-const SERIES_1 = "#257de0"; // principal
-const SERIES_2 = "#f47230"; // interest
-const INK_2 = "#666666";
-const GRID = "#e7e7e7";
-const AXIS = "#c2c2c2";
-const STATUS: Record<string, string> = { good: "#0aac23", warning: "#fbb315", serious: "#f18a59", critical: "#dc3c3d", neutral: "#a3a3a3", info: SERIES_1 };
+/*
+ * Chart colours come from the theme tokens (--chart-*, see src/lib/theme/palette.ts),
+ * validated separately for the light and dark surfaces. Text always uses ink
+ * tokens, never series colours.
+ */
+const SERIES_1 = "var(--chart-1)"; // principal
+const SERIES_2 = "var(--chart-2)"; // interest
+const INK_2 = "var(--chart-ink)";
+const GRID = "var(--chart-grid)";
+const AXIS = "var(--chart-axis)";
+const STATUS: Record<string, string> = {
+  good: "var(--chart-good)",
+  warning: "var(--chart-warning)",
+  serious: "var(--chart-serious)",
+  critical: "var(--chart-critical)",
+  neutral: "var(--chart-neutral)",
+  info: SERIES_1,
+};
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
@@ -53,7 +64,7 @@ function LegendKey({ colour, label, dashed }: { colour: string; label: string; d
     <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
       {dashed ? (
         <svg width="16" height="4" aria-hidden>
-          <line x1="0" y1="2" x2="16" y2="2" stroke={colour} strokeWidth="1.5" strokeDasharray="4 3" />
+          <line x1="0" y1="2" x2="16" y2="2" style={{ stroke: colour }} strokeWidth="1.5" strokeDasharray="4 3" />
         </svg>
       ) : (
         <span className="h-2.5 w-2.5 rounded-sm" style={{ background: colour }} aria-hidden />
@@ -122,8 +133,8 @@ export function RecoveryChart({ data }: { data: MonthlyPoint[] }) {
             <svg width={width} height={height} role="img" aria-label="Monthly loan recovery for the last 12 months">
               {ticks.map((t) => (
                 <g key={t}>
-                  <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? AXIS : GRID} strokeWidth={1} />
-                  <text x={pad.left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize="11" fill={INK_2} className="tabular-nums">
+                  <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} style={{ stroke: t === 0 ? AXIS : GRID }} strokeWidth={1} />
+                  <text x={pad.left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize="11" style={{ fill: INK_2 }} className="tabular-nums">
                     {moneyCompact(t)}
                   </text>
                 </g>
@@ -137,13 +148,13 @@ export function RecoveryChart({ data }: { data: MonthlyPoint[] }) {
                 const gap = pH > 0 && iH > 0 ? 2 : 0;
                 return (
                   <g key={d.month} opacity={hover === null || hover === i ? 1 : 0.55}>
-                    <path d={columnPath(x, base - pH, barW, pH, iH === 0)} fill={SERIES_1} />
-                    <path d={columnPath(x, base - pH - iH, barW, Math.max(0, iH - gap), true)} fill={SERIES_2} />
+                    <path d={columnPath(x, base - pH, barW, pH, iH === 0)} style={{ fill: SERIES_1 }} />
+                    <path d={columnPath(x, base - pH - iH, barW, Math.max(0, iH - gap), true)} style={{ fill: SERIES_2 }} />
                     {d.scheduled > 0 ? (
-                      <line x1={cx - band * 0.4} x2={cx + band * 0.4} y1={y(d.scheduled)} y2={y(d.scheduled)} stroke={INK_2} strokeWidth={1.5} strokeDasharray="6 4" />
+                      <line x1={cx - band * 0.4} x2={cx + band * 0.4} y1={y(d.scheduled)} y2={y(d.scheduled)} style={{ stroke: INK_2 }} strokeWidth={1.5} strokeDasharray="6 4" />
                     ) : null}
                     {i % labelEvery === 0 || i === data.length - 1 ? (
-                      <text x={cx} y={height - 8} textAnchor="middle" fontSize="11" fill={INK_2}>
+                      <text x={cx} y={height - 8} textAnchor="middle" fontSize="11" style={{ fill: INK_2 }}>
                         {d.label.split(" ")[0]}
                       </text>
                     ) : null}
@@ -194,7 +205,7 @@ function TooltipRow({ colour, label, value, dashed }: { colour: string; label: s
     <div className="flex items-center justify-between gap-2 py-0.5">
       <span className="inline-flex items-center gap-1.5 text-slate-500">
         <svg width="12" height="4" aria-hidden>
-          <line x1="0" y1="2" x2="12" y2="2" stroke={colour} strokeWidth="2" strokeDasharray={dashed ? "3 2" : undefined} />
+          <line x1="0" y1="2" x2="12" y2="2" style={{ stroke: colour }} strokeWidth="2" strokeDasharray={dashed ? "3 2" : undefined} />
         </svg>
         {label}
       </span>

@@ -55,6 +55,21 @@ async function authenticate(
   req: NextRequest,
   { email, password, identifier, ip }: { email: string; password: string; identifier: string; ip: string },
 ) {
+  const digits = identifier.replace(/\D/g, "");
+  const phoneCandidates =
+    digits.length >= 10
+      ? Array.from(
+          new Set([
+            identifier,
+            digits,
+            digits.slice(-10),
+            `+91${digits.slice(-10)}`,
+            `+91 ${digits.slice(-10)}`,
+            `91${digits.slice(-10)}`,
+            `0${digits.slice(-10)}`,
+          ]),
+        )
+      : [];
 
   const user = await db.user.findFirst({
     where: {
@@ -62,6 +77,12 @@ async function authenticate(
         { email: identifier },
         { email: `${identifier}@bsctextiles.com` },
         { employee: { employeeCode: identifier.toUpperCase() } },
+        ...(phoneCandidates.length > 0
+          ? [
+              ...phoneCandidates.map((p) => ({ phone: p })),
+              ...phoneCandidates.map((p) => ({ employee: { mobile: p } })),
+            ]
+          : []),
       ],
     },
     include: { role: { select: { code: true } } },

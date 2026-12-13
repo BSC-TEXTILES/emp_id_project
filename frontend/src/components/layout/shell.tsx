@@ -46,12 +46,11 @@ import {
   SlidersHorizontal,
   Wallet,
   IdCard,
-  Moon,
-  Sun,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChangePasswordDialog } from "./change-password";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { RealtimeListener } from "@/components/realtime/realtime-listener";
@@ -126,35 +125,16 @@ export function Shell({
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
     try {
       if (localStorage.getItem("bsc_sidebar_collapsed") === "true") {
         setCollapsed(true);
       }
-      const savedTheme = localStorage.getItem("bsc_theme");
-      if (savedTheme === "dark") {
-        setDarkMode(true);
-        document.documentElement.classList.add("dark");
-      }
     } catch {
       // ignore storage errors
     }
   }, []);
-
-  function toggleDarkMode() {
-    setDarkMode((prev) => {
-      const next = !prev;
-      document.documentElement.classList.toggle("dark", next);
-      try {
-        localStorage.setItem("bsc_theme", next ? "dark" : "light");
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  }
 
   function toggleCollapsed() {
     setCollapsed((prev) => {
@@ -237,7 +217,7 @@ export function Shell({
         className={cn(
           "flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
           isCollapsed ? "justify-center px-2" : "gap-3 px-3",
-          active ? "bg-brand-50 text-brand-800 dark:bg-brand-900/40 dark:text-brand-200" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
+          active ? "bg-brand-50 text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
         )}
       >
         <item.icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-brand-700" : "text-slate-400")} />
@@ -311,22 +291,22 @@ export function Shell({
                     aria-expanded={open}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
-                      gActive ? "text-brand-800 dark:text-brand-300" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
+                      gActive ? "text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
                     )}
                   >
-                    <GroupIcon className={cn("h-[18px] w-[18px] shrink-0", gActive ? "text-brand-700 dark:text-brand-400" : "text-slate-400")} />
+                    <GroupIcon className={cn("h-[18px] w-[18px] shrink-0", gActive ? "text-brand-700" : "text-slate-400")} />
                     <span className="flex-1 truncate">{meta.label}</span>
                     <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open ? "rotate-0" : "-rotate-90")} />
                   </button>
                 ) : (
-                  <div className="mx-auto my-1 h-px w-8 bg-slate-200 dark:bg-slate-700" aria-hidden />
+                  <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden />
                 )}
                 {open ? (
-                  <div className={cn("space-y-0.5", !isCollapsed && "ml-4 border-l border-slate-200 pl-2 dark:border-slate-700")}>
+                  <div className={cn("space-y-0.5", !isCollapsed && "ml-4 border-l border-slate-200 pl-2")}>
                     {gItems.map((gItem) => renderLink(gItem, isCollapsed))}
                   </div>
                 ) : null}
-                {isCollapsed ? <div className="mx-auto my-1 h-px w-8 bg-slate-200 dark:bg-slate-700" aria-hidden /> : null}
+                {isCollapsed ? <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden /> : null}
               </div>
             );
           }
@@ -353,20 +333,20 @@ export function Shell({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <aside className={cn("fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 bg-white transition-all duration-200 dark:border-slate-800 dark:bg-slate-900 lg:block", collapsed ? "w-[72px]" : "w-64")}>
+    <div className="min-h-screen bg-canvas">
+      <aside className={cn("fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 bg-white transition-all duration-200 lg:block", collapsed ? "w-[72px]" : "w-64")}>
         {renderSidebar(false)}
       </aside>
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl dark:bg-slate-900">{renderSidebar(true)}</aside>
+          <div className="absolute inset-0 bg-overlay/50" onClick={() => setMobileOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">{renderSidebar(true)}</aside>
         </div>
       ) : null}
 
       <div className={cn("transition-all duration-200", collapsed ? "lg:pl-[72px]" : "lg:pl-64")}>
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
           <button
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"
             onClick={() => setMobileOpen(true)}
@@ -382,15 +362,7 @@ export function Shell({
           </div>
 
           <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            <ThemeSwitcher />
             <LanguageSwitcher />
             {user.permissions.includes("notifications.view") ? (
               <Link
@@ -411,7 +383,7 @@ export function Shell({
             <div className="relative">
               <button
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-50"
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">
                   {user.name
@@ -430,7 +402,7 @@ export function Shell({
               {menuOpen ? (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                  <div className="absolute right-0 z-20 mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+                  <div className="absolute right-0 z-20 mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
                     <div className="border-b border-slate-100 px-3 py-2">
                       <p className="truncate text-sm font-medium text-slate-800">{user.name}</p>
                       <p className="truncate text-xs text-slate-500">{user.email}</p>

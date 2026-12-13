@@ -349,7 +349,7 @@ export function IdCardManager({
       </Dialog>
 
       {bulkBusy ? (
-        <div role="status" className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg">
+        <div role="status" className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl bg-raw-slate-900 px-4 py-3 text-sm text-white shadow-lg ring-1 ring-white/15">
           <Loader2 className="h-4 w-4 animate-spin" /> Generating {counts.selected} card(s)…
         </div>
       ) : null}
