@@ -121,14 +121,43 @@ export function AddressSection({
       const response = await fetch("/api/places/details", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
-        body: JSON.stringify({ placeId: suggestion.placeId, sessionToken: sessionToken.current }),
+        body: JSON.stringify({
+          placeId: suggestion.placeId,
+          sessionToken: sessionToken.current,
+          description: suggestion.description,
+          main: suggestion.main,
+          secondary: suggestion.secondary,
+        }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.place) {
-        toast.error(typeof data.error === "string" ? data.error : t("address.unavailable"));
+      if (response.ok && data.place?.address) {
+        onChange(writeAddress(prefix, data.place.address));
+        toast.success(t("address.selected"));
         return;
       }
-      onChange(writeAddress(prefix, data.place.address));
+      // Fallback: extract structured fields directly from the suggestion text so fields still autofill.
+      const text = suggestion.description || [suggestion.main, suggestion.secondary].filter(Boolean).join(", ");
+      const pinMatch = text.match(/\b([1-9]\d{5})\b/);
+      const parts = text
+        .split(",")
+        .map((p) => p.replace(/\b[1-9]\d{5}\b/g, "").trim())
+        .filter((p) => p.length > 0 && p.toLowerCase() !== "india");
+      onChange(
+        writeAddress(prefix, {
+          house: "",
+          street: "",
+          area: parts[0] ?? "",
+          village: parts[0] ?? "",
+          city: parts[1] ?? parts[0] ?? "",
+          district: parts.length >= 3 ? parts[parts.length - 2] : parts[1] ?? "",
+          state: parts.length >= 1 ? parts[parts.length - 1] : "",
+          pincode: pinMatch?.[1] ?? "",
+          country: "India",
+          latitude: "",
+          longitude: "",
+          placeId: suggestion.placeId,
+        }),
+      );
       toast.success(t("address.selected"));
     } catch {
       toast.error(t("address.unavailable"));
@@ -310,7 +339,33 @@ export function AddressSection({
             inputMode="numeric"
             maxLength={10}
             value={field("pincode")}
-            onChange={(event) => onChange({ [addressField(prefix, "pincode")]: event.target.value })}
+            onChange={(event) => {
+              const val = event.target.value;
+              onChange({ [addressField(prefix, "pincode")]: val });
+              const cleanPin = val.trim();
+              if (/^[1-9]\d{5}$/.test(cleanPin) && !disabled && (!field("district") || !field("state"))) {
+                void fetch("/api/places/details", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
+                  body: JSON.stringify({ placeId: `pin:${cleanPin}:0`, description: cleanPin }),
+                })
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((d) => {
+                    if (d?.place?.address) {
+                      const a = d.place.address;
+                      onChange({
+                        ...(field("area") ? {} : { [addressField(prefix, "area")]: a.area ?? "" }),
+                        ...(field("village") ? {} : { [addressField(prefix, "village")]: a.village ?? "" }),
+                        ...(field("city") ? {} : { [addressField(prefix, "city")]: a.city ?? "" }),
+                        ...(field("district") ? {} : { [addressField(prefix, "district")]: a.district ?? "" }),
+                        ...(field("state") ? {} : { [addressField(prefix, "state")]: a.state ?? "" }),
+                        ...(field("country") ? {} : { [addressField(prefix, "country")]: a.country || "India" }),
+                      });
+                    }
+                  })
+                  .catch(() => undefined);
+              }
+            }}
             disabled={disabled}
             placeholder="560001"
           />

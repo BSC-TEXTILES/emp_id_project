@@ -110,9 +110,10 @@ export function RealtimeListener() {
           }
           if (active) {
             setStatus("reconnecting");
-            // Exponential backoff: 1s, 2s, 4s, 8s, up to 16s
-            const backoff = Math.min(16000, 1000 * Math.pow(2, retryCountRef.current));
+            // Exponential backoff up to 30s; avoid tight loops on QUIC/proxy resets
+            const backoff = Math.min(30000, 1500 * Math.pow(2, retryCountRef.current));
             retryCountRef.current++;
+            if (typeof document !== "undefined" && document.hidden) return;
             reconnectTimeoutRef.current = setTimeout(connect, backoff);
           }
         };
@@ -126,7 +127,7 @@ export function RealtimeListener() {
 
     connect();
 
-    // Reconnect immediately when browser comes back online
+    // Reconnect immediately when browser comes back online or tab becomes visible
     const handleOnline = () => {
       retryCountRef.current = 0;
       connect();
@@ -134,14 +135,22 @@ export function RealtimeListener() {
     const handleOffline = () => {
       setStatus("offline");
     };
+    const handleVisibility = () => {
+      if (!document.hidden && !esRef.current && active) {
+        retryCountRef.current = 0;
+        connect();
+      }
+    };
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       active = false;
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("visibilitychange", handleVisibility);
       if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
       if (esRef.current) esRef.current.close();
     };

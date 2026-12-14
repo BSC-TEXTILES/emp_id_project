@@ -50,14 +50,14 @@ export async function GET(req: NextRequest) {
 
       cleanupListener = subscribe(onEvent);
 
-      // 3. Heartbeat every 25 seconds to keep connection open across reverse proxies
+      // 3. Keep-alive heartbeat every 15 seconds to avoid HTTP/3 / reverse-proxy idle resets
       heartbeatTimer = setInterval(() => {
         try {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "PING", timestamp: Date.now() })}\n\n`));
+          controller.enqueue(encoder.encode(`: ping ${Date.now()}\n\n`));
         } catch {
           // Closed
         }
-      }, 25000);
+      }, 15000);
     },
     cancel() {
       if (cleanupListener) cleanupListener();

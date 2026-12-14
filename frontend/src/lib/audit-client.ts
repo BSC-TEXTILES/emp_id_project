@@ -21,8 +21,29 @@ type LocationOutcome =
   | { status: "GRANTED"; latitude: number; longitude: number; accuracy: number; capturedAt: string }
   | { status: "PERMISSION_DENIED" | "UNAVAILABLE" | "TIMEOUT" | "UNSUPPORTED" };
 
-function geolocate(): Promise<LocationOutcome> {
-  if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve({ status: "UNSUPPORTED" });
+async function geolocate(): Promise<LocationOutcome> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return { status: "UNSUPPORTED" };
+  // Respect document Permissions-Policy before invoking navigator.geolocation so browsers
+  // do not log a "[Violation] Permissions policy violation" warning when a reverse proxy disables it.
+  if (typeof document !== "undefined") {
+    const docPolicy = document as unknown as {
+      permissionsPolicy?: { allowsFeature?: (f: string) => boolean };
+      featurePolicy?: { allowsFeature?: (f: string) => boolean };
+    };
+    const allowed =
+      docPolicy.permissionsPolicy?.allowsFeature?.("geolocation") ??
+      docPolicy.featurePolicy?.allowsFeature?.("geolocation") ??
+      true;
+    if (!allowed) return { status: "PERMISSION_DENIED" };
+  }
+  if (navigator.permissions?.query) {
+    try {
+      const perm = await navigator.permissions.query({ name: "geolocation" });
+      if (perm.state === "denied") return { status: "PERMISSION_DENIED" };
+    } catch {
+      // ignore unsupported permissions query
+    }
+  }
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
       (pos) =>

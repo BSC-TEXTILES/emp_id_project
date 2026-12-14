@@ -170,7 +170,16 @@ type GoogleComponent = { longText?: string; shortText?: string; types?: string[]
 const COMPONENT_MAP: { key: keyof AddressData; types: string[] }[] = [
   { key: "house", types: ["premise", "subpremise", "street_number"] },
   { key: "street", types: ["route"] },
-  { key: "area", types: ["neighborhood", "sublocality_level_2", "sublocality_level_1", "sublocality"] },
+  {
+    key: "area",
+    types: [
+      "neighborhood",
+      "sublocality_level_3",
+      "sublocality_level_2",
+      "sublocality_level_1",
+      "sublocality",
+    ],
+  },
   { key: "village", types: ["administrative_area_level_4", "administrative_area_level_3"] },
   { key: "city", types: ["locality", "postal_town"] },
   { key: "district", types: ["administrative_area_level_2"] },
@@ -179,10 +188,53 @@ const COMPONENT_MAP: { key: keyof AddressData; types: string[] }[] = [
   { key: "country", types: ["country"] },
 ];
 
+/**
+ * Fills gaps common in Google Places / Nominatim Indian responses (e.g. postal-code
+ * or taluk results that omit `city` or `area`) from the formatted string & sibling fields.
+ */
+export function enrichAddress(address: AddressData, formattedText?: string): AddressData {
+  const out = { ...address };
+  const text = (formattedText ?? "").trim();
+
+  if (!out.pincode && text) {
+    const pinMatch = text.match(/\b([1-9]\d{5})\b/);
+    if (pinMatch) out.pincode = pinMatch[1];
+  }
+
+  // Strip "Taluku" / "Taluk" / "District" noise when copying between fallback fields
+  const cleanPlace = (v: string) => v.replace(/\s+(taluku?|tehsil|district)$/i, "").trim();
+
+  if (!out.city && out.village) out.city = cleanPlace(out.village);
+  if (!out.village && out.city) out.village = out.city;
+  if (!out.area && out.street) out.area = out.street;
+  if (!out.area && out.village) out.area = cleanPlace(out.village);
+  if (!out.district && out.city) out.district = out.city;
+
+  if (text) {
+    const parts = text
+      .split(",")
+      .map((p) => p.replace(/\b[1-9]\d{5}\b/g, "").trim())
+      .filter((p) => p.length > 0 && p.toLowerCase() !== "india");
+    if (!out.area && parts.length >= 1) out.area = cleanPlace(parts[0]);
+    if (!out.village && parts.length >= 1) out.village = cleanPlace(parts[0]);
+    if (!out.city && parts.length >= 2) out.city = cleanPlace(parts[1]);
+    if (!out.district && parts.length >= 3) out.district = cleanPlace(parts[parts.length - 2]);
+    if (!out.state && parts.length >= 1) out.state = parts[parts.length - 1];
+  }
+
+  if (!out.country && (out.pincode || out.state)) {
+    out.country = "India";
+  } else {
+    out.country = normalizedCountry(out.country);
+  }
+  return out;
+}
+
 export function mapAddressComponents(
   components: GoogleComponent[],
   location?: { latitude?: number; longitude?: number } | null,
   placeId?: string,
+  formattedText?: string,
 ): AddressData {
   const address = emptyAddress();
   for (const { key, types } of COMPONENT_MAP) {
@@ -196,18 +248,60 @@ export function mapAddressComponents(
     address.longitude = String(location.longitude);
   }
   if (placeId) address.placeId = placeId;
-  address.country = normalizedCountry(address.country);
-  return address;
+  return enrichAddress(address, formattedText);
+}
+
+/** Resolves fallback `pin:` / `osm:` or text queries when Google Places is unavailable. */
+export async function placeDetailsFallback(placeId: string, fallbackText?: string): Promise<PlaceDetails | null> {
+  const id = (placeId ?? "").trim();
+  const cached = cacheGet<PlaceDetails>(`pd:${id}`);
+  if (cached) return { ...cached, address: enrichAddress(cached.address, cached.formattedAddress) };
+
+  if (id.startsWith("pin:")) {
+    const [, pin = "", idxRaw = "0"] = id.split(":");
+    const idx = Math.max(0, Number(idxRaw) || 0);
+    if (/^\d{6}$/.test(pin)) {
+      const list = await autocompleteFallback(pin);
+      const hit = list[idx] ?? list[0];
+      if (hit) {
+        const fromCache = cacheGet<PlaceDetails>(`pd:${hit.placeId}`);
+        if (fromCache) return { ...fromCache, address: enrichAddress(fromCache.address, fromCache.formattedAddress) };
+      }
+    }
+  }
+
+  if (fallbackText && fallbackText.trim().length >= 3) {
+    const list = await autocompleteFallback(fallbackText.trim());
+    const hit = list[0];
+    if (hit) {
+      const fromCache = cacheGet<PlaceDetails>(`pd:${hit.placeId}`);
+      if (fromCache) return { ...fromCache, address: enrichAddress(fromCache.address, fromCache.formattedAddress) };
+    }
+    const parsed = enrichAddress({ ...emptyAddress(), placeId: id }, fallbackText);
+    return {
+      placeId: id,
+      formattedAddress: fallbackText.trim(),
+      latitude: null,
+      longitude: null,
+      address: parsed,
+    };
+  }
+
+  return null;
 }
 
 /** Resolves a selected place into structured address fields. */
-export async function placeDetails(placeId: string, sessionToken?: unknown): Promise<PlaceDetails> {
+export async function placeDetails(placeId: string, sessionToken?: unknown, fallbackText?: string): Promise<PlaceDetails> {
   const id = (placeId ?? "").trim();
   const cacheKey = `pd:${id}`;
   const cached = cacheGet<PlaceDetails>(cacheKey);
-  if (cached) return cached;
+  if (cached) return { ...cached, address: enrichAddress(cached.address, cached.formattedAddress) };
 
-  if (!placesConfigured()) throw new PlacesError("Google Places is not configured", "not_configured", 503);
+  if (id.startsWith("pin:") || id.startsWith("osm:") || !placesConfigured()) {
+    const fb = await placeDetailsFallback(id, fallbackText);
+    if (fb) return fb;
+    throw new PlacesError("Address details could not be resolved. Please enter fields manually.", "not_configured", 503);
+  }
   if (!/^[A-Za-z0-9_:-]{5,300}$/.test(id)) {
     throw new PlacesError("Invalid place id", "invalid_request", 400);
   }
@@ -218,27 +312,34 @@ export async function placeDetails(placeId: string, sessionToken?: unknown): Pro
   url.searchParams.set("languageCode", "en");
   if (token) url.searchParams.set("sessionToken", token);
 
-  const response = await placesFetch(url.toString(), {
-    method: "GET",
-    headers: {
-      "X-Goog-Api-Key": API_KEY(),
-      "X-Goog-FieldMask": "id,formattedAddress,addressComponents,location",
-    },
-  });
-
-  const payload = (await response.json().catch(() => ({}))) as {
+  let payload: {
     id?: string;
     formattedAddress?: string;
     addressComponents?: GoogleComponent[];
     location?: { latitude?: number; longitude?: number };
   };
+  try {
+    const response = await placesFetch(url.toString(), {
+      method: "GET",
+      headers: {
+        "X-Goog-Api-Key": API_KEY(),
+        "X-Goog-FieldMask": "id,formattedAddress,addressComponents,location",
+      },
+    });
+    payload = (await response.json().catch(() => ({}))) as typeof payload;
+  } catch (err) {
+    const fb = await placeDetailsFallback(id, fallbackText);
+    if (fb) return fb;
+    throw err;
+  }
 
+  const formatted = payload.formattedAddress ?? fallbackText ?? "";
   const details: PlaceDetails = {
     placeId: payload.id ?? id,
-    formattedAddress: payload.formattedAddress ?? "",
+    formattedAddress: formatted,
     latitude: payload.location?.latitude ?? null,
     longitude: payload.location?.longitude ?? null,
-    address: mapAddressComponents(payload.addressComponents ?? [], payload.location, payload.id ?? id),
+    address: mapAddressComponents(payload.addressComponents ?? [], payload.location, payload.id ?? id, formatted),
   };
 
   cacheSet(cacheKey, details);
