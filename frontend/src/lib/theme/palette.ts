@@ -34,17 +34,17 @@ type CssRules = { [selector: string]: Record<string, string> | CssRules };
 type Rgb = [number, number, number];
 
 export const BRAND: Scale = {
-  50: "#eff7ff",
-  100: "#dbedfe",
-  200: "#bfe0fe",
-  300: "#93cdfd",
-  400: "#60b1fa",
-  500: "#3b93f6",
-  600: "#2474eb",
-  700: "#1c5ed8",
-  800: "#1e4daf",
-  900: "#1e438a",
-  950: "#172a54",
+  50: "#eef7ff",
+  100: "#d8edff",
+  200: "#b5ddff",
+  300: "#80c6ff",
+  400: "#4da9ff",
+  500: "#16b9ff",
+  600: "#087dff",
+  700: "#0666d6",
+  800: "#0a4ba8",
+  900: "#0a367a",
+  950: "#061e4a",
 };
 
 const SHADES = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"] as const;
@@ -119,9 +119,9 @@ export const LIGHT = {
 };
 
 export const DARK = {
-  canvas: "#0f1624", // deep blue-grey, never pure black
-  surface: "#161f30", // charcoal slate cards
-  overlay: "#020617",
+  canvas: "#06132D", // Vision UI deep navy-blue primary background
+  surface: "#0B2045", // Vision UI elevated navy card background
+  overlay: "#030A18",
 };
 
 /* ------------------------------------------------------- neutral mapping -- */
@@ -145,44 +145,44 @@ const lightNeutral: RoleMap = {
 const darkNeutral: RoleMap = {
   bg: {
     white: DARK.surface,
-    50: "#1b2537",
-    100: "#222d41",
-    200: "#2b374d",
-    300: "#3a475e",
-    400: "#4f5d76",
-    500: "#64748b",
-    600: "#475569",
-    700: "#334155",
-    800: "#1e293b",
-    900: "#0f172a",
-    950: "#020617",
+    50: "#0A1D40",
+    100: "#0E2654",
+    200: "#16336B",
+    300: "#214282",
+    400: "#33579B",
+    500: "#4D70B2",
+    600: "#3B5998",
+    700: "#243E73",
+    800: "#102752",
+    900: "#06132D",
+    950: "#030A18",
   },
   fg: {
-    950: "#f8fafc",
-    900: "#f1f5f9",
-    800: "#e2e8f0",
-    700: "#cbd5e1",
-    600: "#b4c0d0",
-    500: "#9eabbe",
-    400: "#8d9bb0",
-    300: "#6e7e95",
-    200: "#475569",
-    100: "#334155",
-    50: "#1e293b",
+    950: "#FFFFFF",
+    900: "#F8FBFF",
+    800: "#E6F0FF",
+    700: "#CBD9EE",
+    600: "#A8B8D0",
+    500: "#93A8C8",
+    400: "#7B93B8",
+    300: "#5B749B",
+    200: "#3E547A",
+    100: "#253A5E",
+    50: "#13264A",
   },
   bd: {
     white: DARK.surface,
-    50: "#1f293c",
-    100: "#263148",
-    200: "#2e3a51",
-    300: "#3d4a63",
-    400: "#55637d",
-    500: "#64748b",
-    600: "#94a3b8",
-    700: "#cbd5e1",
-    800: "#e2e8f0",
-    900: "#f1f5f9",
-    950: "#f8fafc",
+    50: "#10295A",
+    100: "#15336E",
+    200: "#1C4085",
+    300: "#2852A3",
+    400: "#3D6BC2",
+    500: "#4DA9FF",
+    600: "#7FBFFF",
+    700: "#B8D9FF",
+    800: "#DCEBFF",
+    900: "#EEF6FF",
+    950: "#FFFFFF",
   },
 };
 

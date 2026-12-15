@@ -223,12 +223,23 @@ export function Shell({
         aria-current={active ? "page" : undefined}
         onClick={() => setMobileOpen(false)}
         className={cn(
-          "flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
+          "group flex items-center rounded-xl py-2 text-sm font-medium transition-all",
           isCollapsed ? "justify-center px-2" : "gap-3 px-3",
-          active ? "bg-brand-50 text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+          active
+            ? "bg-brand-50 text-brand-800 shadow-sm ring-1 ring-brand-200/70"
+            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
         )}
       >
-        <item.icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-brand-700" : "text-slate-400")} />
+        <span
+          className={cn(
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors",
+            active
+              ? "bg-brand-600 text-raw-white shadow-sm shadow-brand-600/35"
+              : "bg-slate-100 text-slate-500 group-hover:bg-brand-50 group-hover:text-brand-600",
+          )}
+        >
+          <item.icon className="h-4 w-4" />
+        </span>
         {!isCollapsed ? <span className="truncate">{label}</span> : null}
       </Link>
     );
@@ -321,11 +332,23 @@ export function Shell({
           return renderLink(item, isCollapsed);
         })}
       </nav>
-      <div className="border-t border-slate-200 px-3 py-3">
+      <div className="border-t border-slate-200 px-3 py-3 space-y-2.5">
         {!isCollapsed ? (
           <>
-            <p className="px-2 text-[11px] uppercase tracking-wide text-slate-400">{user.roleName}</p>
-            <p className="truncate px-2 text-sm font-medium text-slate-700">{user.name}</p>
+            {user.permissions.includes("error_tracking.view") || user.permissions.includes("settings.manage") ? (
+              <Link
+                href={user.permissions.includes("error_tracking.view") ? "/dashboard/error-tracking" : "/dashboard/settings"}
+                onClick={() => setMobileOpen(false)}
+                className="vision-hero block rounded-xl p-3 text-raw-white transition hover:brightness-110"
+              >
+                <p className="text-xs font-bold">System Health &amp; Settings</p>
+                <p className="mt-0.5 text-[11px] text-brand-100">Monitor live diagnostics &amp; configuration</p>
+              </Link>
+            ) : null}
+            <div>
+              <p className="px-2 text-[11px] uppercase tracking-wide text-slate-400">{user.roleName}</p>
+              <p className="truncate px-2 text-sm font-medium text-slate-700">{user.name}</p>
+            </div>
           </>
         ) : (
           <div
@@ -340,21 +363,24 @@ export function Shell({
     );
   };
 
+  const activeNav = items.find((item) => isActive(item.href));
+  const currentTitle = activeNav ? t(activeNav.labelKey) : t("nav.dashboard");
+
   return (
     <div className="min-h-screen bg-canvas">
-      <aside className={cn("fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 bg-white transition-all duration-200 lg:block", collapsed ? "w-[72px]" : "w-64")}>
+      <aside className={cn("vision-sidebar fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 bg-white transition-all duration-200 lg:block", collapsed ? "w-[72px]" : "w-64")}>
         {renderSidebar(false)}
       </aside>
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-overlay/50" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">{renderSidebar(true)}</aside>
+          <aside className="vision-sidebar absolute inset-y-0 left-0 w-72 bg-white shadow-xl">{renderSidebar(true)}</aside>
         </div>
       ) : null}
 
       <div className={cn("min-w-0 transition-all duration-200", collapsed ? "lg:pl-[72px]" : "lg:pl-64")}>
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-5 lg:px-6">
+        <header className="vision-topbar sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-5 lg:px-6">
           <button
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"
             onClick={() => setMobileOpen(true)}
@@ -363,10 +389,13 @@ export function Shell({
             <Menu className="h-5 w-5" />
           </button>
 
-          <div className="hidden text-sm text-slate-500 sm:block">
-            <span className="font-medium text-slate-700">{t("header.employeeManagement")}</span>
-            <span className="mx-2 text-slate-400" aria-hidden>/</span>
-            <span className="text-slate-500">{user.roleName}</span>
+          <div className="hidden sm:block">
+            <div className="flex items-center text-xs text-slate-500">
+              <span>{t("header.employeeManagement")}</span>
+              <span className="mx-1.5 text-slate-400" aria-hidden>/</span>
+              <span className="font-medium text-slate-700">{currentTitle}</span>
+            </div>
+            <p className="text-sm font-semibold leading-tight text-slate-900">{currentTitle}</p>
           </div>
 
           <div className="ml-auto flex items-center gap-2">
