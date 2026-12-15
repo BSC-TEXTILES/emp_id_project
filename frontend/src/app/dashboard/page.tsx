@@ -233,6 +233,7 @@ export default async function DashboardPage({
   for (const emp of birthdayCandidates) {
     if (!emp.dateOfBirth) continue;
     const dob = new Date(emp.dateOfBirth);
+    if (Number.isNaN(dob.getTime())) continue;
     const dobMonth = dob.getMonth();
     const dobDay = dob.getDate();
 
@@ -269,8 +270,10 @@ export default async function DashboardPage({
   // Trigger automated deduplicated birthday notification check for today
   dispatchDailyBirthdayNotifications().catch(() => undefined);
 
-  const departmentNames = await db.department.findMany({ select: { id: true, name: true } });
-  const locationNames = await db.location.findMany({ select: { id: true, name: true } });
+  const [departmentNames, locationNames] = await Promise.all([
+    db.department.findMany({ select: { id: true, name: true } }).catch(() => []),
+    db.location.findMany({ select: { id: true, name: true } }).catch(() => []),
+  ]);
   const deptMap = new Map(departmentNames.map((d) => [d.id, d.name]));
   const locMap = new Map(locationNames.map((l) => [l.id, l.name]));
   const maxDept = Math.max(1, ...byDepartment.map((d) => d._count._all));

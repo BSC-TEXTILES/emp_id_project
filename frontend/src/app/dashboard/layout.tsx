@@ -9,7 +9,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const user = await requirePageUser();
   const [unreadCount, settings] = await Promise.all([
     db.notification.count({ where: { userId: user.id, isRead: false } }).catch(() => 0),
-    getSettings(),
+    getSettings().catch(() => ({ companyName: "BSC Textiles" })),
   ]);
 
   return (

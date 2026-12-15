@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { LayoutGrid, List, Upload, Wallet } from "lucide-react";
+import { LayoutGrid, List, MapPin, Upload, Users, Wallet } from "lucide-react";
 import { cn } from "@bsc/backend/lib/utils";
 import { Card, CardBody, CardHeader, EmptyState } from "@/components/ui/card";
-import { AnimatedBar, LiquidWaveCard } from "@/components/ui/animated-metrics";
+import { AnimatedBar, AnimatedNumber, LiquidWaveCard, ProgressRing } from "@/components/ui/animated-metrics";
 import { LocationBars, RecoveryChart, StateBars, type LocationPoint, type MonthlyPoint } from "./charts";
 import {
   buildQuery,
@@ -118,7 +118,7 @@ export function LoanDashboard({ canImport }: { canImport: boolean }) {
 
       {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
 
-      <section aria-label="Key figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Key figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {k ? (
           (() => {
             const totalPortfolio = k.totalOutstanding + k.principalRecovered;
@@ -128,39 +128,80 @@ export function LoanDashboard({ canImport }: { canImport: boolean }) {
             const overduePct = k.totalOutstanding > 0 ? (k.overdueAmount / k.totalOutstanding) * 100 : 0;
             return (
               <>
+                <button
+                  type="button"
+                  onClick={() => patch({ state: "", sort: "overdue" })}
+                  className={cn(
+                    "card animate-card-in group flex items-center justify-between gap-3 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md",
+                    !filters.state && "ring-2 ring-brand-500/30",
+                  )}
+                >
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Employees with Loans</p>
+                    <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+                      <AnimatedNumber value={k.employeesWithLoans} />
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">{k.activeLoans} active · {k.closedLoans} closed</p>
+                  </div>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-raw-white shadow-sm shadow-brand-600/30">
+                    <Users className="h-5 w-5" />
+                  </span>
+                </button>
                 <LiquidWaveCard
-                  label="Total outstanding"
-                  amount={k.totalOutstanding / 100}
-                  percent={outstandingPct}
-                  hint={`${k.activeLoans} active loans · ${k.employeesWithLoans} employees`}
-                  tone="brand"
+                  label="Total Loan Amount"
+                  amount={k.totalDisbursed / 100}
+                  currency
+                  percent={100}
+                  hint={`${k.activeLoans + k.closedLoans} total loans disbursed`}
+                  tone="indigo"
+                  active={filters.sort === "amount"}
+                  onClick={() => patch({ state: "", sort: "amount" })}
                 />
                 <LiquidWaveCard
-                  label="Total recovered"
+                  label="Total Amount Recovered"
                   amount={k.totalRecovered / 100}
+                  currency
                   percent={recoveredPct}
                   hint={`Principal ${money(k.principalRecovered)} · Interest ${money(k.interestRecovered)}`}
                   tone="emerald"
+                  active={filters.state === "CLOSED"}
+                  onClick={() => patch({ state: filters.state === "CLOSED" ? "" : "CLOSED" })}
                 />
                 <LiquidWaveCard
-                  label="Due this month"
-                  amount={k.dueThisMonth / 100}
-                  percent={duePct}
-                  hint={collectionRate === null ? `${k.dueSoonLoans} due soon` : `${money(k.collectedThisMonth)} collected (${collectionRate}%)`}
-                  tone="amber"
+                  label="Total Outstanding Balance"
+                  amount={k.totalOutstanding / 100}
+                  currency
+                  percent={outstandingPct}
+                  hint={`${k.activeLoans} active loans · ${k.employeesWithLoans} employees`}
+                  tone="brand"
+                  active={filters.state === "ACTIVE"}
+                  onClick={() => patch({ state: filters.state === "ACTIVE" ? "" : "ACTIVE" })}
                 />
                 <LiquidWaveCard
-                  label="Overdue"
+                  label="Overdue Amount"
                   amount={k.overdueAmount / 100}
+                  currency
                   percent={overduePct}
                   hint={`${k.overdueLoans} loans overdue`}
                   tone={k.overdueAmount > 0 ? "rose" : "emerald"}
+                  active={filters.state === "OVERDUE"}
+                  onClick={() => patch({ state: filters.state === "OVERDUE" ? "" : "OVERDUE", sort: "overdue" })}
+                />
+                <LiquidWaveCard
+                  label="Upcoming EMI Payments"
+                  amount={k.dueThisMonth / 100}
+                  currency
+                  percent={duePct}
+                  hint={collectionRate === null ? `${k.dueSoonLoans} due soon` : `${money(k.collectedThisMonth)} collected (${collectionRate}%)`}
+                  tone="amber"
+                  active={filters.state === "DUE_SOON"}
+                  onClick={() => patch({ state: filters.state === "DUE_SOON" ? "" : "DUE_SOON", sort: "nextDue" })}
                 />
               </>
             );
           })()
         ) : (
-          Array.from({ length: 4 }, (_, i) => (
+          Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="card space-y-2 px-4 py-3">
               <Skeleton className="h-3 w-24" />
               <Skeleton className="h-6 w-32" />
@@ -184,8 +225,82 @@ export function LoanDashboard({ canImport }: { canImport: boolean }) {
       </div>
 
       <Card>
-        <CardHeader title="Outstanding by location" />
-        <CardBody>{data ? <LocationBars data={data.charts.locations} /> : <Skeleton className="h-32 w-full" />}</CardBody>
+        <CardHeader
+          title="Location-wise Loan Overview"
+          description="Click a location card to filter employee loan records"
+          action={
+            filters.locationId ? (
+              <button type="button" onClick={() => patch({ locationId: "" })} className="text-xs font-medium text-brand-600 hover:underline">
+                Clear location filter
+              </button>
+            ) : null
+          }
+        />
+        <CardBody className="space-y-4">
+          {data ? (
+            <>
+              {data.charts.locations.length > 0 ? (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {data.charts.locations.map((loc) => {
+                    const matched = meta.data?.locations.find(
+                      (m) => m.code.toLowerCase() === loc.location.toLowerCase() || m.name.toLowerCase() === loc.location.toLowerCase(),
+                    );
+                    const locIdStr = matched ? String(matched.id) : "";
+                    const isSelected = Boolean(locIdStr && filters.locationId === locIdStr);
+                    const totalLoc = loc.outstanding + loc.recovered;
+                    const recPct = totalLoc > 0 ? Math.round((loc.recovered / totalLoc) * 100) : 0;
+                    return (
+                      <button
+                        key={loc.location}
+                        type="button"
+                        disabled={!matched}
+                        onClick={() => matched && patch({ locationId: isSelected ? "" : locIdStr })}
+                        className={cn(
+                          "rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-left transition hover:border-brand-300 hover:shadow-sm",
+                          isSelected && "border-brand-500 ring-2 ring-brand-500/30",
+                          !matched && "cursor-default",
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                            <MapPin className="h-4 w-4 text-brand-600" />
+                            {matched ? `${matched.code} — ${matched.name}` : loc.location}
+                          </span>
+                          <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
+                            {loc.employees} employees
+                          </span>
+                        </div>
+                        <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                          <div>
+                            <dt className="text-slate-500">Total loans</dt>
+                            <dd className="font-semibold tabular-nums text-slate-900">{money(totalLoc)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-slate-500">Recovered ({recPct}%)</dt>
+                            <dd className="font-semibold tabular-nums text-emerald-600">{money(loc.recovered)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-slate-500">Outstanding</dt>
+                            <dd className="font-semibold tabular-nums text-slate-900">{money(loc.outstanding)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-slate-500">Overdue</dt>
+                            <dd className={cn("font-semibold tabular-nums", loc.overdue > 0 ? "text-red-600" : "text-slate-600")}>
+                              {money(loc.overdue)}
+                            </dd>
+                          </div>
+                        </dl>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+              <LocationBars data={data.charts.locations} />
+            </>
+          ) : (
+            <Skeleton className="h-32 w-full" />
+          )}
+        </CardBody>
       </Card>
 
       <Card>
@@ -256,14 +371,14 @@ function EmployeeLoanCard({ s }: { s: Summary }) {
   const e = s.employee;
   const pct = s.totalLoanAmount > 0 ? Math.min(100, Math.round((s.principalRecovered / s.totalLoanAmount) * 100)) : 0;
   return (
-    <Link href={profileHref(e.id)} prefetch={false} className={cn("card block border-l-4 p-4 transition hover:shadow-md", RAIL[s.colour])}>
+    <Link href={profileHref(e.id)} prefetch={false} className={cn("card group block border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md", RAIL[s.colour])}>
       <div className="flex items-start gap-3">
         <EmployeeAvatar employee={e} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate font-semibold text-slate-900">{e.fullName}</p>
-              <p className="truncate text-xs text-slate-500">{e.employeeCode}</p>
+              <p className="truncate font-semibold text-slate-900 group-hover:text-brand-600">{e.fullName}</p>
+              <p className="truncate text-xs font-medium text-slate-500">{e.employeeCode}</p>
             </div>
             <StateBadge state={s.dueState} colour={s.colour} />
           </div>
@@ -273,21 +388,29 @@ function EmployeeLoanCard({ s }: { s: Summary }) {
           <p className="truncate text-xs text-slate-500">{e.mobile}</p>
         </div>
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-        <Item label="Total loan" value={money(s.totalLoanAmount)} />
-        <Item label="Remaining" value={money(s.balance)} strong />
-        <Item label="Recovered" value={money(s.totalRecovered)} />
-        <Item label="Monthly EMI" value={money(s.monthlyEmi)} />
+
+      <div className="mt-3.5 flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+        <dl className="grid flex-1 grid-cols-2 gap-x-3 gap-y-2 text-xs">
+          <Item label="Total loan" value={money(s.totalLoanAmount)} />
+          <Item label="Remaining" value={money(s.balance)} strong />
+          <Item label="Recovered" value={money(s.totalRecovered)} />
+          <Item label="Monthly EMI" value={money(s.monthlyEmi)} />
+        </dl>
+        <ProgressRing percent={pct} size={56} strokeWidth={5} color={s.overdueAmount > 0 ? "#FF526B" : "#18C99A"} />
+      </div>
+
+      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs sm:grid-cols-4">
         <Item label="Next due" value={shortDate(s.nextDueDate)} />
-        <Item label="Due this month" value={money(s.amountDueThisMonth)} />
-        <Item label="Total pending" value={money(s.totalPending)} red={s.overdueAmount > 0} />
+        <Item label="Due month" value={money(s.amountDueThisMonth)} />
+        <Item label="Pending" value={money(s.totalPending)} red={s.overdueAmount > 0} />
         <Item label="Closing" value={shortDate(s.expectedClosingDate)} />
       </dl>
+
       <div className="mt-3">
-        <AnimatedBar percent={pct} colorClass="bg-emerald-500" />
-        <p className="mt-1 flex justify-between text-[11px] text-slate-500">
+        <AnimatedBar percent={pct} colorClass={s.overdueAmount > 0 ? "bg-rose-500" : "bg-emerald-500"} />
+        <p className="mt-1.5 flex justify-between text-[11px] text-slate-500">
           <span>{pct}% principal recovered</span>
-          {s.overdueDays > 0 ? <span className="font-medium text-red-700">{s.overdueDays} days overdue</span> : <span>Since {shortDate(s.loanStartDate)}</span>}
+          {s.overdueDays > 0 ? <span className="font-semibold text-red-600">{s.overdueDays} days overdue</span> : <span>Since {shortDate(s.loanStartDate)}</span>}
         </p>
       </div>
     </Link>
