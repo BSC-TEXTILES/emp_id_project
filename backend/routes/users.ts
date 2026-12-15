@@ -46,7 +46,7 @@ export function optionalId(value: unknown): number | null {
 }
 
 export async function validateEmployeeLink(actor: SessionUser, employeeId: number, excludeUserId?: number): Promise<void> {
-  const emp = await db.employee.findFirst({ where: { id: employeeId, deletedAt: null }, select: { id: true } });
+  const emp = await db.employee.findFirst({ where: { id: employeeId }, select: { id: true } });
   if (!emp) throw new HttpError(422, "Selected employee was not found");
   if (actor.restricted) {
     const visible = await db.employee.count({ where: { AND: [{ id: employeeId }, employeeWhereFor(actor)] } });

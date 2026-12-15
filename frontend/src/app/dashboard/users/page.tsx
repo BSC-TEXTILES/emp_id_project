@@ -35,10 +35,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     db.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.employee.findMany({
-      where: { deletedAt: null, ...employeeWhereFor(user) },
+      where: employeeWhereFor(user),
       orderBy: { fullName: "asc" },
       select: { id: true, employeeCode: true, fullName: true },
-    }),
+    }).catch(() => []),
   ]);
 
   return (
