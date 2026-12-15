@@ -21,6 +21,7 @@ import { employeeWhereFor, locationWhereFor, narrow, registrationWhereFor } from
 import { formatDate } from "@bsc/backend/lib/format";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { AnimatedBar, AnimatedNumber } from "@/components/ui/animated-metrics";
 import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
 import { BirthdayWidget, type BirthdayEmployee } from "@/components/dashboard/birthday-widget";
 import { dispatchDailyBirthdayNotifications } from "@bsc/backend/lib/services/birthday-notifications";
@@ -293,11 +294,13 @@ export default async function DashboardPage({
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.filter((card) => can(user, card.permission)).map((card) => (
-          <Link key={card.label} href={card.href} className="card p-4 transition hover:border-brand-200 hover:shadow-md">
+          <Link key={card.label} href={card.href} className="card animate-card-in p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{card.label}</p>
-                <p className="mt-2 text-2xl font-semibold text-slate-900">{card.value}</p>
+                <p className="mt-2 text-2xl font-semibold text-slate-900">
+                  <AnimatedNumber value={card.value} />
+                </p>
               </div>
               <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${card.tone}`}>
                 <card.icon className="h-5 w-5" />
@@ -317,10 +320,12 @@ export default async function DashboardPage({
                 <div key={row.departmentId ?? 0}>
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-700">{row.departmentId ? deptMap.get(row.departmentId) : "Unassigned"}</span>
-                    <span className="font-medium text-slate-900">{row._count._all}</span>
+                    <span className="font-medium text-slate-900">
+                      <AnimatedNumber value={row._count._all} />
+                    </span>
                   </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${(row._count._all / maxDept) * 100}%` }} />
+                  <div className="mt-1">
+                    <AnimatedBar percent={(row._count._all / maxDept) * 100} />
                   </div>
                 </div>
               ))
@@ -337,7 +342,9 @@ export default async function DashboardPage({
               byLocation.map((row) => (
                 <div key={row.locationId ?? 0} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2">
                   <span className="text-sm text-slate-700">{row.locationId ? locMap.get(row.locationId) : "Unassigned"}</span>
-                  <span className="text-sm font-semibold text-slate-900">{row._count._all}</span>
+                  <span className="text-sm font-semibold text-slate-900">
+                    <AnimatedNumber value={row._count._all} />
+                  </span>
                 </div>
               ))
             ) : (

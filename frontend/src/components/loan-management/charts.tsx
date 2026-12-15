@@ -269,7 +269,7 @@ export function LocationBars({ data }: { data: LocationPoint[] }) {
               </div>
               <div className="flex items-center gap-2">
                 <div className="h-3 flex-1">
-                  <div className="h-3 rounded-r" style={{ width: `${Math.max(0.5, (d.outstanding / max) * 100)}%`, background: SERIES_1 }} />
+                  <div className="h-3 rounded-r transition-[width] duration-700 ease-out" style={{ width: `${Math.max(0.5, (d.outstanding / max) * 100)}%`, background: SERIES_1 }} />
                 </div>
                 <span className="w-24 text-right text-xs font-medium tabular-nums text-slate-900">{moneyCompact(d.outstanding)}</span>
               </div>
@@ -316,7 +316,7 @@ export function StateBars({ counts, active, onSelect }: { counts: Record<string,
             >
               <span className="w-28 shrink-0 text-xs text-slate-700">{STATE_LABEL[key]}</span>
               <span className="h-2.5 flex-1">
-                <span className="block h-2.5 rounded-r" style={{ width: n ? `${Math.max(2, (n / max) * 100)}%` : 0, background: STATUS[status] }} />
+                <span className="block h-2.5 rounded-r transition-[width] duration-700 ease-out" style={{ width: n ? `${Math.max(2, (n / max) * 100)}%` : 0, background: STATUS[status] }} />
               </span>
               <span className="w-8 text-right text-xs font-medium tabular-nums text-slate-900">{n}</span>
             </button>

@@ -26,10 +26,12 @@ export type UserRow = {
   team: { id: number; name: string } | null;
   department: { id: number; name: string } | null;
   reportingManager: { id: number; name: string } | null;
+  employee?: { id: number; employeeCode: string; fullName: string } | null;
   overrideCount: number;
 };
 
 type Option = { id: number; name: string };
+type EmployeeOption = { id: number; employeeCode: string; fullName: string };
 type RoleOption = Option & { code: string; grants: Grant[] };
 type TeamOption = Option & { grants: Grant[] };
 
@@ -44,6 +46,7 @@ const EMPTY_FORM = {
   teamId: "",
   departmentId: "",
   reportingManagerId: "",
+  employeeId: "",
 };
 
 const HEADERS = { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" };
@@ -64,6 +67,7 @@ export function UsersManager({
   teams,
   locations,
   departments,
+  employees = [],
   actor,
   initialEditId,
 }: {
@@ -72,6 +76,7 @@ export function UsersManager({
   teams: TeamOption[];
   locations: Option[];
   departments: Option[];
+  employees?: EmployeeOption[];
   actor: { id: number; roleCode: string; grants: Grant[] };
   /** Opens this user's edit window with Module Access expanded (from "Configure access"). */
   initialEditId?: number;
@@ -138,6 +143,7 @@ export function UsersManager({
       teamId: user.team ? String(user.team.id) : "",
       departmentId: user.department ? String(user.department.id) : "",
       reportingManagerId: user.reportingManager ? String(user.reportingManager.id) : "",
+      employeeId: user.employee ? String(user.employee.id) : "",
     });
     setAccessTouched(false);
     setAccessOpen(false);
@@ -215,6 +221,7 @@ export function UsersManager({
       teamId: form.teamId || null,
       departmentId: form.departmentId || null,
       reportingManagerId: form.reportingManagerId || null,
+      employeeId: form.employeeId ? Number(form.employeeId) : null,
     };
     if (!editing) {
       payload.password = form.password;
@@ -445,6 +452,16 @@ export function UsersManager({
                         {u.name}
                       </option>
                     ))}
+                </Select>
+              </Field>
+              <Field label="Linked employee" hint="Optional: links this login to an employee record (needed for Own records only).">
+                <Select value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })}>
+                  <option value="">Not linked</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.employeeCode} — {emp.fullName}
+                    </option>
+                  ))}
                 </Select>
               </Field>
               <Field label="Location" hint="A user with one location only sees that location's employees, reports and documents.">

@@ -24,4 +24,30 @@ if (!state.__bscLoanScanTimer && process.env.LOAN_ALERT_SCAN !== "off") {
   state.__bscLoanScanTimer.unref?.();
 }
 
+/**
+ * Email outbox worker: delivers queued mail and retries failures with
+ * back-off. Rows are claimed atomically, so several server instances can run
+ * it at once without sending a message twice. EMAIL_WORKER=off disables it.
+ */
+const EMAIL_INTERVAL_MS = Number(process.env.EMAIL_WORKER_INTERVAL_MS ?? 30_000);
+const mailState = globalThis as typeof globalThis & { __bscEmailTimer?: ReturnType<typeof setInterval>; __bscEmailBusy?: boolean };
+
+async function deliverEmail() {
+  if (mailState.__bscEmailBusy) return;
+  mailState.__bscEmailBusy = true;
+  try {
+    const { emailService } = await import("@bsc/backend/lib/email/email-service");
+    await emailService.processDue();
+  } catch (error) {
+    console.error("[email] outbox worker failed", error);
+  } finally {
+    mailState.__bscEmailBusy = false;
+  }
+}
+
+if (!mailState.__bscEmailTimer && process.env.EMAIL_WORKER !== "off") {
+  mailState.__bscEmailTimer = setInterval(() => void deliverEmail(), EMAIL_INTERVAL_MS);
+  mailState.__bscEmailTimer.unref?.();
+}
+
 export {};

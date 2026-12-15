@@ -198,6 +198,78 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-wave,
+  .animate-wave-slow,
+  .animate-bubble,
+  .animate-card-in {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes bsc-wave-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes bsc-wave-drift-rev {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bsc-bubble-rise {
+  0% {
+    transform: translate3d(0, 8px, 0) scale(0.8);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(0, -34px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes bsc-card-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-wave {
+  animation: bsc-wave-drift 7s linear infinite;
+  will-change: transform;
+}
+
+.animate-wave-slow {
+  animation: bsc-wave-drift-rev 11s linear infinite;
+  will-change: transform;
+}
+
+.animate-bubble {
+  animation: bsc-bubble-rise 4.5s ease-in infinite;
+  will-change: transform, opacity;
+}
+
+.animate-card-in {
+  animation: bsc-card-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Brand logo: navy lettering needs a light plate on dark surfaces. */
 html.dark .brand-logo {
   background-color: #ffffff;

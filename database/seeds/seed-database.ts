@@ -31,6 +31,9 @@ const ROLE_TEMPLATES: Record<string, { name: string; description: string; grants
       "pending_registrations:approve", "employee_directory:create", "employee_profile:delete", "employee_profile:manage",
       "employee_documents:approve", "employee_documents:delete", "employee_documents:manage", "qr_cards:manage",
       "pf_esi:edit", "bank_details:edit", "job_applications:approve", "departments:manage", "locations:manage", "teams:view",
+      "secure_documents:view", "secure_documents:upload", "secure_documents:create", "secure_documents:delete",
+      "secure_documents:download", "secure_documents:print", "master_import:view", "master_import:upload",
+      "master_import:approve", "email_center:view",
     ],
   },
   HR_EXECUTIVE: {
@@ -59,6 +62,41 @@ const ROLE_TEMPLATES: Record<string, { name: string; description: string; grants
     grants: v("dashboard", "activity", "employee_directory", "employee_profile", "teams", "notifications"),
   },
   EMPLOYEE: { name: "Employee", description: "Self-service portal only.", grants: v("self_service", "notifications") },
+  // Kept in step with migration 025, which adds these roles to existing databases.
+  GENERAL_MANAGER: {
+    name: "General Manager",
+    description: "Oversees every store: employees, loans, salary and statutory records (read and export).",
+    grants: [
+      ...v("dashboard", "analytics", "activity", "employee_directory", "employee_profile", "employee_documents", "loans", "loan_recovery", "salary_documentation", "pf_esi", "reports", "id_card_lifecycle", "secure_documents", "notifications"),
+      "employee_directory:export", "loans:export", "loan_recovery:export", "reports:export",
+    ],
+  },
+  STORE_MANAGER: {
+    name: "Store Manager",
+    description: "Employees, documents and loan recovery for the assigned store.",
+    grants: [
+      ...v("dashboard", "activity", "employee_directory", "employee_profile", "employee_documents", "loan_recovery", "qr_cards", "qr_scanner", "secure_documents", "notifications"),
+      "secure_documents:upload", "secure_documents:create",
+    ],
+  },
+  FLOOR_MANAGER: {
+    name: "Floor Manager",
+    description: "Employees of the assigned floor and sections; can share documents with them.",
+    grants: [
+      ...v("dashboard", "employee_directory", "employee_profile", "qr_scanner", "secure_documents", "notifications"),
+      "secure_documents:upload", "secure_documents:create",
+    ],
+  },
+  ACCOUNTS_MANAGER: {
+    name: "Accounts Manager",
+    description: "Salary, payslips, PF, ESI, bank details and loan recovery.",
+    grants: [
+      ...v("dashboard", "employee_directory", "employee_profile", "loans", "loan_recovery", "salary_documentation", "pf_esi", "bank_details", "reports", "secure_documents", "email_center", "notifications"),
+      "loans:create", "loans:edit", "loans:export", "loan_recovery:upload", "loan_recovery:edit", "loan_recovery:export",
+      "salary_documentation:upload", "salary_documentation:export", "pf_esi:edit", "bank_details:edit", "reports:export",
+      "secure_documents:upload", "secure_documents:create",
+    ],
+  },
 };
 
 const DEFAULT_TEAMS: { name: string; description: string; grants: string[] }[] = [

@@ -135,6 +135,41 @@ export const MODULES: ModuleDef[] = [
       manage: ["documents.manage_categories"],
     },
   },
+  {
+    key: "secure_documents",
+    label: "Secure Document Sharing",
+    group: "Employee Management",
+    description: "Payslips, PF/ESI, bank and HR documents shared privately with individual employees (view-only viewer, watermark, access logs)",
+    actions: {
+      view: ["secure_docs.view"],
+      upload: ["secure_docs.upload"],
+      create: ["secure_docs.share"],
+      delete: ["secure_docs.archive"],
+      download: ["secure_docs.download"],
+      print: ["secure_docs.print"],
+      // Open any document, revoke any share, read every access log.
+      manage: ["secure_docs.manage"],
+    },
+  },
+  {
+    key: "master_import",
+    label: "Employee Master Data Import",
+    group: "Employee Management",
+    description: "Excel import of employee, bank, PF, ESI and salary data with comparison, approval and rollback",
+    actions: {
+      view: ["master_import.view"],
+      upload: ["master_import.upload"],
+      approve: ["master_import.commit"],
+      manage: ["master_import.rollback"],
+    },
+  },
+  {
+    key: "email_center",
+    label: "Email Notifications",
+    group: "Administration",
+    description: "Email delivery history, failed-email retry and SMTP test",
+    actions: { view: ["email.view"], manage: ["email.manage"] },
+  },
   { key: "pf_esi", label: "PF & ESI", group: "Employee Management", description: "Statutory PF and ESI records", actions: { view: ["pf_esi.view"], edit: ["pf_esi.manage"] } },
   {
     key: "bank_details",

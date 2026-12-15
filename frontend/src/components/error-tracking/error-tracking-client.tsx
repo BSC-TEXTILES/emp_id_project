@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { AnimatedNumber } from "@/components/ui/animated-metrics";
 import { cn } from "@/lib/utils";
 
 type ErrorRow = {
@@ -242,12 +243,14 @@ export function ErrorTrackingClient({ canManage }: { canManage: boolean }) {
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div key={kpi.label} className={cn("rounded-xl border p-3.5 shadow-2xs", kpi.tone)}>
+            <div key={kpi.label} className={cn("animate-card-in rounded-xl border p-3.5 shadow-2xs transition hover:-translate-y-0.5 hover:shadow-sm", kpi.tone)}>
               <div className="flex items-center justify-between text-[11px] font-medium">
                 <span>{kpi.label}</span>
                 <Icon className="h-3.5 w-3.5" />
               </div>
-              <div className="mt-1.5 text-xl font-bold">{loading ? "—" : kpi.value}</div>
+              <div className="mt-1.5 text-xl font-bold">
+                {loading ? "—" : <AnimatedNumber value={kpi.value} />}
+              </div>
             </div>
           );
         })}

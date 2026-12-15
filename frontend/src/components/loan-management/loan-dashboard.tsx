@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LayoutGrid, List, Upload, Wallet } from "lucide-react";
 import { cn } from "@bsc/backend/lib/utils";
 import { Card, CardBody, CardHeader, EmptyState } from "@/components/ui/card";
+import { AnimatedBar, LiquidWaveCard } from "@/components/ui/animated-metrics";
 import { LocationBars, RecoveryChart, StateBars, type LocationPoint, type MonthlyPoint } from "./charts";
 import {
   buildQuery,
@@ -22,7 +23,6 @@ import {
   selectClass,
   shortDate,
   Skeleton,
-  Stat,
   StateBadge,
   TableSkeleton,
   useLoanData,
@@ -118,19 +118,47 @@ export function LoanDashboard({ canImport }: { canImport: boolean }) {
 
       {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
 
-      <section aria-label="Key figures" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="Key figures" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {k ? (
-          <>
-            <Stat label="Total outstanding" value={money(k.totalOutstanding)} hint={`${k.activeLoans} active loans · ${k.employeesWithLoans} employees`} />
-            <Stat label="Total recovered" value={money(k.totalRecovered)} hint={`Principal ${money(k.principalRecovered)} · Interest ${money(k.interestRecovered)}`} tone="green" />
-            <Stat
-              label="Due this month"
-              value={money(k.dueThisMonth)}
-              hint={collectionRate === null ? `${k.dueSoonLoans} due soon` : `${money(k.collectedThisMonth)} collected (${collectionRate}%)`}
-              tone="orange"
-            />
-            <Stat label="Overdue" value={money(k.overdueAmount)} hint={`${k.overdueLoans} loans overdue`} tone={k.overdueAmount > 0 ? "red" : undefined} />
-          </>
+          (() => {
+            const totalPortfolio = k.totalOutstanding + k.principalRecovered;
+            const outstandingPct = totalPortfolio > 0 ? (k.totalOutstanding / totalPortfolio) * 100 : 0;
+            const recoveredPct = totalPortfolio > 0 ? (k.principalRecovered / totalPortfolio) * 100 : 0;
+            const duePct = collectionRate ?? (k.dueThisMonth > 0 ? 100 : 0);
+            const overduePct = k.totalOutstanding > 0 ? (k.overdueAmount / k.totalOutstanding) * 100 : 0;
+            return (
+              <>
+                <LiquidWaveCard
+                  label="Total outstanding"
+                  amount={k.totalOutstanding / 100}
+                  percent={outstandingPct}
+                  hint={`${k.activeLoans} active loans · ${k.employeesWithLoans} employees`}
+                  tone="brand"
+                />
+                <LiquidWaveCard
+                  label="Total recovered"
+                  amount={k.totalRecovered / 100}
+                  percent={recoveredPct}
+                  hint={`Principal ${money(k.principalRecovered)} · Interest ${money(k.interestRecovered)}`}
+                  tone="emerald"
+                />
+                <LiquidWaveCard
+                  label="Due this month"
+                  amount={k.dueThisMonth / 100}
+                  percent={duePct}
+                  hint={collectionRate === null ? `${k.dueSoonLoans} due soon` : `${money(k.collectedThisMonth)} collected (${collectionRate}%)`}
+                  tone="amber"
+                />
+                <LiquidWaveCard
+                  label="Overdue"
+                  amount={k.overdueAmount / 100}
+                  percent={overduePct}
+                  hint={`${k.overdueLoans} loans overdue`}
+                  tone={k.overdueAmount > 0 ? "rose" : "emerald"}
+                />
+              </>
+            );
+          })()
         ) : (
           Array.from({ length: 4 }, (_, i) => (
             <div key={i} className="card space-y-2 px-4 py-3">
@@ -256,9 +284,7 @@ function EmployeeLoanCard({ s }: { s: Summary }) {
         <Item label="Closing" value={shortDate(s.expectedClosingDate)} />
       </dl>
       <div className="mt-3">
-        <div className="h-1.5 rounded-full bg-slate-100">
-          <div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
-        </div>
+        <AnimatedBar percent={pct} colorClass="bg-emerald-500" />
         <p className="mt-1 flex justify-between text-[11px] text-slate-500">
           <span>{pct}% principal recovered</span>
           {s.overdueDays > 0 ? <span className="font-medium text-red-700">{s.overdueDays} days overdue</span> : <span>Since {shortDate(s.loanStartDate)}</span>}

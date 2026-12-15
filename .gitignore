@@ -32,3 +32,4 @@ Thumbs.db
 # Local env copies may hold real secrets; only the template is tracked
 .env.*
 !.env.example
+.tmp-scripts/

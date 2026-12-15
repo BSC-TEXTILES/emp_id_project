@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { AnimatedNumber } from "@/components/ui/animated-metrics";
 import { Input, Select } from "@/components/ui/input";
 import { cn } from "@bsc/backend/lib/utils";
 import { auditedDownload, formatIst } from "@/lib/audit-client";
@@ -231,14 +232,16 @@ export function AuditDashboard({
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         {CARDS.map((c) => (
-          <div key={c.key} className="card flex items-start gap-3 p-3.5">
+          <div key={c.key} className="card animate-card-in flex items-start gap-3 p-3.5 transition hover:-translate-y-0.5 hover:shadow-sm">
             <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", c.tone)}>
               <c.icon className="h-4 w-4" aria-hidden />
             </span>
             <div className="min-w-0">
               <p className="truncate text-xs text-slate-500">{c.label}</p>
               {summary ? (
-                <p className="text-xl font-semibold tabular-nums text-slate-900">{Number(summary[c.key] ?? 0).toLocaleString("en-IN")}</p>
+                <p className="text-xl font-semibold text-slate-900">
+                  <AnimatedNumber value={Number(summary[c.key] ?? 0)} />
+                </p>
               ) : (
                 <div className="mt-1 h-6 w-14 animate-pulse rounded bg-slate-100" />
               )}

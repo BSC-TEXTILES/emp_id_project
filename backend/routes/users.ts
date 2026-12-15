@@ -5,6 +5,8 @@ import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from ".
 import { userCreateSchema } from "../lib/validation";
 import { writeAudit } from "../lib/audit";
 import { assertCanAssignRole, assertCanAssignTeam, assertCanDelegate, cleanGrants } from "../lib/access";
+import { employeeWhereFor } from "../lib/scope";
+import type { SessionUser } from "../lib/auth";
 
 export const USER_LIST_SELECT = {
   id: true,
@@ -19,6 +21,7 @@ export const USER_LIST_SELECT = {
   team: { select: { id: true, name: true } },
   department: { select: { id: true, name: true } },
   reportingManager: { select: { id: true, name: true } },
+  employee: { select: { id: true, employeeCode: true, fullName: true } },
   _count: { select: { moduleAccess: true } },
 } as const;
 
@@ -42,6 +45,20 @@ export function optionalId(value: unknown): number | null {
   return n;
 }
 
+export async function validateEmployeeLink(actor: SessionUser, employeeId: number, excludeUserId?: number): Promise<void> {
+  const emp = await db.employee.findFirst({ where: { id: employeeId, deletedAt: null }, select: { id: true } });
+  if (!emp) throw new HttpError(422, "Selected employee was not found");
+  if (actor.restricted) {
+    const visible = await db.employee.count({ where: { AND: [{ id: employeeId }, employeeWhereFor(actor)] } });
+    if (!visible) throw new HttpError(403, "You can only link employees you have access to");
+  }
+  const taken = await db.user.findFirst({
+    where: { employeeId, ...(excludeUserId ? { NOT: { id: excludeUserId } } : {}) },
+    select: { name: true },
+  });
+  if (taken) throw new HttpError(409, `That employee is already linked to the login of ${taken.name}`);
+}
+
 export const POST = handler(async (req: NextRequest) => {
   const actor = await requireApiUser("users.manage");
   const body = await parseJson(req);
@@ -49,6 +66,7 @@ export const POST = handler(async (req: NextRequest) => {
   const teamId = optionalId(body.teamId);
   const departmentId = optionalId(body.departmentId);
   const reportingManagerId = optionalId(body.reportingManagerId);
+  const employeeId = optionalId(body.employeeId);
   // Optional individual overrides chosen in the Add User window.
   const grants = body.grants === undefined ? [] : cleanGrants(body.grants);
   const denies = body.denies === undefined ? [] : cleanGrants(body.denies);
@@ -65,6 +83,7 @@ export const POST = handler(async (req: NextRequest) => {
     }
   }
   if (teamId) await assertCanAssignTeam(actor, teamId);
+  if (employeeId) await validateEmployeeLink(actor, employeeId);
   if (actor.roleCode !== "SUPER_ADMIN") assertCanDelegate(actor.grants, grants);
 
   const passwordHash = await hash(data.password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
@@ -80,6 +99,7 @@ export const POST = handler(async (req: NextRequest) => {
       teamId,
       departmentId,
       reportingManagerId,
+      employeeId,
       createdById: actor.id,
       moduleAccess: {
         create: [

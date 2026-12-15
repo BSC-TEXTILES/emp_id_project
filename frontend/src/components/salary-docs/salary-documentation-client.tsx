@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { AnimatedNumber, ProgressRing } from "@/components/ui/animated-metrics";
 import { cn } from "@/lib/utils";
 import { SalaryFoldersPanel } from "./salary-folders-panel";
 
@@ -611,12 +612,24 @@ export function SalaryDocumentationClient({
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div key={kpi.label} className={cn("rounded-xl border p-4 shadow-xs", kpi.tone)}>
+            <div key={kpi.label} className={cn("animate-card-in rounded-xl border p-4 shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm", kpi.tone)}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium">{kpi.label}</span>
                 <Icon className="h-4 w-4 opacity-70" />
               </div>
-              <div className="mt-2 text-2xl font-bold">{loading ? "—" : kpi.value}</div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <div className="text-2xl font-bold">
+                  {loading ? "—" : <AnimatedNumber value={kpi.value} />}
+                </div>
+                {!loading && kpi.label === "Complete Documentation" && summary.totalEmployees > 0 ? (
+                  <ProgressRing
+                    percent={(summary.completeDocumentation / summary.totalEmployees) * 100}
+                    size={40}
+                    strokeWidth={4}
+                    color="var(--chart-good)"
+                  />
+                ) : null}
+              </div>
             </div>
           );
         })}

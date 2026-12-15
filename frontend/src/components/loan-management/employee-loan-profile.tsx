@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Plus, RotateCcw, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader, EmptyState } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AnimatedNumber, LiquidWaveCard } from "@/components/ui/animated-metrics";
 import {
   apiSend,
   EmployeeAvatar,
@@ -130,10 +131,10 @@ export function EmployeeLoanProfile({ employeeId, canRecord, canReverse }: { emp
             <p className="text-sm text-slate-500">{[e.locationName, e.departmentName, e.designationName].filter(Boolean).join(" · ") || "—"}</p>
           </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
-            <Fig label="Total loans" value={money(sum((p) => p.principal))} />
-            <Fig label="Recovered" value={money(sum((p) => p.totalRecovered))} />
-            <Fig label="Remaining" value={money(active.reduce((s, l) => s + Math.max(0, l.position?.balance ?? 0), 0))} strong />
-            <Fig label="Overdue" value={money(active.reduce((s, l) => s + (l.position?.overdueAmount ?? 0), 0))} red />
+            <Fig label="Total loans" value={<AnimatedNumber value={sum((p) => p.principal)} currency />} />
+            <Fig label="Recovered" value={<AnimatedNumber value={sum((p) => p.totalRecovered)} currency />} />
+            <Fig label="Remaining" value={<AnimatedNumber value={active.reduce((s, l) => s + Math.max(0, l.position?.balance ?? 0), 0)} currency />} strong />
+            <Fig label="Overdue" value={<AnimatedNumber value={active.reduce((s, l) => s + (l.position?.overdueAmount ?? 0), 0)} currency />} red />
           </dl>
         </CardBody>
       </Card>
@@ -161,7 +162,7 @@ export function EmployeeLoanProfile({ employeeId, canRecord, canReverse }: { emp
   );
 }
 
-function Fig({ label, value, strong, red }: { label: string; value: string; strong?: boolean; red?: boolean }) {
+function Fig({ label, value, strong, red }: { label: string; value: ReactNode; strong?: boolean; red?: boolean }) {
   return (
     <div>
       <dt className="text-xs text-slate-500">{label}</dt>
@@ -173,6 +174,11 @@ function Fig({ label, value, strong, red }: { label: string; value: string; stro
 function LoanPanel({ loan, canRecord, canReverse, onRecord, onReverse }: { loan: Loan; canRecord: boolean; canReverse: boolean; onRecord: () => void; onReverse: (r: RecordRow) => void }) {
   const p = loan.position;
   const live = loan.status === "ACTIVE" || loan.status === "CLOSED";
+  const totalPayable = p ? (p.totalPayable > 0 ? p.totalPayable : loan.principal) : loan.principal;
+  const recoveredPct = p && totalPayable > 0 ? Math.min(100, Math.round((p.totalRecovered / totalPayable) * 100)) : 0;
+  const remainingAmt = p ? Math.max(0, p.balance) : 0;
+  const remainingPct = p && totalPayable > 0 ? Math.min(100, Math.round((remainingAmt / totalPayable) * 100)) : 0;
+  const overduePct = p && totalPayable > 0 ? Math.min(100, Math.round((p.overdueAmount / totalPayable) * 100)) : 0;
   return (
     <Card className={cn("border-l-4", RAIL[loan.colour])}>
       <CardHeader
@@ -193,7 +199,34 @@ function LoanPanel({ loan, canRecord, canReverse, onRecord, onReverse }: { loan:
       />
       <CardBody className="space-y-5">
         {p ? (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <LiquidWaveCard
+                label="Recovered"
+                amount={p.totalRecovered}
+                currency
+                percent={recoveredPct}
+                tone="emerald"
+                hint={`${recoveredPct}% of ${money(totalPayable)}`}
+              />
+              <LiquidWaveCard
+                label="Remaining balance"
+                amount={remainingAmt}
+                currency
+                percent={remainingPct}
+                tone="brand"
+                hint={`${p.installmentsPaid} of ${p.totalInstallments} EMIs paid`}
+              />
+              <LiquidWaveCard
+                label={p.overdueAmount > 0 ? "Overdue" : "Monthly EMI"}
+                amount={p.overdueAmount > 0 ? p.overdueAmount : p.emi}
+                currency
+                percent={p.overdueAmount > 0 ? overduePct : 100}
+                tone={p.overdueAmount > 0 ? "rose" : "amber"}
+                hint={p.overdueAmount > 0 ? `${p.overdueDays} days overdue` : p.nextDueDate ? `Next: ${shortDate(p.nextDueDate)}` : "Current"}
+              />
+            </div>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
             <Fig label="Loan amount" value={money(loan.principal)} />
             <Fig label="Interest / charges" value={money(p.totalInterest)} />
             <Fig label="Principal recovered" value={money(p.principalRecovered)} />
@@ -209,6 +242,7 @@ function LoanPanel({ loan, canRecord, canReverse, onRecord, onReverse }: { loan:
             {p.advanceAmount > 0 ? <Fig label="Advance paid" value={money(p.advanceAmount)} /> : null}
             <Fig label="Last recovery" value={shortDate(loan.lastRecoveryDate)} />
           </dl>
+          </>
         ) : null}
 
         <Tabs defaultValue="months">

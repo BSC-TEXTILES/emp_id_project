@@ -5,6 +5,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  FileLock2,
+  Share2,
+  FileInput,
+  Mail,
   ClipboardList,
   FileSpreadsheet,
   FolderOpen,
@@ -87,6 +91,9 @@ const NAV: NavItem[] = [
   { labelKey: "nav.lifecycle", href: "/dashboard/lifecycle", icon: Workflow, permission: "lifecycle.view", group: "idcard" },
   { labelKey: "nav.myCardStatus", href: "/dashboard/lifecycle/me", icon: Workflow, permission: "employee.self_service", group: "idcard" },
   { labelKey: "nav.documents", href: "/dashboard/documents", icon: FolderOpen, permission: "documents.view" },
+  { labelKey: "nav.secureDocuments", href: "/dashboard/secure-documents", icon: Share2, permission: "secure_docs.view" },
+  { labelKey: "nav.myDocuments", href: "/dashboard/my-documents", icon: FileLock2 },
+  { labelKey: "nav.masterImport", href: "/dashboard/master-import", icon: FileInput, permission: "master_import.view" },
   { labelKey: "nav.pfEsi", href: "/dashboard/pf-esi", icon: FileText, permission: "pf_esi.view" },
   { labelKey: "nav.bankDetails", href: "/dashboard/bank-details", icon: Landmark, permission: "bank.view" },
   { labelKey: "nav.salaryDocumentation", href: "/dashboard/salary-documentation", icon: Receipt, permission: "salary_docs.view", alternatePermission: "employee.self_service" },
@@ -104,6 +111,7 @@ const NAV: NavItem[] = [
   { labelKey: "nav.auditTrail", href: "/dashboard/audit", icon: ShieldCheck, permission: "audit_trail.view", group: "admin" },
   { labelKey: "nav.audit", href: "/dashboard/audit-logs", icon: History, permission: "audit.view", group: "admin" },
   { labelKey: "nav.errorTracking", href: "/dashboard/error-tracking", icon: Bug, permission: "error_tracking.view", group: "admin" },
+  { labelKey: "nav.emailCenter", href: "/dashboard/email", icon: Mail, permission: "email.view", group: "admin" },
   { labelKey: "nav.settings", href: "/dashboard/settings", icon: Settings, permission: "settings.manage", group: "admin" },
 ];
 

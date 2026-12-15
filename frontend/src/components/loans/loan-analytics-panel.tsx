@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { AnimatedBar, AnimatedNumber, LiquidWaveCard, type LiquidTone } from "@/components/ui/animated-metrics";
 import {
   Banknote,
   Users,
@@ -274,6 +275,43 @@ export function LoanAnalyticsPanel({
             const value = data.totals[key] ?? 0;
             const isActive = Boolean(filter) && filter === activeStatus;
             const clickable = Boolean(filter && onFilterStatus);
+            if (isCurrency) {
+              const base = data.totals.totalDisbursed || value || 1;
+              const pct =
+                key === "totalDisbursed"
+                  ? value > 0
+                    ? 100
+                    : 0
+                  : key === "monthlyRecovery"
+                    ? data.totals.totalRepaid > 0
+                      ? (value / data.totals.totalRepaid) * 100
+                      : 0
+                    : (value / base) * 100;
+              const tone: LiquidTone =
+                key === "totalRepaid" || key === "principalRecovered"
+                  ? "emerald"
+                  : key === "interestRecovered"
+                    ? "indigo"
+                    : key === "outstanding"
+                      ? "amber"
+                      : "brand";
+              return (
+                <LiquidWaveCard
+                  key={key}
+                  label={label}
+                  amount={value / 100}
+                  percent={pct}
+                  tone={tone}
+                  active={isActive}
+                  onClick={clickable ? () => filter && onFilterStatus?.(isActive ? "" : filter) : undefined}
+                  icon={
+                    <span className={`inline-flex shrink-0 rounded-lg border p-1 ${color}`}>
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                  }
+                />
+              );
+            }
             return (
               <button
                 key={key}
@@ -281,7 +319,7 @@ export function LoanAnalyticsPanel({
                 disabled={!clickable}
                 onClick={() => filter && onFilterStatus?.(isActive ? "" : filter)}
                 title={clickable ? `Show ${label.toLowerCase()} in the loan register` : undefined}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border bg-white p-4 text-left shadow-sm transition ${
+                className={`animate-card-in group relative flex flex-col justify-between overflow-hidden rounded-xl border bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 ${
                   isActive ? "border-brand-500 ring-2 ring-brand-500/30" : "hover:shadow-md"
                 } ${clickable ? "cursor-pointer" : "cursor-default"}`}
               >
@@ -292,7 +330,7 @@ export function LoanAnalyticsPanel({
                   </span>
                 </div>
                 <p className="mt-2 text-lg font-bold tracking-tight text-slate-900">
-                  {isCurrency ? money(value) : value.toLocaleString("en-IN")}
+                  <AnimatedNumber value={value} />
                 </p>
               </button>
             );
@@ -353,11 +391,8 @@ export function LoanAnalyticsPanel({
                             <span>Disb</span>
                             <span>{money(m.disbursed)}</span>
                           </div>
-                          <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className="h-full rounded-full bg-blue-600 transition-all"
-                              style={{ width: `${Math.min(100, (m.disbursed / maxMonthValue) * 100)}%` }}
-                            />
+                          <div className="mt-0.5">
+                            <AnimatedBar percent={(m.disbursed / maxMonthValue) * 100} colorClass="bg-blue-600" />
                           </div>
                         </div>
                         <div>
@@ -365,11 +400,8 @@ export function LoanAnalyticsPanel({
                             <span>Rec</span>
                             <span>{money(m.recovered)}</span>
                           </div>
-                          <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className="h-full rounded-full bg-emerald-600 transition-all"
-                              style={{ width: `${Math.min(100, (m.recovered / maxMonthValue) * 100)}%` }}
-                            />
+                          <div className="mt-0.5">
+                            <AnimatedBar percent={(m.recovered / maxMonthValue) * 100} colorClass="bg-emerald-600" />
                           </div>
                         </div>
                       </div>

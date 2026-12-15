@@ -11,7 +11,7 @@ import {
   assertCanManageUser,
   assertNotLastSuperAdmin,
 } from "../../lib/access";
-import { optionalId } from "../users";
+import { optionalId, validateEmployeeLink } from "../users";
 
 async function loadTarget(id: string) {
   const userId = Number(id);
@@ -52,6 +52,8 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   if (teamId && teamId !== target.teamId) await assertCanAssignTeam(actor, teamId);
   const reportingManagerId = has("reportingManagerId") ? optionalId(body.reportingManagerId) : undefined;
   if (reportingManagerId === target.id) throw new HttpError(422, "A user cannot report to themselves");
+  const employeeId = has("employeeId") ? optionalId(body.employeeId) : undefined;
+  if (employeeId && employeeId !== target.employeeId) await validateEmployeeLink(actor, employeeId, target.id);
 
   await db.user.update({
     where: { id: target.id },
@@ -65,6 +67,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       teamId,
       departmentId: has("departmentId") ? optionalId(body.departmentId) : undefined,
       reportingManagerId,
+      employeeId,
     },
   });
 

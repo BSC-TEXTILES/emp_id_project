@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { db } from "@bsc/backend/lib/db";
+import { employeeWhereFor } from "@bsc/backend/lib/scope";
 import { UsersManager } from "@/components/users/users-manager";
 import type { ModuleAccessRow } from "@/types/db-rows";
 
@@ -10,7 +11,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const { edit } = await searchParams;
   const user = await requirePageUser("users.manage");
 
-  const [users, roles, teams, locations, departments] = await Promise.all([
+  const [users, roles, teams, locations, departments, employees] = await Promise.all([
     db.user.findMany({
       orderBy: { name: "asc" },
       select: {
@@ -25,6 +26,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         team: { select: { id: true, name: true } },
         department: { select: { id: true, name: true } },
         reportingManager: { select: { id: true, name: true } },
+        employee: { select: { id: true, employeeCode: true, fullName: true } },
         _count: { select: { moduleAccess: true } },
       },
     }),
@@ -32,6 +34,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     db.team.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, moduleAccess: { select: { grant: true } } } }),
     db.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.employee.findMany({
+      where: { deletedAt: null, ...employeeWhereFor(user) },
+      orderBy: { fullName: "asc" },
+      select: { id: true, employeeCode: true, fullName: true },
+    }),
   ]);
 
   return (
@@ -64,6 +71,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         teams={teams.map(({ moduleAccess, ...t }) => ({ ...t, grants: moduleAccess.map((m: ModuleAccessRow) => m.grant) }))}
         locations={locations}
         departments={departments}
+        employees={employees}
         actor={{ id: user.id, roleCode: user.roleCode, grants: user.grants }}
         initialEditId={typeof edit === "string" ? Number(edit) : undefined}
       />

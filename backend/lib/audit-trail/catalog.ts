@@ -151,6 +151,18 @@ export const EVENT_TYPES: Record<string, EventDef> = {
   DOCUMENT_DOWNLOADED: { category: "DOCUMENT", label: "Document downloaded" },
   DOCUMENT_DELETED: { category: "DOCUMENT", label: "Document deleted", sensitive: true },
   DOCUMENT_VERIFICATION: { category: "DOCUMENT", label: "Document verified" },
+  SECURE_DOCUMENT_UPLOADED: { category: "DOCUMENT", label: "Secure document uploaded" },
+  SECURE_DOCUMENT_SHARED: { category: "DOCUMENT", label: "Document shared with employee", sensitive: true },
+  SECURE_DOCUMENT_VIEWED: { category: "DOCUMENT", label: "Secure document opened" },
+  SECURE_DOCUMENT_DOWNLOADED: { category: "DOCUMENT", label: "Secure document downloaded", sensitive: true },
+  SECURE_DOCUMENT_SHARE_REVOKED: { category: "DOCUMENT", label: "Document access revoked", sensitive: true },
+  SECURE_DOCUMENT_SHARE_UPDATED: { category: "DOCUMENT", label: "Document access changed", sensitive: true },
+  SECURE_DOCUMENT_ARCHIVED: { category: "DOCUMENT", label: "Secure document archived", sensitive: true },
+  SECURE_DOCUMENT_ACCESS_DENIED: { category: "SECURITY", label: "Unauthorised document access attempt", sensitive: true },
+  MASTER_IMPORT_PREVIEWED: { category: "IMPORT", label: "Master data import uploaded for review" },
+  MASTER_IMPORT_COMMITTED: { category: "IMPORT", label: "Master data import committed", sensitive: true },
+  MASTER_IMPORT_ROLLED_BACK: { category: "IMPORT", label: "Master data import rolled back", sensitive: true },
+  EMAIL_RETRIED: { category: "ADMIN", label: "Email retry requested" },
 
   // Exports / imports / reports
   EXPORT_INITIATED: { category: "EXPORT", label: "Export initiated" },
