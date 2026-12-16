@@ -1,6 +1,6 @@
 import { assertCanManageUser } from "../../../lib/access";
 import { NextRequest } from "next/server";
-import { hash } from "@node-rs/argon2";
+import { hashPassword as hash } from "../../../lib/security/password";
 import { db } from "../../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../../lib/http";
 import { passwordResetSchema } from "../../../lib/validation";

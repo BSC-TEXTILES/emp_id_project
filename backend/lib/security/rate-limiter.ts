@@ -174,8 +174,16 @@ export async function adaptiveRateLimiter(request: NextRequest): Promise<NextRes
   // Determine which config to use based on route
   let config: RateLimitConfig | null = null;
 
-  if (pathname.startsWith("/api/auth/")) {
+  if (
+    pathname === "/api/auth/login" ||
+    pathname === "/api/auth/employee-login" ||
+    pathname === "/api/auth/change-password" ||
+    pathname === "/api/auth/forgot-password" ||
+    pathname === "/api/auth/reset-password"
+  ) {
     config = RATE_LIMIT_CONFIGS.auth;
+  } else if (pathname.startsWith("/api/auth/")) {
+    config = RATE_LIMIT_CONFIGS.standard;
   } else if (pathname.includes("/photo") && request.method === "POST") {
     config = RATE_LIMIT_CONFIGS.upload;
   } else if ((pathname.includes("/export") || pathname.includes("/reports")) && !isLoanReportView(request)) {

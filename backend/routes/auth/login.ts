@@ -1,7 +1,7 @@
 import { getEffectiveAccess } from "../../lib/access";
 import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
-import { verify } from "@node-rs/argon2";
+import { verifyPassword as verify } from "../../lib/security/password";
 import { db } from "../../lib/db";
 import { loginSchema } from "../../lib/validation";
 import { HttpError, clientIp, handler, json } from "../../lib/http";

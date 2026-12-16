@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { randomBytes } from "node:crypto";
 import { MysqlClient } from "../../backend/database/mysql-client";
-import { hash } from "@node-rs/argon2";
+import { hashPassword as hash } from "../../backend/lib/security/password";
 import { seedTextileCatalog } from "./catalog-data";
 import { kn } from "../../backend/lib/i18n/dictionary";
 import { ALL_GRANTS, permissionKeysToGrants } from "../../backend/lib/modules";

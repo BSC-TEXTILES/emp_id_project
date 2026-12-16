@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { verify } from "@node-rs/argon2";
+import { verifyPassword as verify } from "@bsc/backend/lib/security/password";
 import { BadgeCheck, FileText, QrCode, ShieldCheck } from "lucide-react";
 import { getSessionUser } from "@bsc/backend/lib/auth";
 import { landingPathFor } from "@bsc/backend/lib/landing";
