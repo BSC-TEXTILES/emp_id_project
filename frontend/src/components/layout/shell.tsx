@@ -248,118 +248,118 @@ export function Shell({
   const renderSidebar = (isMobile = false) => {
     const isCollapsed = !isMobile && collapsed;
     return (
-    <div className="flex h-full flex-col">
-      <div className={cn("flex h-16 items-center border-b border-slate-200", isCollapsed ? "justify-center px-2" : "gap-2.5 px-4")}>
-        <BrandLogo className="h-9 shrink-0" priority />
-        {!isCollapsed ? (
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900">{companyName}</p>
-            <p className="text-[11px] uppercase tracking-wide text-slate-400">HRMS</p>
-          </div>
-        ) : null}
-        {!isMobile ? (
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 lg:inline-flex"
-          >
-            {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          </button>
-        ) : null}
-        <button
-          className="ml-auto rounded p-1 text-slate-400 hover:bg-slate-100 lg:hidden"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Close navigation"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      <SidebarSearch
-        collapsed={isCollapsed}
-        navItems={items.map((item) => ({ href: item.href, label: t(item.labelKey), icon: item.icon }))}
-        onExpandRequest={() => {
-          setCollapsed(false);
-          try {
-            localStorage.setItem("bsc_sidebar_collapsed", "false");
-          } catch {
-            // ignore
-          }
-        }}
-        onNavigate={() => setMobileOpen(false)}
-      />
-
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
-        {items.map((item) => {
-          if (item.group) {
-            const g = item.group;
-            const gItems = items.filter((entry) => entry.group === g);
-            if (item !== gItems[0]) return null;
-            const gActive = gItems.some((entry) => isActive(entry.href));
-            const open = groupOpen[g] || gActive || isCollapsed;
-            const meta = GROUP_META[g];
-            const GroupIcon = meta.icon;
-            return (
-              <div key={`group-${g}`} className="py-0.5">
-                {!isCollapsed ? (
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(g)}
-                    aria-expanded={open}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
-                      gActive ? "text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
-                    )}
-                  >
-                    <GroupIcon className={cn("h-[18px] w-[18px] shrink-0", gActive ? "text-brand-700" : "text-slate-400")} />
-                    <span className="flex-1 truncate">{meta.label}</span>
-                    <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open ? "rotate-0" : "-rotate-90")} />
-                  </button>
-                ) : (
-                  <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden />
-                )}
-                {open ? (
-                  <div className={cn("space-y-0.5", !isCollapsed && "ml-4 border-l border-slate-200 pl-2")}>
-                    {gItems.map((gItem) => renderLink(gItem, isCollapsed))}
-                  </div>
-                ) : null}
-                {isCollapsed ? <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden /> : null}
-              </div>
-            );
-          }
-          return renderLink(item, isCollapsed);
-        })}
-      </nav>
-      <div className="border-t border-slate-200 px-3 py-3 space-y-2.5">
-        {!isCollapsed ? (
-          <>
-            {user.permissions.includes("error_tracking.view") || user.permissions.includes("settings.manage") ? (
-              <Link
-                href={user.permissions.includes("error_tracking.view") ? "/dashboard/error-tracking" : "/dashboard/settings"}
-                onClick={() => setMobileOpen(false)}
-                className="vision-hero block rounded-xl p-3 text-raw-white transition hover:brightness-110"
-              >
-                <p className="text-xs font-bold">System Health &amp; Settings</p>
-                <p className="mt-0.5 text-[11px] text-brand-100">Monitor live diagnostics &amp; configuration</p>
-              </Link>
-            ) : null}
-            <div>
-              <p className="px-2 text-[11px] uppercase tracking-wide text-slate-400">{user.roleName}</p>
-              <p className="truncate px-2 text-sm font-medium text-slate-700">{user.name}</p>
+      <div className="flex h-full flex-col">
+        <div className={cn("flex h-16 items-center border-b border-slate-200", isCollapsed ? "justify-center px-2" : "gap-2.5 px-4")}>
+          <BrandLogo className="h-9 shrink-0" priority />
+          {!isCollapsed ? (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-slate-900">{companyName}</p>
+              <p className="text-[11px] uppercase tracking-wide text-slate-400">HRMS</p>
             </div>
-          </>
-        ) : (
-          <div
-            title={`${user.name} (${user.roleName})`}
-            className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800"
+          ) : null}
+          {!isMobile ? (
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="hidden rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 lg:inline-flex"
+            >
+              {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            </button>
+          ) : null}
+          <button
+            className="ml-auto rounded p-1 text-slate-400 hover:bg-slate-100 lg:hidden"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation"
           >
-            {user.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
-          </div>
-        )}
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <SidebarSearch
+          collapsed={isCollapsed}
+          navItems={items.map((item) => ({ href: item.href, label: t(item.labelKey), icon: item.icon }))}
+          onExpandRequest={() => {
+            setCollapsed(false);
+            try {
+              localStorage.setItem("bsc_sidebar_collapsed", "false");
+            } catch {
+              // ignore
+            }
+          }}
+          onNavigate={() => setMobileOpen(false)}
+        />
+
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+          {items.map((item) => {
+            if (item.group) {
+              const g = item.group;
+              const gItems = items.filter((entry) => entry.group === g);
+              if (item !== gItems[0]) return null;
+              const gActive = gItems.some((entry) => isActive(entry.href));
+              const open = groupOpen[g] || gActive || isCollapsed;
+              const meta = GROUP_META[g];
+              const GroupIcon = meta.icon;
+              return (
+                <div key={`group-${g}`} className="py-0.5">
+                  {!isCollapsed ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(g)}
+                      aria-expanded={open}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
+                        gActive ? "text-brand-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                      )}
+                    >
+                      <GroupIcon className={cn("h-[18px] w-[18px] shrink-0", gActive ? "text-brand-700" : "text-slate-400")} />
+                      <span className="flex-1 truncate">{meta.label}</span>
+                      <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", open ? "rotate-0" : "-rotate-90")} />
+                    </button>
+                  ) : (
+                    <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden />
+                  )}
+                  {open ? (
+                    <div className={cn("space-y-0.5", !isCollapsed && "ml-3 border-l border-slate-200 pl-2")}>
+                      {gItems.map((gItem) => renderLink(gItem, isCollapsed))}
+                    </div>
+                  ) : null}
+                  {isCollapsed ? <div className="mx-auto my-1 h-px w-8 bg-slate-200" aria-hidden /> : null}
+                </div>
+              );
+            }
+            return renderLink(item, isCollapsed);
+          })}
+        </nav>
+        <div className="border-t border-slate-200 px-3 py-3 space-y-2.5">
+          {!isCollapsed ? (
+            <>
+              {user.permissions.includes("error_tracking.view") || user.permissions.includes("settings.manage") ? (
+                <Link
+                  href={user.permissions.includes("error_tracking.view") ? "/dashboard/error-tracking" : "/dashboard/settings"}
+                  onClick={() => setMobileOpen(false)}
+                  className="vision-hero block rounded-xl p-3 text-raw-white transition hover:brightness-110"
+                >
+                  <p className="text-xs font-bold">System Health &amp; Settings</p>
+                  <p className="mt-0.5 text-[11px] text-brand-100">Monitor live diagnostics &amp; configuration</p>
+                </Link>
+              ) : null}
+              <div>
+                <p className="px-2 text-[11px] uppercase tracking-wide text-slate-400">{user.roleName}</p>
+                <p className="truncate px-2 text-sm font-medium text-slate-700">{user.name}</p>
+              </div>
+            </>
+          ) : (
+            <div
+              title={`${user.name} (${user.roleName})`}
+              className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800"
+            >
+              {user.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
     );
   };
 
@@ -368,7 +368,7 @@ export function Shell({
 
   return (
     <div className="min-h-screen bg-canvas">
-      <aside className={cn("vision-sidebar fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 bg-white transition-all duration-200 lg:block", collapsed ? "w-[72px]" : "w-64")}>
+      <aside className={cn("vision-sidebar fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 bg-white transition-all duration-200 lg:block", collapsed ? "w-[72px]" : "w-[268px]")}>
         {renderSidebar(false)}
       </aside>
 
@@ -379,7 +379,7 @@ export function Shell({
         </div>
       ) : null}
 
-      <div className={cn("min-w-0 transition-all duration-200", collapsed ? "lg:pl-[72px]" : "lg:pl-64")}>
+      <div className={cn("min-w-0 transition-all duration-200", collapsed ? "lg:pl-[72px]" : "lg:pl-[268px]")}>
         <header className="vision-topbar sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-5 lg:px-6">
           <button
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"

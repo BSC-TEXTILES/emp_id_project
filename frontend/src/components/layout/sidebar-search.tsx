@@ -55,6 +55,7 @@ export function SidebarSearch({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [employees, setEmployees] = useState<EmployeeHit[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -69,26 +70,40 @@ export function SidebarSearch({
   useEffect(() => {
     if (!trimmed) {
       setEmployees([]);
+      setSearchError(null);
       setLoading(false);
       return;
     }
     const ctrl = new AbortController();
     setLoading(true);
+    setSearchError(null);
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
           signal: ctrl.signal,
+          headers: { "x-requested-with": "bsc-hrms" },
+          cache: "no-store",
         });
         if (!res.ok) {
-          setEmployees([]);
+          if (!ctrl.signal.aborted) {
+            setEmployees([]);
+            setSearchError(res.status === 429 ? "Too many searches. Please wait a moment." : "Could not load search results.");
+          }
           return;
         }
         const data = await res.json();
-        setEmployees(Array.isArray(data.employees) ? data.employees : []);
+        if (!ctrl.signal.aborted) {
+          setEmployees(Array.isArray(data.employees) ? data.employees : []);
+          setSearchError(null);
+        }
       } catch {
-        // aborted or network error
+        if (!ctrl.signal.aborted) {
+          setSearchError("Search connection failed.");
+        }
       } finally {
-        setLoading(false);
+        if (!ctrl.signal.aborted) {
+          setLoading(false);
+        }
       }
     }, 200);
     return () => {
@@ -196,9 +211,11 @@ export function SidebarSearch({
       {open && trimmed ? (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute left-3 right-3 top-full z-40 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+          <div className="absolute left-3 right-3 top-full z-40 mt-1.5 max-h-80 min-w-[280px] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
             {loading && combined.length === 0 ? (
               <p className="px-2.5 py-3 text-center text-xs text-slate-400">Searching...</p>
+            ) : searchError && combined.length === 0 ? (
+              <p className="px-2.5 py-3 text-center text-xs text-red-600">{searchError}</p>
             ) : combined.length === 0 ? (
               <p className="px-2.5 py-3 text-center text-xs text-slate-500">
                 No matching employees or modules found.

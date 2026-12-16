@@ -46,18 +46,20 @@ export const GET = handler(async (req: NextRequest) => {
       entity: "search",
       metadata: { query: q.slice(0, 120), filters: filterValues },
       idempotencyKey: `search:${user.id}:${Math.floor(Date.now() / 60_000)}:${createHash("sha1").update(key).digest("hex")}`,
-    });
+    }).catch(() => undefined);
   }
 
   if (q) {
-    where.OR = [
-      ...employeeSearchOr(q, access),
-      { department: { name: { contains: q } } },
-      { section: { name: { contains: q } } },
-      { designation: { name: { contains: q } } },
-      { location: { name: { contains: q } } },
-      { user: { team: { name: { contains: q } } } },
-    ];
+    narrow(where, {
+      OR: [
+        ...employeeSearchOr(q, access),
+        { department: { name: { contains: q } } },
+        { section: { name: { contains: q } } },
+        { designation: { name: { contains: q } } },
+        { location: { name: { contains: q } } },
+        { user: { team: { name: { contains: q } } } },
+      ],
+    });
   } else if (!locationId && !departmentId && !sectionId && !teamId && !statusCode) {
     return json({ employees: [] });
   }
