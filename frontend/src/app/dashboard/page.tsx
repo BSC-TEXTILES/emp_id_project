@@ -439,7 +439,7 @@ export default async function DashboardPage({
               {can(user, "registrations.create") ? (
                 <Link
                   href="/dashboard/registrations/new"
-                  className="inline-flex items-center gap-2 rounded-xl bg-raw-white px-4 py-2 text-xs font-bold text-brand-900 shadow transition hover:bg-brand-50"
+                  className="theme-light inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-brand-900 shadow transition hover:bg-brand-50"
                 >
                   <UserPlus className="h-4 w-4 text-brand-700" /> Register Employee
                 </Link>
@@ -496,13 +496,13 @@ export default async function DashboardPage({
                   <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
                     <p className="text-[11px] text-slate-500">Recovered</p>
                     <p className="text-base font-bold text-slate-900">
-                      <AnimatedNumber value={loanTotals.recovered} currency />
+                      <AnimatedNumber value={loanTotals.recovered / 100} currency />
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
                     <p className="text-[11px] text-slate-500">Outstanding</p>
                     <p className="text-base font-bold text-slate-900">
-                      <AnimatedNumber value={loanTotals.balance} currency />
+                      <AnimatedNumber value={loanTotals.balance / 100} currency />
                     </p>
                   </div>
                 </div>
@@ -547,7 +547,7 @@ export default async function DashboardPage({
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <LiquidWaveCard
             label="Total Loan Principal"
-            amount={loanTotals.principal}
+            amount={loanTotals.principal / 100}
             currency
             percent={100}
             tone="brand"
@@ -555,7 +555,7 @@ export default async function DashboardPage({
           />
           <LiquidWaveCard
             label="Loan Recovered"
-            amount={loanTotals.recovered}
+            amount={loanTotals.recovered / 100}
             currency
             percent={loanRecoveredPct}
             tone="emerald"
@@ -563,7 +563,7 @@ export default async function DashboardPage({
           />
           <LiquidWaveCard
             label="Pending Loan Balance"
-            amount={loanTotals.balance}
+            amount={loanTotals.balance / 100}
             currency
             percent={loanBalancePct}
             tone="indigo"
@@ -571,7 +571,7 @@ export default async function DashboardPage({
           />
           <LiquidWaveCard
             label="Overdue Amount"
-            amount={loanTotals.overdue}
+            amount={loanTotals.overdue / 100}
             currency
             percent={loanOverduePct}
             tone="rose"

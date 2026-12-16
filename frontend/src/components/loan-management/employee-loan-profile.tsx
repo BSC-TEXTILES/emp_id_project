@@ -131,10 +131,10 @@ export function EmployeeLoanProfile({ employeeId, canRecord, canReverse }: { emp
             <p className="text-sm text-slate-500">{[e.locationName, e.departmentName, e.designationName].filter(Boolean).join(" · ") || "—"}</p>
           </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
-            <Fig label="Total loans" value={<AnimatedNumber value={sum((p) => p.principal)} currency />} />
-            <Fig label="Recovered" value={<AnimatedNumber value={sum((p) => p.totalRecovered)} currency />} />
-            <Fig label="Remaining" value={<AnimatedNumber value={active.reduce((s, l) => s + Math.max(0, l.position?.balance ?? 0), 0)} currency />} strong />
-            <Fig label="Overdue" value={<AnimatedNumber value={active.reduce((s, l) => s + (l.position?.overdueAmount ?? 0), 0)} currency />} red />
+            <Fig label="Total loans" value={<AnimatedNumber value={sum((p) => p.principal) / 100} currency />} />
+            <Fig label="Recovered" value={<AnimatedNumber value={sum((p) => p.totalRecovered) / 100} currency />} />
+            <Fig label="Remaining" value={<AnimatedNumber value={active.reduce((s, l) => s + Math.max(0, l.position?.balance ?? 0), 0) / 100} currency />} strong />
+            <Fig label="Overdue" value={<AnimatedNumber value={active.reduce((s, l) => s + (l.position?.overdueAmount ?? 0), 0) / 100} currency />} red />
           </dl>
         </CardBody>
       </Card>
@@ -203,7 +203,7 @@ function LoanPanel({ loan, canRecord, canReverse, onRecord, onReverse }: { loan:
             <div className="grid gap-3 sm:grid-cols-3">
               <LiquidWaveCard
                 label="Recovered"
-                amount={p.totalRecovered}
+                amount={p.totalRecovered / 100}
                 currency
                 percent={recoveredPct}
                 tone="emerald"
@@ -211,7 +211,7 @@ function LoanPanel({ loan, canRecord, canReverse, onRecord, onReverse }: { loan:
               />
               <LiquidWaveCard
                 label="Remaining balance"
-                amount={remainingAmt}
+                amount={remainingAmt / 100}
                 currency
                 percent={remainingPct}
                 tone="brand"
@@ -219,7 +219,7 @@ function LoanPanel({ loan, canRecord, canReverse, onRecord, onReverse }: { loan:
               />
               <LiquidWaveCard
                 label={p.overdueAmount > 0 ? "Overdue" : "Monthly EMI"}
-                amount={p.overdueAmount > 0 ? p.overdueAmount : p.emi}
+                amount={(p.overdueAmount > 0 ? p.overdueAmount : p.emi) / 100}
                 currency
                 percent={p.overdueAmount > 0 ? overduePct : 100}
                 tone={p.overdueAmount > 0 ? "rose" : "amber"}
