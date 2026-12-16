@@ -46,7 +46,7 @@
     "exceljs": "^4.4.1-prerelease.0",
     "lucide-react": "^0.544.0",
     "mysql2": "^3.26.6",
-    "next": "16.4.6",
+    "next": "16.5.2",
     "pdf-lib": "^1.17.1",
     "postcss": "^8.0.0",
     "qrcode": "^1.5.4",
