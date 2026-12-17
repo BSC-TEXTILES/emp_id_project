@@ -24,10 +24,11 @@ import { employeeWhereFor, locationWhereFor, narrow, registrationWhereFor } from
 import { formatDate, formatDateTime } from "@bsc/backend/lib/format";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { AnimatedBar, AnimatedNumber, LiquidWaveCard, ProgressRing } from "@/components/ui/animated-metrics";
+import { AnimatedNumber, LiquidWaveCard, ProgressRing } from "@/components/ui/animated-metrics";
 import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
 import { BirthdayWidget, type BirthdayEmployee } from "@/components/dashboard/birthday-widget";
 import { TrendAreaChart, LocationBarChart, type TrendPoint } from "@/components/dashboard/vision-charts";
+import { DepartmentShareCard } from "@/components/dashboard/department-share-card";
 import { dispatchDailyBirthdayNotifications } from "@bsc/backend/lib/services/birthday-notifications";
 import { loadPortfolio } from "@bsc/backend/lib/loans/recovery/queries";
 import { loadLoanSettings, todayIst } from "@bsc/backend/lib/loans/recovery/common";
@@ -632,42 +633,16 @@ export default async function DashboardPage({
 
       {can(user, "analytics.view") ? (
         <div className="grid gap-4 lg:grid-cols-12">
-          <Card className="lg:col-span-7">
-            <CardHeader
-              title="Departments & Workforce Share"
-              description="Top departments by real headcount"
-              action={
-                can(user, "employees.view") ? (
-                  <Link href="/dashboard/employees" className="text-xs font-medium text-brand-600 hover:underline">
-                    View directory
-                  </Link>
-                ) : null
-              }
-            />
-            <div className="space-y-3 px-5 py-4">
-              {byDepartment.length ? (
-                byDepartment.map((row) => (
-                  <Link
-                    key={row.departmentId ?? 0}
-                    href={row.departmentId ? `/dashboard/employees?departmentId=${row.departmentId}` : "/dashboard/employees"}
-                    className="block rounded-lg p-1.5 transition hover:bg-slate-50"
-                  >
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium text-slate-700">{row.departmentId ? deptMap.get(row.departmentId) : "Unassigned"}</span>
-                      <span className="font-semibold text-slate-900">
-                        <AnimatedNumber value={row._count._all} />
-                      </span>
-                    </div>
-                    <div className="mt-1">
-                      <AnimatedBar percent={(row._count._all / maxDept) * 100} />
-                    </div>
-                  </Link>
-                ))
-              ) : (
-                <p className="text-sm text-slate-500">No employees recorded yet.</p>
-              )}
-            </div>
-          </Card>
+          <DepartmentShareCard
+            rows={byDepartment.map((row) => ({
+              departmentId: row.departmentId,
+              name: row.departmentId ? (deptMap.get(row.departmentId) ?? "Unknown") : "Unassigned",
+              count: row._count._all,
+            }))}
+            maxCount={maxDept}
+            canViewEmployees={can(user, "employees.view")}
+            locationId={locationId || undefined}
+          />
 
           <Card className="lg:col-span-5">
             <CardHeader

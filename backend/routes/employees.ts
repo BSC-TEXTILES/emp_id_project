@@ -21,7 +21,9 @@ export const GET = handler(async (req: NextRequest) => {
   const access = sectionAccess(user);
   const filters = allowedFilters(access);
   const where: DbTypes.EmployeeWhereInput = { ...employeeWhereFor(user) };
-  if (departmentId && filters.organisation) where.departmentId = Number(departmentId);
+  if (departmentId && filters.organisation) {
+    where.departmentId = departmentId === "none" ? null : Number(departmentId);
+  }
   if (locationId && filters.organisation) {
     where.locationId = Number(locationId);
     narrow(where, employeeWhereFor(user));
