@@ -223,23 +223,19 @@ export function Shell({
         aria-current={active ? "page" : undefined}
         onClick={() => setMobileOpen(false)}
         className={cn(
-          "group flex items-center rounded-xl py-2 text-sm font-medium transition-colors",
-          isCollapsed ? "justify-center px-2" : "gap-3 px-3",
+          "group flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
+          isCollapsed ? "justify-center px-2" : "gap-2.5 px-3",
           active
-            ? "bg-brand-50 text-brand-800 shadow-sm ring-1 ring-brand-200/70"
+            ? "bg-brand-50 text-brand-800"
             : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
         )}
       >
-        <span
+        <item.icon
           className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors",
-            active
-              ? "bg-brand-600 text-raw-white shadow-sm shadow-brand-600/35"
-              : "bg-slate-100 text-slate-500 group-hover:bg-brand-50 group-hover:text-brand-600",
+            "h-[17px] w-[17px] shrink-0 transition-colors",
+            active ? "text-brand-700" : "text-slate-400 group-hover:text-slate-600",
           )}
-        >
-          <item.icon className="h-4 w-4" />
-        </span>
+        />
         {!isCollapsed ? <span className="truncate">{label}</span> : null}
       </Link>
     );
@@ -339,10 +335,10 @@ export function Shell({
                 <Link
                   href={user.permissions.includes("error_tracking.view") ? "/dashboard/error-tracking" : "/dashboard/settings"}
                   onClick={() => setMobileOpen(false)}
-                  className="vision-hero block rounded-xl p-3 text-raw-white transition hover:brightness-110"
+                  className="block rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-left transition-colors hover:border-brand-300 hover:bg-slate-50"
                 >
-                  <p className="text-xs font-bold">System Health &amp; Settings</p>
-                  <p className="mt-0.5 text-[11px] text-brand-100">Monitor live diagnostics &amp; configuration</p>
+                  <p className="text-xs font-semibold text-slate-800">System Health &amp; Settings</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Diagnostics &amp; configuration</p>
                 </Link>
               ) : null}
               <div>
