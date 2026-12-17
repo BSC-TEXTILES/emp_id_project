@@ -191,8 +191,16 @@ export const MODULES: ModuleDef[] = [
     key: "qr_cards",
     label: "Employee QR Cards",
     group: "Employee Management",
-    description: "ID cards and QR codes",
-    actions: { view: ["qr.view"], print: ["qr.print"], manage: ["qr.manage"] },
+    description: "ID cards, templates, photo uploads, QR generation, print, download and history",
+    actions: {
+      view: ["qr.view"],
+      create: ["qr.manage"],
+      edit: ["qr.manage"],
+      download: ["qr.print"],
+      print: ["qr.print"],
+      export: ["exports.view"],
+      manage: ["qr.manage"],
+    },
   },
   {
     key: "id_card_lifecycle",

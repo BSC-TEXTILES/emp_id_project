@@ -2,8 +2,9 @@ import { NextRequest } from "next/server";
 import { db } from "../../../lib/db";
 import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from "../../../lib/http";
 import { writeAudit } from "../../../lib/audit";
+import { broadcast } from "../../../lib/realtime";
 import { SUPER_ADMIN, assertCanDelegate, assertCanManageUser, cleanGrants, getEffectiveAccess } from "../../../lib/access";
-import { resolveGrants, type Grant } from "../../../lib/modules";
+import { ALL_GRANTS, resolveGrants, type Grant } from "../../../lib/modules";
 
 /** Effective access with where each grant came from, plus change history. */
 export async function loadUserAccess(userId: number) {
@@ -84,7 +85,11 @@ export const PUT = handler(async (req: NextRequest, ctx) => {
 
   let grants: Grant[] = [];
   let denies: Grant[] = [];
-  if (body.reset !== true) {
+  if (body.fullAccess === true) {
+    const desired = new Set(ALL_GRANTS);
+    grants = [...desired].filter((g) => !baseline.includes(g));
+    denies = [];
+  } else if (body.reset !== true) {
     const desired = new Set(cleanGrants(body.grants));
     grants = [...desired].filter((g) => !baseline.includes(g));
     denies = baseline.filter((g) => !desired.has(g));
@@ -108,12 +113,14 @@ export const PUT = handler(async (req: NextRequest, ctx) => {
   await writeAudit({
     actorId: actor.id,
     actorName: actor.name,
-    action: body.reset === true ? "PERMISSIONS_RESET" : "PERMISSIONS_CHANGED",
+    action: body.reset === true ? "PERMISSIONS_RESET" : body.fullAccess === true ? "FULL_ACCESS_GRANTED" : "PERMISSIONS_CHANGED",
     entity: "user",
     entityId: userId,
     details: `${target.email} · added: ${added.join(", ") || "none"} · removed: ${removed.join(", ") || "none"}`,
     ip: clientIp(req),
   });
+
+  broadcast("METRICS_UPDATED", { entity: "user_access", id: userId });
 
   return json(await loadUserAccess(userId));
 });

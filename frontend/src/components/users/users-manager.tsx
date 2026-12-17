@@ -11,6 +11,7 @@ import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PermissionMatrix } from "@/components/access/permission-matrix";
+import { ManageAccessModal } from "@/components/access/manage-access-modal";
 import { ALL_GRANTS, type Grant } from "@bsc/backend/lib/modules";
 import { formatDateTime } from "@bsc/backend/lib/format";
 
@@ -87,6 +88,7 @@ export function UsersManager({
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [passwordTarget, setPasswordTarget] = useState<UserRow | null>(null);
   const [statusTarget, setStatusTarget] = useState<UserRow | null>(null);
+  const [accessTarget, setAccessTarget] = useState<UserRow | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [password, setPassword] = useState("");
@@ -350,6 +352,14 @@ export function UsersManager({
                 </td>
                 <td className="table-cell">
                   <div className="flex justify-end gap-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAccessTarget(user)}
+                      title="Manage module permissions and store/floor access"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" /> Manage Access
+                    </Button>
                     <Link href={`/dashboard/users/${user.id}`} title="View access details" className="inline-flex h-8 items-center rounded-md px-2 text-slate-600 hover:bg-slate-100">
                       <Eye className="h-3.5 w-3.5" />
                     </Link>
@@ -591,6 +601,13 @@ export function UsersManager({
         confirmLabel={statusTarget?.status === "ACTIVE" ? "Deactivate" : "Activate"}
         onConfirm={toggleStatus}
         loading={saving}
+      />
+
+      <ManageAccessModal
+        user={accessTarget}
+        actor={actor}
+        open={!!accessTarget}
+        onOpenChange={(open) => !open && setAccessTarget(null)}
       />
     </Card>
   );
