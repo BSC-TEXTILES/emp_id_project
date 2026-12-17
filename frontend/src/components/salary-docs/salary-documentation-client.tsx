@@ -612,7 +612,7 @@ export function SalaryDocumentationClient({
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div key={kpi.label} className={cn("animate-card-in rounded-xl border p-4 shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm", kpi.tone)}>
+            <div key={kpi.label} className={cn("animate-card-in rounded-xl border p-4 shadow-xs transition-colors", kpi.tone)}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium">{kpi.label}</span>
                 <Icon className="h-4 w-4 opacity-70" />

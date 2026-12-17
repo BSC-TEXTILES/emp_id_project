@@ -126,8 +126,8 @@ export function MyDocuments() {
                   disabled={!usable}
                   onClick={() => setOpen(d.shareUid)}
                   className={cn(
-                    "group flex h-full w-full flex-col rounded-xl border bg-white p-4 text-left shadow-sm transition-all duration-200",
-                    usable ? "border-slate-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md" : "cursor-not-allowed border-slate-200 opacity-70",
+                    "group flex h-full w-full flex-col rounded-xl border bg-white p-4 text-left shadow-sm transition-colors duration-150",
+                    usable ? "border-slate-200 hover:border-brand-300" : "cursor-not-allowed border-slate-200 opacity-70",
                   )}
                 >
                   <div className="flex items-start gap-3">

@@ -201,7 +201,7 @@ export function LiquidWaveCard({
     <Tag
       {...(onClick ? { type: "button" as const, onClick } : {})}
       className={cn(
-        "animate-card-in group relative flex w-full flex-col justify-between overflow-hidden rounded-xl border bg-white p-4 text-left shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md",
+        "animate-card-in group relative flex w-full flex-col justify-between overflow-hidden rounded-xl border bg-white p-4 text-left shadow-sm transition-colors duration-200",
         palette.border,
         active && "ring-2 ring-brand-500/40",
         onClick && "cursor-pointer",

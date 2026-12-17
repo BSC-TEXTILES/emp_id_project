@@ -134,7 +134,7 @@ export function EmailCenter({ canManage }: { canManage: boolean }) {
             <button
               key={s}
               onClick={() => { setStatus(status === s ? "" : s); setPage(1); }}
-              className={cn("animate-card-in rounded-xl border bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md", status === s ? "border-brand-400 ring-2 ring-brand-500/30" : "border-slate-200")}
+              className={cn("animate-card-in rounded-xl border bg-white p-4 text-left shadow-sm transition-colors hover:border-brand-300", status === s ? "border-brand-400 ring-2 ring-brand-500/30" : "border-slate-200")}
             >
               <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><Icon className="h-3.5 w-3.5" /> {s.toLowerCase()}</p>
               <p className="mt-1 text-2xl font-bold text-slate-900">{c ? <AnimatedNumber value={c[s] ?? 0} /> : "—"}</p>

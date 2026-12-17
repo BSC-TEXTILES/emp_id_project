@@ -402,7 +402,7 @@ export default async function DashboardPage({
           <Link
             key={card.label}
             href={card.href}
-            className="card animate-card-in group flex items-center justify-between gap-3 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-400/60 hover:shadow-md"
+            className="card animate-card-in group flex items-center justify-between gap-3 p-4 transition-colors duration-150 hover:border-brand-400/60"
           >
             <div className="min-w-0">
               <p className="text-xs font-medium text-slate-500">{card.label}</p>
@@ -413,7 +413,7 @@ export default async function DashboardPage({
                 <span className={`text-xs font-semibold ${card.badgeTone}`}>{card.badge}</span>
               </div>
             </div>
-            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105 ${card.tone}`}>
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${card.tone}`}>
               <card.icon className="h-5 w-5" />
             </span>
           </Link>
@@ -423,12 +423,10 @@ export default async function DashboardPage({
       {/* Vision UI Hero Bento Row */}
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="vision-hero relative overflow-hidden rounded-2xl p-6 text-raw-white lg:col-span-5">
-          <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-cyan-400/20 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-14 right-12 h-40 w-40 rounded-full bg-brand-300/20 blur-2xl" />
           <div className="relative flex h-full flex-col justify-between gap-5">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-brand-100">Welcome back,</p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight text-raw-white">{user.name}</h2>
+              <p className="text-xs font-medium text-brand-100">Active workspace</p>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight text-raw-white">{user.name}</h2>
               <p className="mt-1.5 text-sm text-brand-100">
                 {user.roleName} · {locations.length === 1 ? locations[0].name : `${locations.length} active locations`}
               </p>

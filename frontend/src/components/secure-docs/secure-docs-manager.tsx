@@ -248,7 +248,7 @@ export function SecureDocsManager(perms: Perms) {
 function Kpi({ label, value, hint, tone = "slate", onClick }: { label: string; value: number | undefined; hint?: string; tone?: "slate" | "red"; onClick?: () => void }) {
   const Tag = onClick ? "button" : "div";
   return (
-    <Tag onClick={onClick} className={cn("animate-card-in rounded-xl border bg-white p-4 text-left shadow-sm", tone === "red" ? "border-red-200" : "border-slate-200", onClick && "transition hover:-translate-y-0.5 hover:shadow-md")}>
+    <Tag onClick={onClick} className={cn("animate-card-in rounded-xl border bg-white p-4 text-left shadow-sm", tone === "red" ? "border-red-200" : "border-slate-200", onClick && "transition-colors hover:border-brand-300")}>
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
       <p className={cn("mt-1 text-2xl font-bold", tone === "red" ? "text-red-700" : "text-slate-900")}>{value == null ? "—" : <AnimatedNumber value={value} />}</p>
       {hint ? <p className="text-xs text-slate-500">{hint}</p> : null}

@@ -232,7 +232,7 @@ export function AuditDashboard({
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         {CARDS.map((c) => (
-          <div key={c.key} className="card animate-card-in flex items-start gap-3 p-3.5 transition hover:-translate-y-0.5 hover:shadow-sm">
+          <div key={c.key} className="card animate-card-in flex items-start gap-3 p-3.5 transition-colors hover:border-brand-300">
             <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", c.tone)}>
               <c.icon className="h-4 w-4" aria-hidden />
             </span>

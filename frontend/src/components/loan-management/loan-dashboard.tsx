@@ -132,7 +132,7 @@ export function LoanDashboard({ canImport }: { canImport: boolean }) {
                   type="button"
                   onClick={() => patch({ state: "", sort: "overdue" })}
                   className={cn(
-                    "card animate-card-in group flex items-center justify-between gap-3 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md",
+                    "card animate-card-in group flex items-center justify-between gap-3 p-4 text-left transition-colors duration-150 hover:border-brand-300",
                     !filters.state && "ring-2 ring-brand-500/30",
                   )}
                 >
@@ -371,7 +371,7 @@ function EmployeeLoanCard({ s }: { s: Summary }) {
   const e = s.employee;
   const pct = s.totalLoanAmount > 0 ? Math.min(100, Math.round((s.principalRecovered / s.totalLoanAmount) * 100)) : 0;
   return (
-    <Link href={profileHref(e.id)} prefetch={false} className={cn("card group block border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md", RAIL[s.colour])}>
+    <Link href={profileHref(e.id)} prefetch={false} className={cn("card group block border-l-4 p-4 transition-colors duration-150 hover:border-brand-300", RAIL[s.colour])}>
       <div className="flex items-start gap-3">
         <EmployeeAvatar employee={e} size="lg" />
         <div className="min-w-0 flex-1">

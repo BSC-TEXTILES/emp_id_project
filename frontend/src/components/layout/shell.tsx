@@ -223,7 +223,7 @@ export function Shell({
         aria-current={active ? "page" : undefined}
         onClick={() => setMobileOpen(false)}
         className={cn(
-          "group flex items-center rounded-xl py-2 text-sm font-medium transition-all",
+          "group flex items-center rounded-xl py-2 text-sm font-medium transition-colors",
           isCollapsed ? "justify-center px-2" : "gap-3 px-3",
           active
             ? "bg-brand-50 text-brand-800 shadow-sm ring-1 ring-brand-200/70"

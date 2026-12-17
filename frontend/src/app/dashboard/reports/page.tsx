@@ -209,7 +209,7 @@ export default async function ReportsPage({
                       <a
                         key={format}
                         href={link(item.report, format, item.extra)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-brand-800 shadow-sm transition-all"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-brand-800 shadow-sm transition-colors"
                         title={`Download ${item.title} as ${format.toUpperCase()}`}
                       >
                         {format === "csv" ? (
