@@ -343,7 +343,7 @@ export function ManageAccessModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-5xl overflow-hidden p-0" aria-label={`Manage Access for ${user.name}`}>
+        <DialogContent hideClose className="max-w-5xl overflow-hidden p-0" aria-label={`Manage Access for ${user.name}`}>
           {/* Enterprise Modal Header */}
           <div className="flex items-start justify-between gap-4 bg-gradient-to-r from-[#21454a] via-[#285358] to-[#1f3d42] px-6 py-4 text-raw-white">
             <div className="flex items-center gap-3.5 min-w-0">
@@ -394,7 +394,7 @@ export function ManageAccessModal({
                     : "border-transparent text-slate-500 hover:text-slate-800",
                 )}
               >
-                <Building2 className="h-4 w-4" /> VM store &amp; floor access
+                <Building2 className="h-4 w-4" /> Store &amp; Location Access
               </button>
             </div>
 

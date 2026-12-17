@@ -16,11 +16,13 @@ export function DialogContent({
   className,
   title,
   description,
+  hideClose = false,
 }: {
   children: React.ReactNode;
   className?: string;
   title?: string;
   description?: string;
+  hideClose?: boolean;
 }) {
   return (
     <DialogPrimitive.Portal>
@@ -46,12 +48,12 @@ export function DialogContent({
               <span className="sr-only">Close</span>
             </DialogPrimitive.Close>
           </div>
-        ) : (
+        ) : !hideClose ? (
           <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
-        )}
+        ) : null}
         {children}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
