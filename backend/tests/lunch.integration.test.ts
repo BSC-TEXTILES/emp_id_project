@@ -176,8 +176,9 @@ function xls(rows: (string | number | null)[][]): Buffer {
   return Buffer.concat([header, fat, dir, body]);
 }
 
-const admin = new Client();
+let admin: Client;
 let hr: Client;
+let hrExec: Client;
 let adm: Client;
 let other: Client;
 let hrBel: Client;
@@ -207,6 +208,7 @@ beforeAll(async () => {
   db = (await import("../lib/db")).db;
   const [{ db: dbName }] = await conn.query<{ db: string }[]>("SELECT DATABASE() AS db");
   if (dbName !== SHADOW_DB) throw new Error(`Refusing to run: test process is on ${dbName}, not ${SHADOW_DB}`);
+  admin = new Client();
   const res = await admin.post("/api/auth/login", { email: "admin@bsctextiles.com", password: "Admin@12345" });
   if (res.status !== 200) throw new Error(`Seeded super admin login failed on ${BASE}; start the server on ${SHADOW_DB}`);
 
@@ -229,19 +231,21 @@ beforeAll(async () => {
   }
 
   savedSettings = await conn.query("SELECT `key`, `value`, updatedById FROM lunch_settings");
-  const roles = await conn.query<{ id: number; code: string }[]>("SELECT id, code FROM roles WHERE code IN ('HR_EXECUTIVE','ADMIN','STORE_MANAGER')");
+  const roles = await conn.query<{ id: number; code: string }[]>("SELECT id, code FROM roles WHERE code IN ('HR_ADMIN','HR_EXECUTIVE','ADMIN','STORE_MANAGER')");
   const role = (code: string) => roles.find((r) => r.code === code)!.id;
   for (const [n, code, locationId] of [
-    ["hr", "HR_EXECUTIVE", null],
+    ["hr", "HR_ADMIN", null],
+    ["hrexec", "HR_EXECUTIVE", ids.bel],
     ["admin", "ADMIN", null],
     ["other", "STORE_MANAGER", ids.bel],
-    ["hrbel", "HR_EXECUTIVE", ids.bel],
+    ["hrbel", "HR_ADMIN", ids.bel],
   ] as const) {
     const r = await admin.post("/api/users", { name: `Lunch ${n}`, email: email(n), password: PASSWORD, roleId: role(code), locationId, status: "ACTIVE" });
     expect(r.status, `create ${n}`).toBe(201);
     ids.users.push((await r.json()).id);
   }
   hr = await login(email("hr"));
+  hrExec = await login(email("hrexec"));
   adm = await login(email("admin"));
   other = await login(email("other"));
   hrBel = await login(email("hrbel"));
@@ -281,15 +285,17 @@ afterAll(async () => {
 
 describe("access control", () => {
   it("blocks other roles from every lunch page, API and file", async () => {
-    for (const p of ["/api/lunch/meta", "/api/lunch/dashboard", "/api/lunch/records", "/api/lunch/imports", "/api/lunch/reports?type=monthly", "/api/lunch/settings", "/api/lunch/employees?q=a"]) {
-      expect((await other.get(p)).status, p).toBe(403);
-    }
-    expect((await other.get("/api/lunch/reports?type=complete&format=xlsx")).status).toBe(403);
-    expect((await other.get("/api/lunch/imports?template=1")).status).toBe(403);
-    expect((await other.post("/api/lunch/records", { employeeId: ids.emp[0], periodYear: 2026, periodMonth: 10, lunchAmount: 1 })).status).toBe(403);
-    expect((await other.upload("x.csv", csv([HEAD]))).status).toBe(403);
-    for (const p of ["/dashboard/lunch-amount", "/dashboard/lunch-amount/records", "/dashboard/lunch-amount/import", "/dashboard/lunch-amount/settings", "/dashboard/lunch-amount/reports/monthly", "/dashboard/lunch-amount/export"]) {
-      await expectDenied(other, p);
+    for (const denied of [other, hrExec]) {
+      for (const p of ["/api/lunch/meta", "/api/lunch/dashboard", "/api/lunch/records", "/api/lunch/imports", "/api/lunch/reports?type=monthly", "/api/lunch/settings", "/api/lunch/employees?q=a"]) {
+        expect((await denied.get(p)).status, p).toBe(403);
+      }
+      expect((await denied.get("/api/lunch/reports?type=complete&format=xlsx")).status).toBe(403);
+      expect((await denied.get("/api/lunch/imports?template=1")).status).toBe(403);
+      expect((await denied.post("/api/lunch/records", { employeeId: ids.emp[0], periodYear: 2026, periodMonth: 10, lunchAmount: 1 })).status).toBe(403);
+      expect((await denied.upload("x.csv", csv([HEAD]))).status).toBe(403);
+      for (const p of ["/dashboard/lunch-amount", "/dashboard/lunch-amount/records", "/dashboard/lunch-amount/new", "/dashboard/lunch-amount/import", "/dashboard/lunch-amount/import/history", "/dashboard/lunch-amount/settings", "/dashboard/lunch-amount/audit", "/dashboard/lunch-amount/export", "/dashboard/lunch-amount/reports/monthly"]) {
+        await expectDenied(denied, p);
+      }
     }
   });
 
@@ -301,6 +307,7 @@ describe("access control", () => {
     expect((await hr.get("/dashboard/lunch-amount")).status).toBe(200);
     expect((await hr.get("/dashboard/lunch-amount/import")).status).toBe(200);
     await expectDenied(hr, "/dashboard/lunch-amount/settings");
+    await expectDenied(hr, "/dashboard/lunch-amount/audit");
   });
 
   it("gives Admin full access including settings and the audit trail", async () => {
@@ -308,6 +315,7 @@ describe("access control", () => {
     expect(Object.values(meta.permissions).every(Boolean)).toBe(true);
     expect((await adm.get("/api/lunch/audit")).status).toBe(200);
     expect((await adm.get("/dashboard/lunch-amount/settings")).status).toBe(200);
+    expect((await adm.get("/dashboard/lunch-amount/audit")).status).toBe(200);
   });
 
   it("rejects requests without the CSRF header", async () => {

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AnimatedNumber } from "@/components/ui/animated-metrics";
 
@@ -11,19 +12,23 @@ export type TrendPoint = {
   secondary?: number;
 };
 
-function buildSmoothPath(points: { x: number; y: number }[]): string {
-  if (points.length === 0) return "";
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-  let d = `M ${points[0].x} ${points[0].y}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i];
-    const p1 = points[i + 1];
-    const cx = (p0.x + p1.x) / 2;
-    d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
-  }
-  return d;
+const PRIMARY = "var(--chart-1)";
+const SECONDARY = "var(--chart-2)";
+
+function linePath(points: { x: number; y: number }[]): string {
+  return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
 }
 
+function niceMax(value: number): number {
+  if (value <= 4) return 4;
+  const pow = 10 ** Math.floor(Math.log10(value));
+  for (const step of [1, 2, 2.5, 5, 10]) {
+    if (step * pow >= value) return step * pow;
+  }
+  return 10 * pow;
+}
+
+/** Monthly two-series line chart with crosshair, tooltip and an accessible table. */
 export function TrendAreaChart({
   title,
   subtitle,
@@ -40,179 +45,173 @@ export function TrendAreaChart({
   secondaryLabel?: string;
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState(680);
 
-  const width = 680;
-  const height = 220;
-  const padL = 36;
-  const padR = 16;
-  const padT = 16;
-  const padB = 28;
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setMeasured(Math.max(260, Math.round(entry.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const width = measured;
+  const height = 230;
+  const compact = width < 480;
+  const padL = 34;
+  const padR = 12;
+  const padT = 12;
+  const padB = 26;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
-  const maxVal = Math.max(
-    4,
-    ...series.map((s) => Math.max(s.primary, s.secondary ?? 0)),
-  );
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(maxVal * t));
+  const hasSecondary = series.some((s) => s.secondary !== undefined);
+  const maxVal = niceMax(Math.max(0, ...series.map((s) => Math.max(s.primary, s.secondary ?? 0))));
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(maxVal * t * 10) / 10);
 
-  const coords = (pick: (s: TrendPoint) => number) =>
-    series.map((s, i) => {
-      const x = padL + (series.length > 1 ? (i / (series.length - 1)) * plotW : plotW / 2);
-      const y = padT + plotH - (pick(s) / maxVal) * plotH;
-      return { x, y };
-    });
-
-  const primaryPts = coords((s) => s.primary);
-  const secondaryPts = series.some((s) => s.secondary !== undefined) ? coords((s) => s.secondary ?? 0) : [];
-
-  const primaryLine = buildSmoothPath(primaryPts);
+  const xAt = (i: number) => padL + (series.length > 1 ? (i / (series.length - 1)) * plotW : plotW / 2);
+  const yAt = (v: number) => padT + plotH - (v / maxVal) * plotH;
+  const primaryPts = series.map((s, i) => ({ x: xAt(i), y: yAt(s.primary) }));
+  const secondaryPts = hasSecondary ? series.map((s, i) => ({ x: xAt(i), y: yAt(s.secondary ?? 0) })) : [];
+  const baseline = padT + plotH;
+  const primaryLine = linePath(primaryPts);
   const primaryArea = primaryPts.length
-    ? `${primaryLine} L ${primaryPts[primaryPts.length - 1].x} ${padT + plotH} L ${primaryPts[0].x} ${padT + plotH} Z`
-    : "";
-
-  const secondaryLine = buildSmoothPath(secondaryPts);
-  const secondaryArea = secondaryPts.length
-    ? `${secondaryLine} L ${secondaryPts[secondaryPts.length - 1].x} ${padT + plotH} L ${secondaryPts[0].x} ${padT + plotH} Z`
+    ? `${primaryLine} L ${primaryPts[primaryPts.length - 1].x} ${baseline} L ${primaryPts[0].x} ${baseline} Z`
     : "";
 
   const active = hoverIdx !== null ? series[hoverIdx] : null;
-  const activePt = hoverIdx !== null ? primaryPts[hoverIdx] : null;
+  const activeX = hoverIdx !== null ? xAt(hoverIdx) : null;
+  const empty = series.every((s) => s.primary === 0 && (s.secondary ?? 0) === 0);
 
   return (
-    <div className="card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <div className="card h-full p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+          <h3 className="section-title">{title}</h3>
           {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
         </div>
-        <div className="flex items-center gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
           {badge ? (
-            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-500">
-              {badge}
-            </span>
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium tabular-nums text-slate-700">{badge}</span>
           ) : null}
-          <span className="inline-flex items-center gap-1.5 text-slate-500">
-            <span className="h-2 w-2 rounded-full bg-brand-500" />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-0.5 w-3.5 rounded-full" style={{ background: PRIMARY }} />
             {primaryLabel}
           </span>
-          {secondaryPts.length ? (
-            <span className="inline-flex items-center gap-1.5 text-slate-500">
-              <span className="h-2 w-2 rounded-full bg-cyan-400" />
+          {hasSecondary ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-3.5 rounded-full" style={{ background: SECONDARY }} />
               {secondaryLabel}
             </span>
           ) : null}
         </div>
       </div>
 
-      {series.length === 0 ? (
-        <div className="flex h-52 items-center justify-center text-sm text-slate-500">
-          No monthly records available yet.
+      {series.length === 0 || empty ? (
+        <div className="mt-4 flex h-56 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500">
+          No records in the last 12 months.
         </div>
       ) : (
-        <div className="relative mt-4">
-          <svg viewBox={`0 0 ${width} ${height}`} className="h-56 w-full overflow-visible" role="img" aria-label={title}>
-            <defs>
-              <linearGradient id="visionAreaPrimary" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#087DFF" stopOpacity="0.45" />
-                <stop offset="100%" stopColor="#087DFF" stopOpacity="0.02" />
-              </linearGradient>
-              <linearGradient id="visionAreaSecondary" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#16B9FF" stopOpacity="0.32" />
-                <stop offset="100%" stopColor="#16B9FF" stopOpacity="0.01" />
-              </linearGradient>
-            </defs>
-
-            {yTicks.map((val, idx) => {
-              const y = padT + plotH - (val / maxVal) * plotH;
+        <div ref={boxRef} className="relative mt-4" onMouseLeave={() => setHoverIdx(null)}>
+          <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="block max-w-full overflow-visible" aria-hidden>
+            {yTicks.map((val) => {
+              const y = yAt(val);
               return (
-                <g key={idx}>
-                  <line
-                    x1={padL}
-                    x2={width - padR}
-                    y1={y}
-                    y2={y}
-                    stroke="currentColor"
-                    strokeOpacity="0.1"
-                    strokeDasharray="3 3"
-                  />
-                  <text x={padL - 8} y={y + 4} textAnchor="end" className="fill-slate-400 text-[10px]">
+                <g key={val}>
+                  <line x1={padL} x2={width - padR} y1={y} y2={y} stroke="var(--chart-grid)" strokeWidth="1" />
+                  <text x={padL - 8} y={y + 3.5} textAnchor="end" fontSize="10" fill="var(--chart-ink)" className="tabular-nums">
                     {val}
                   </text>
                 </g>
               );
             })}
 
-            {secondaryArea ? <path d={secondaryArea} fill="url(#visionAreaSecondary)" /> : null}
-            {secondaryLine ? (
-              <path d={secondaryLine} fill="none" stroke="#16B9FF" strokeWidth="2" strokeLinecap="round" />
+            {primaryArea ? <path d={primaryArea} fill={PRIMARY} fillOpacity="0.08" /> : null}
+            {hasSecondary ? (
+              <path d={linePath(secondaryPts)} fill="none" stroke={SECONDARY} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            ) : null}
+            <path d={primaryLine} fill="none" stroke={PRIMARY} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+
+            {activeX !== null ? (
+              <line x1={activeX} x2={activeX} y1={padT} y2={baseline} stroke="var(--chart-axis)" strokeWidth="1" />
             ) : null}
 
-            {primaryArea ? <path d={primaryArea} fill="url(#visionAreaPrimary)" /> : null}
-            {primaryLine ? (
-              <path d={primaryLine} fill="none" stroke="#087DFF" strokeWidth="2.75" strokeLinecap="round" />
-            ) : null}
+            {series.map((s, i) => (compact && i % 2 === 1 ? null :
+              <text key={`x-${s.label}-${i}`} x={xAt(i)} y={height - 6} textAnchor="middle" fontSize="10" fill="var(--chart-ink)">
+                {s.label}
+              </text>
+            ))}
 
-            {activePt ? (
-              <line
-                x1={activePt.x}
-                x2={activePt.x}
-                y1={padT}
-                y2={padT + plotH}
-                stroke="#4DA9FF"
-                strokeWidth="1"
-                strokeDasharray="3 3"
-              />
+            {hoverIdx !== null ? (
+              <>
+                {hasSecondary ? (
+                  <circle cx={secondaryPts[hoverIdx].x} cy={secondaryPts[hoverIdx].y} r="4" fill={SECONDARY} stroke="rgb(var(--bg-slate-white))" strokeWidth="2" />
+                ) : null}
+                <circle cx={primaryPts[hoverIdx].x} cy={primaryPts[hoverIdx].y} r="4" fill={PRIMARY} stroke="rgb(var(--bg-slate-white))" strokeWidth="2" />
+              </>
             ) : null}
 
             {series.map((s, i) => {
-              const pt = primaryPts[i];
-              const spt = secondaryPts[i];
-              const sliceW = plotW / Math.max(1, series.length);
+              const sliceW = plotW / Math.max(1, series.length - 1);
               return (
-                <g key={s.label}>
-                  <text x={pt.x} y={height - 6} textAnchor="middle" className="fill-slate-400 text-[10px]">
-                    {s.label}
-                  </text>
-                  {hoverIdx === i ? (
-                    <>
-                      <circle cx={pt.x} cy={pt.y} r="4.5" fill="#087DFF" stroke="#ffffff" strokeWidth="2" />
-                      {spt ? <circle cx={spt.x} cy={spt.y} r="4" fill="#16B9FF" stroke="#ffffff" strokeWidth="1.5" /> : null}
-                    </>
-                  ) : null}
-                  <rect
-                    x={pt.x - sliceW / 2}
-                    y={padT}
-                    width={sliceW}
-                    height={plotH}
-                    fill="transparent"
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoverIdx(i)}
-                    onMouseLeave={() => setHoverIdx(null)}
-                  />
-                </g>
+                <rect
+                  key={`hit-${s.label}-${i}`}
+                  x={xAt(i) - sliceW / 2}
+                  y={padT}
+                  width={sliceW}
+                  height={plotH}
+                  fill="transparent"
+                  onMouseEnter={() => setHoverIdx(i)}
+                />
               );
             })}
           </svg>
 
-          {active && activePt ? (
+          {active && activeX !== null ? (
             <div
-              className="pointer-events-none absolute top-2 z-10 rounded-lg border border-brand-400/40 bg-slate-900/95 px-3 py-2 text-xs text-raw-white shadow-lg"
-              style={{
-                left: `${Math.min(78, Math.max(8, (activePt.x / width) * 100))}%`,
-              }}
+              className="pointer-events-none absolute top-0 z-10 min-w-[9rem] -translate-x-1/2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-overlay"
+              style={{ left: `${Math.min(80, Math.max(20, (activeX / width) * 100))}%` }}
             >
-              <p className="font-semibold text-brand-300">{active.label}</p>
-              <p className="mt-0.5 tabular-nums">
-                {primaryLabel}: <span className="font-bold">{active.primary}</span>
+              <p className="font-semibold text-slate-900">{active.label}</p>
+              <p className="mt-1 flex items-center justify-between gap-4 text-slate-600">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full" style={{ background: PRIMARY }} />
+                  {primaryLabel}
+                </span>
+                <span className="font-semibold tabular-nums text-slate-900">{active.primary}</span>
               </p>
               {active.secondary !== undefined ? (
-                <p className="tabular-nums text-cyan-300">
-                  {secondaryLabel}: <span className="font-bold">{active.secondary}</span>
+                <p className="mt-0.5 flex items-center justify-between gap-4 text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ background: SECONDARY }} />
+                    {secondaryLabel}
+                  </span>
+                  <span className="font-semibold tabular-nums text-slate-900">{active.secondary}</span>
                 </p>
               ) : null}
             </div>
           ) : null}
+
+          <table className="sr-only">
+            <caption>{title}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Month</th>
+                <th scope="col">{primaryLabel}</th>
+                {hasSecondary ? <th scope="col">{secondaryLabel}</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {series.map((s, i) => (
+                <tr key={`row-${s.label}-${i}`}>
+                  <th scope="row">{s.label}</th>
+                  <td>{s.primary}</td>
+                  {hasSecondary ? <td>{s.secondary ?? 0}</td> : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
@@ -225,6 +224,7 @@ export type LocationBarItem = {
   count: number;
 };
 
+/** Ranked horizontal bars of headcount per location; each row opens the filtered directory. */
 export function LocationBarChart({
   title,
   subtitle,
@@ -236,81 +236,51 @@ export function LocationBarChart({
   items: LocationBarItem[];
   total: number;
 }) {
-  const [hovered, setHovered] = useState<number | null>(null);
   const max = Math.max(1, ...items.map((i) => i.count));
 
   return (
-    <div className="card flex flex-col justify-between p-5">
+    <div className="card flex h-full flex-col p-5">
       <div>
-        <div className="rounded-xl bg-gradient-to-br from-[#06132D] via-[#0A1D40] to-[#0E2654] p-4 border border-brand-500/20">
-          {items.length === 0 ? (
-            <div className="flex h-36 items-center justify-center text-xs text-slate-300">
-              No location records available.
-            </div>
-          ) : (
-            <div className="flex h-36 items-end justify-around gap-3 pt-4">
-              {items.map((item, idx) => {
-                const pct = Math.max(8, Math.round((item.count / max) * 100));
-                const active = hovered === idx;
-                return (
-                  <Link
-                    key={item.id ?? idx}
-                    href={item.id ? `/dashboard/employees?locationId=${item.id}` : "/dashboard/employees"}
-                    onMouseEnter={() => setHovered(idx)}
-                    onMouseLeave={() => setHovered(null)}
-                    title={`${item.name}: ${item.count} employees`}
-                    className="group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5"
-                  >
-                    <span
-                      className={cn(
-                        "text-[11px] font-semibold tabular-nums transition-opacity",
-                        active ? "text-cyan-300 opacity-100" : "text-slate-300 opacity-80",
-                      )}
-                    >
-                      {item.count}
-                    </span>
-                    <div className="relative flex h-24 w-full max-w-[14px] items-end rounded-full bg-raw-white/10">
-                      <div
-                        className="w-full rounded-full bg-gradient-to-t from-brand-500 via-cyan-400 to-raw-white transition-all duration-500 group-hover:brightness-110"
-                        style={{ height: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="max-w-[72px] truncate text-[10px] font-medium text-slate-300">
-                      {item.name}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="mt-4">
-          <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-          {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
-        </div>
+        <h3 className="section-title">{title}</h3>
+        {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {items.slice(0, 4).map((item, idx) => {
-          const share = total > 0 ? Math.round((item.count / total) * 100) : 0;
-          return (
-            <Link
-              key={item.id ?? idx}
-              href={item.id ? `/dashboard/employees?locationId=${item.id}` : "/dashboard/employees"}
-              className="rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 transition hover:border-brand-300"
-            >
-              <p className="truncate text-[11px] font-medium text-slate-500">{item.name}</p>
-              <p className="mt-1 text-base font-bold text-slate-900">
-                <AnimatedNumber value={item.count} />
-              </p>
-              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200">
-                <div className="h-full rounded-full bg-brand-600" style={{ width: `${share}%` }} />
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+      {items.length === 0 ? (
+        <div className="mt-4 flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200 py-10 text-sm text-slate-500">
+          No location records available.
+        </div>
+      ) : (
+        <ul className="mt-4 flex-1 space-y-1">
+          {items.map((item, idx) => {
+            const share = total > 0 ? Math.round((item.count / total) * 100) : 0;
+            return (
+              <li key={item.id ?? `none-${idx}`}>
+                <Link
+                  href={item.id ? `/dashboard/employees?locationId=${item.id}` : "/dashboard/employees"}
+                  className="group -mx-2 block rounded-lg px-2 py-2 transition-colors duration-fast hover:bg-slate-50"
+                >
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className={cn("truncate font-medium", item.id ? "text-slate-800" : "text-slate-500")}>{item.name}</span>
+                    <span className="flex shrink-0 items-center gap-2 tabular-nums">
+                      <span className="font-semibold text-slate-900">
+                        <AnimatedNumber value={item.count} />
+                      </span>
+                      <span className="w-9 text-right text-xs text-slate-500">{share}%</span>
+                      <ChevronRight className="h-3.5 w-3.5 text-slate-300 transition-colors group-hover:text-slate-500" aria-hidden />
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-slow ease-out"
+                      style={{ width: `${Math.max(2, (item.count / max) * 100)}%`, background: PRIMARY }}
+                    />
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

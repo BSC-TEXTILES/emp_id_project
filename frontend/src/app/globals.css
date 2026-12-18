@@ -13,6 +13,11 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
+/* Inter is attached to <body> by next/font (the theme script owns <html>'s class). */
+body {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
 html,
 body {
   width: 100%;
@@ -26,7 +31,26 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  /* Inter: open digits, single-storey l-disambiguation and straight-sided figures read better in data-heavy screens. */
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* One focus treatment for every interactive element reached by keyboard. */
+:focus-visible {
+  outline: 2px solid rgb(var(--focus-ring));
+  outline-offset: 2px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 /* Disable colour transitions for the frame in which the theme changes, so the
@@ -127,37 +151,75 @@ html[lang="kn"] .truncate {
 }
 
 @layer components {
+  /* Surfaces */
   .card {
-    @apply rounded-xl border border-slate-200 bg-white;
+    @apply min-w-0 rounded-xl border border-slate-200 bg-white shadow-card;
   }
+  /* A card that is itself a link or button: lifts on hover, presses on click. */
+  .card-interactive {
+    @apply transition-[box-shadow,border-color,transform] duration-base ease-out hover:border-slate-300 hover:shadow-raised active:translate-y-px;
+  }
+
+  /* Type */
+  .page-title {
+    @apply text-[1.375rem] font-semibold leading-tight tracking-[-0.015em] text-slate-900 sm:text-[1.5rem];
+  }
+  .page-subtitle {
+    @apply mt-1 max-w-3xl text-sm leading-relaxed text-slate-500;
+  }
+  .section-title {
+    @apply text-[0.9375rem] font-semibold tracking-[-0.005em] text-slate-900;
+  }
+  .eyebrow {
+    @apply text-2xs font-semibold uppercase tracking-[0.08em] text-slate-500;
+  }
+
+  /* Forms */
   .field-label {
-    @apply mb-1.5 block text-sm font-medium text-slate-700;
+    @apply mb-1.5 block text-[0.8125rem] font-medium text-slate-700;
   }
   .field-hint {
-    @apply mt-1 text-xs text-slate-500;
+    @apply mt-1.5 text-xs leading-snug text-slate-500;
   }
   .field-error {
-    @apply mt-1 text-xs font-medium text-red-600;
+    @apply mt-1.5 text-xs font-medium text-red-600;
   }
+
+  /* Tables */
   .table-head {
-    @apply border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-600;
+    @apply border-b border-slate-200 bg-slate-50 text-left text-2xs font-semibold uppercase tracking-[0.06em] text-slate-500;
   }
   .table-cell {
     @apply whitespace-nowrap px-4 py-3 text-sm text-slate-700;
   }
-  .page-title {
-    @apply text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl;
-  }
-  .page-subtitle {
-    @apply mt-1 text-sm text-slate-500;
-  }
-  .section-title {
-    @apply text-base font-semibold text-slate-900;
-  }
-  /* Skeleton loader block. */
+
+  /* Skeleton loader block: a slow sheen instead of a blink. */
   .skeleton {
-    @apply animate-pulse rounded bg-slate-200;
+    @apply rounded bg-slate-200;
+    background-image: linear-gradient(90deg, transparent 0%, rgb(var(--bg-slate-100) / 0.9) 50%, transparent 100%);
+    background-size: 200% 100%;
+    @apply animate-shimmer;
   }
+
+  /* Content entering after navigation. */
+  .page-enter {
+    @apply animate-rise-in;
+  }
+}
+
+/*
+ * Every table in the app gets the same reading rhythm, even ones built by
+ * hand: tabular figures, a quiet header row and a row hover. Scoped to
+ * <main>; register replicas (.theme-light, printed formats) keep their layout.
+ */
+main table {
+  font-variant-numeric: tabular-nums;
+}
+main :not(.theme-light) > table > thead > tr > th {
+  @apply text-2xs font-semibold uppercase tracking-[0.06em];
+}
+main table > tbody > tr {
+  @apply transition-colors duration-fast;
 }
 
 /* Shadows are near-invisible on dark surfaces; lift floating layers with a hairline instead. */
@@ -198,45 +260,14 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 }
 
+/* Reduced motion: no entrance, sheen or decorative movement anywhere. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-wave,
-  .animate-wave-slow,
-  .animate-bubble,
-  .animate-card-in {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-@keyframes bsc-wave-drift {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-@keyframes bsc-wave-drift-rev {
-  0% {
-    transform: translate3d(-50%, 0, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes bsc-bubble-rise {
-  0% {
-    transform: translate3d(0, 8px, 0) scale(0.8);
-    opacity: 0;
-  }
-  25% {
-    opacity: 0.45;
-  }
-  100% {
-    transform: translate3d(0, -34px, 0) scale(1.1);
-    opacity: 0;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -251,23 +282,8 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 }
 
-.animate-wave {
-  animation: bsc-wave-drift 7s linear infinite;
-  will-change: transform;
-}
-
-.animate-wave-slow {
-  animation: bsc-wave-drift-rev 11s linear infinite;
-  will-change: transform;
-}
-
-.animate-bubble {
-  animation: bsc-bubble-rise 4.5s ease-in infinite;
-  will-change: transform, opacity;
-}
-
 .animate-card-in {
-  animation: bsc-card-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: bsc-card-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Brand logo: navy lettering needs a light plate on dark surfaces. */
@@ -285,12 +301,6 @@ html.dark .theme-light .brand-logo {
 html.dark .card {
   background-color: rgb(var(--bg-slate-white));
   border-color: rgb(var(--bd-slate-100));
-}
-
-.vision-hero {
-  background-color: #0b1f3f;
-  background-image: linear-gradient(135deg, #091934 0%, #102a56 100%);
-  border: 1px solid rgba(77, 169, 255, 0.22);
 }
 
 html.dark .vision-sidebar {

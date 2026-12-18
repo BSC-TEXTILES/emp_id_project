@@ -131,21 +131,24 @@ export function LoanDashboard({ canImport }: { canImport: boolean }) {
                 <button
                   type="button"
                   onClick={() => patch({ state: "", sort: "overdue" })}
+                  aria-pressed={!filters.state}
                   className={cn(
-                    "card animate-card-in group flex items-center justify-between gap-3 p-4 text-left transition-colors duration-150 hover:border-brand-300",
-                    !filters.state && "ring-2 ring-brand-500/30",
+                    "card card-interactive animate-card-in flex flex-col justify-between p-4 text-left",
+                    !filters.state && "border-brand-300 ring-2 ring-brand-500/25",
                   )}
                 >
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Employees with Loans</p>
-                    <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-[13px] font-medium text-slate-600">Employees with loans</span>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100">
+                      <Users className="h-4 w-4" />
+                    </span>
+                  </div>
+                  <div className="mt-2">
+                    <p className="text-2xl font-semibold tracking-tight text-slate-900">
                       <AnimatedNumber value={k.employeesWithLoans} />
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">{k.activeLoans} active · {k.closedLoans} closed</p>
+                    <p className="mt-3 text-xs text-slate-500">{k.activeLoans} active · {k.closedLoans} closed</p>
                   </div>
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-raw-white shadow-sm shadow-brand-600/30">
-                    <Users className="h-5 w-5" />
-                  </span>
                 </button>
                 <LiquidWaveCard
                   label="Total Loan Amount"

@@ -110,62 +110,18 @@ export function AnimatedNumber({
 
 export type LiquidTone = "brand" | "emerald" | "amber" | "rose" | "indigo";
 
-const LIQUID_TONES: Record<
-  LiquidTone,
-  {
-    border: string;
-    waveFront: string;
-    waveBack: string;
-    fillBg: string;
-    badge: string;
-    bubble: string;
-  }
-> = {
-  brand: {
-    border: "border-brand-200",
-    waveFront: "rgba(36, 116, 235, 0.16)",
-    waveBack: "rgba(59, 147, 246, 0.10)",
-    fillBg: "rgba(36, 116, 235, 0.14)",
-    badge: "bg-brand-50 text-brand-700 border-brand-200",
-    bubble: "bg-brand-400/40",
-  },
-  emerald: {
-    border: "border-emerald-200",
-    waveFront: "rgba(16, 185, 129, 0.18)",
-    waveBack: "rgba(52, 211, 153, 0.11)",
-    fillBg: "rgba(16, 185, 129, 0.16)",
-    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    bubble: "bg-emerald-400/40",
-  },
-  amber: {
-    border: "border-amber-200",
-    waveFront: "rgba(245, 158, 11, 0.18)",
-    waveBack: "rgba(251, 191, 36, 0.11)",
-    fillBg: "rgba(245, 158, 11, 0.15)",
-    badge: "bg-amber-50 text-amber-800 border-amber-200",
-    bubble: "bg-amber-400/40",
-  },
-  rose: {
-    border: "border-rose-200",
-    waveFront: "rgba(244, 63, 94, 0.18)",
-    waveBack: "rgba(251, 113, 133, 0.11)",
-    fillBg: "rgba(244, 63, 94, 0.15)",
-    badge: "bg-rose-50 text-rose-700 border-rose-200",
-    bubble: "bg-rose-400/40",
-  },
-  indigo: {
-    border: "border-indigo-200",
-    waveFront: "rgba(99, 102, 241, 0.18)",
-    waveBack: "rgba(129, 140, 248, 0.11)",
-    fillBg: "rgba(99, 102, 241, 0.15)",
-    badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
-    bubble: "bg-indigo-400/40",
-  },
+const LIQUID_TONES: Record<LiquidTone, { meter: string; icon: string; text: string }> = {
+  brand: { meter: "bg-brand-600", icon: "bg-brand-50 text-brand-700 ring-brand-100", text: "text-brand-700" },
+  emerald: { meter: "bg-emerald-600", icon: "bg-emerald-50 text-emerald-700 ring-emerald-100", text: "text-emerald-700" },
+  amber: { meter: "bg-amber-500", icon: "bg-amber-50 text-amber-800 ring-amber-100", text: "text-amber-800" },
+  rose: { meter: "bg-rose-600", icon: "bg-rose-50 text-rose-700 ring-rose-100", text: "text-rose-700" },
+  indigo: { meter: "bg-indigo-600", icon: "bg-indigo-50 text-indigo-700 ring-indigo-100", text: "text-indigo-700" },
 };
 
 /**
- * Financial KPI card with a layered SVG liquid-wave level representing the
- * real percentage (e.g., recovered/total), animated numeric counter, and subtle bubbles.
+ * KPI tile for a figure that is also a share of a whole (e.g. recovered /
+ * total): the value, a hint, and a thin meter for the real percentage.
+ * (The name is historical; it no longer draws a liquid animation.)
  */
 export function LiquidWaveCard({
   label,
@@ -184,7 +140,7 @@ export function LiquidWaveCard({
   amount: number;
   currency?: boolean;
   decimals?: number;
-  /** Fill percentage 0–100 representing the ratio/level. */
+  /** Share 0–100 shown by the meter. */
   percent: number;
   hint?: string;
   tone?: LiquidTone;
@@ -199,77 +155,32 @@ export function LiquidWaveCard({
 
   return (
     <Tag
-      {...(onClick ? { type: "button" as const, onClick } : {})}
+      {...(onClick ? { type: "button" as const, onClick, "aria-pressed": active } : {})}
       className={cn(
-        "animate-card-in group relative flex w-full flex-col justify-between overflow-hidden rounded-xl border bg-white p-4 text-left shadow-sm transition-colors duration-200",
-        palette.border,
-        active && "ring-2 ring-brand-500/40",
-        onClick && "cursor-pointer",
+        "animate-card-in group flex w-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 text-left shadow-card transition-[border-color,box-shadow] duration-base ease-out",
+        active && "border-brand-300 ring-2 ring-brand-500/25",
+        onClick && "cursor-pointer hover:border-slate-300 hover:shadow-raised",
         className,
       )}
     >
-      {/* Liquid fill container anchored to bottom */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 transition-[height] duration-700 ease-out"
-        style={{ height: `${clamped}%` }}
-      >
-        {/* Back drifting wave */}
-        <svg
-          viewBox="0 0 240 24"
-          preserveAspectRatio="none"
-          className="animate-wave-slow absolute -top-3 left-0 h-3.5 w-[200%]"
-        >
-          <path
-            d="M0 12 Q 30 2, 60 12 T 120 12 T 180 12 T 240 12 V 24 H 0 Z"
-            fill={palette.waveBack}
-          />
-        </svg>
-        {/* Front drifting wave */}
-        <svg
-          viewBox="0 0 240 24"
-          preserveAspectRatio="none"
-          className="animate-wave absolute -top-2.5 left-0 h-3 w-[200%]"
-        >
-          <path
-            d="M0 10 Q 30 20, 60 10 T 120 10 T 180 10 T 240 10 V 24 H 0 Z"
-            fill={palette.waveFront}
-          />
-        </svg>
-        {/* Liquid body */}
-        <div className="h-full w-full" style={{ backgroundColor: palette.fillBg }} />
-        {/* Subtle rising bubbles when level > 10% */}
-        {clamped > 10 ? (
-          <>
-            <span className={cn("animate-bubble absolute bottom-2 left-[18%] h-1.5 w-1.5 rounded-full", palette.bubble)} />
-            <span
-              className={cn("animate-bubble absolute bottom-3 left-[62%] h-1 w-1 rounded-full", palette.bubble)}
-              style={{ animationDelay: "1.6s" }}
-            />
-            <span
-              className={cn("animate-bubble absolute bottom-1.5 left-[82%] h-1.5 w-1.5 rounded-full", palette.bubble)}
-              style={{ animationDelay: "2.8s" }}
-            />
-          </>
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-[13px] font-medium text-slate-600">{label}</span>
+        {icon ? (
+          <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset [&_svg]:h-4 [&_svg]:w-4", palette.icon)}>
+            {icon}
+          </span>
         ) : null}
       </div>
 
-      {/* Foreground content */}
-      <div className="relative z-10 flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</span>
-        <div className="flex items-center gap-1.5">
-          <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold tabular-nums", palette.badge)}>
-            {Math.round(clamped)}%
-          </span>
-          {icon}
-        </div>
-      </div>
-
-      <div className="relative z-10 mt-2.5">
-        <p className="text-2xl font-bold tracking-tight text-slate-900">
+      <div className="mt-2">
+        <p className="text-2xl font-semibold tracking-tight text-slate-900">
           <AnimatedNumber value={amount} currency={currency} decimals={decimals} />
         </p>
-        {hint ? <p className="mt-1 text-xs text-slate-600">{hint}</p> : null}
+        <div className="mt-3 flex items-center gap-2.5">
+          <AnimatedBar percent={clamped} colorClass={palette.meter} heightClass="h-1" className="flex-1" />
+          <span className={cn("text-xs font-semibold tabular-nums", palette.text)}>{Math.round(clamped)}%</span>
+        </div>
+        {hint ? <p className="mt-1.5 text-xs text-slate-500">{hint}</p> : null}
       </div>
     </Tag>
   );
@@ -325,7 +236,7 @@ export function ProgressRing({
             className="transition-[stroke-dashoffset] duration-700 ease-out"
           />
         </svg>
-        <span className="absolute text-[11px] font-bold tabular-nums text-slate-900">
+        <span className="absolute text-[11px] font-semibold tabular-nums text-slate-900">
           <AnimatedNumber value={Math.round(clamped)} suffix="%" />
         </span>
       </div>

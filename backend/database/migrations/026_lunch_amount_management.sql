@@ -177,9 +177,10 @@ INSERT IGNORE INTO `lunch_settings` (`key`, `value`) VALUES
 ('custom_fields', '[]');
 
 -- ---------------------------------------------------------------------------
--- Access: Admin gets the whole module; the HR roles get day-to-day work
--- (view, add, edit, import, export). Deleting records and changing settings
--- stay with Admin. INSERT IGNORE keeps re-runs harmless.
+-- Access: Admin gets the whole module; the HR Manager role (HR_ADMIN) gets
+-- day-to-day work (view, add, edit, import, export). Deleting records and
+-- changing settings stay with Admin, and no other role gets access.
+-- INSERT IGNORE keeps re-runs harmless.
 -- ---------------------------------------------------------------------------
 INSERT IGNORE INTO `role_module_access` (`roleId`, `grant`)
 SELECT r.id, g.grant_key FROM `roles` r
@@ -195,10 +196,5 @@ JOIN (
   SELECT 'HR_ADMIN', 'lunch_amount:create' UNION ALL
   SELECT 'HR_ADMIN', 'lunch_amount:edit' UNION ALL
   SELECT 'HR_ADMIN', 'lunch_amount:upload' UNION ALL
-  SELECT 'HR_ADMIN', 'lunch_amount:export' UNION ALL
-  SELECT 'HR_EXECUTIVE', 'lunch_amount:view' UNION ALL
-  SELECT 'HR_EXECUTIVE', 'lunch_amount:create' UNION ALL
-  SELECT 'HR_EXECUTIVE', 'lunch_amount:edit' UNION ALL
-  SELECT 'HR_EXECUTIVE', 'lunch_amount:upload' UNION ALL
-  SELECT 'HR_EXECUTIVE', 'lunch_amount:export'
+  SELECT 'HR_ADMIN', 'lunch_amount:export'
 ) g ON g.code = r.code;

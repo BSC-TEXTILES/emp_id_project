@@ -134,9 +134,11 @@ export function RecoveryChart({ data }: { data: MonthlyPoint[] }) {
               {ticks.map((t) => (
                 <g key={t}>
                   <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} style={{ stroke: t === 0 ? AXIS : GRID }} strokeWidth={1} />
-                  <text x={pad.left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize="11" style={{ fill: INK_2 }} className="tabular-nums">
-                    {moneyCompact(t)}
-                  </text>
+                  {empty ? null : (
+                    <text x={pad.left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize="11" style={{ fill: INK_2 }} className="tabular-nums">
+                      {moneyCompact(t)}
+                    </text>
+                  )}
                 </g>
               ))}
               {data.map((d, i) => {
@@ -181,7 +183,7 @@ export function RecoveryChart({ data }: { data: MonthlyPoint[] }) {
           ) : null}
           {hover !== null && data[hover] ? (
             <div
-              className="pointer-events-none absolute top-2 z-10 w-52 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg"
+              className="pointer-events-none absolute top-2 z-10 w-52 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-overlay"
               style={{ left: Math.min(Math.max(0, pad.left + band * hover + band / 2 - 104), Math.max(0, width - 208)) }}
             >
               <p className="mb-1 font-medium text-slate-900">{data[hover].label}</p>
@@ -274,7 +276,7 @@ export function LocationBars({ data }: { data: LocationPoint[] }) {
                 <span className="w-24 text-right text-xs font-medium tabular-nums text-slate-900">{moneyCompact(d.outstanding)}</span>
               </div>
               {hover === d.location ? (
-                <div className="pointer-events-none absolute right-0 top-full z-10 mt-1 w-56 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg">
+                <div className="pointer-events-none absolute right-0 top-full z-10 mt-1 w-56 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-overlay">
                   <p className="mb-1 font-medium text-slate-900">{d.location}</p>
                   <p className="flex justify-between"><span className="text-slate-500">Outstanding</span><strong className="tabular-nums">{money(d.outstanding)}</strong></p>
                   <p className="flex justify-between"><span className="text-slate-500">Overdue</span><strong className="tabular-nums">{money(d.overdue)}</strong></p>

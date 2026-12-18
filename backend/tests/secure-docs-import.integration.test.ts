@@ -17,6 +17,14 @@ const BASE = process.env.BSC_TEST_BASE_URL || "http://127.0.0.1:3000";
 const SHADOW = process.env.DB_NAME === "bsc_hrms_shadow";
 const PASSWORD = "SecureDoc#2026a";
 const TAG = `sdt${Date.now().toString(36)}`;
+// Identifiers must be unique per run: the shadow DB holds real employees, and the
+// import correctly rejects a UAN, mobile or account number that is already in use.
+const digits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join("");
+const UAN = `1${digits(11)}`;
+const ACCOUNT = `${digits(8)}9012`;
+const MOBILE_NEW = `9${digits(9)}`;
+const MOBILE_NOID = `8${digits(9)}`;
+const MOBILE_NOID_FIXED = `7${digits(9)}`;
 const email = (n: string) => `${TAG}.${n}@example.test`;
 
 class Client {
@@ -288,11 +296,11 @@ describe.skipIf(!SHADOW)("secure documents, email and master import (shadow DB o
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Employees");
     ws.addRow(["Employee ID", "Employee Name", "Father's/Husband's Name", "Mobile Number", "Email Address", "Permanent Address", "Bank Name", "Bank Account Number", "IFSC Code", "UAN Number", "ESI Number", "Gross Salary"]);
-    ws.addRow([codes.A, "", "", "", email("a.new"), "", "State Bank of India", "123456789012", "SBIN0001234", "100200300400", "", "18500"]);
+    ws.addRow([codes.A, "", "", "", email("a.new"), "", "State Bank of India", ACCOUNT, "SBIN0001234", UAN, "", "18500"]);
     ws.addRow([codes.B, "", "", "", "", "", "", "", "", "", "", ""]);
     ws.addRow([codes.C, "", "", "12345", "", "", "", "", "", "", "", ""]);
-    ws.addRow([codes.NEW, "New Joiner", "Father Name", "9000044444", "", "Davangere", "", "", "", "", "", ""]);
-    ws.addRow(["", "No Id Person", "", "9000055555", "", "", "", "", "", "", "", ""]);
+    ws.addRow([codes.NEW, "New Joiner", "Father Name", MOBILE_NEW, "", "Davangere", "", "", "", "", "", ""]);
+    ws.addRow(["", "No Id Person", "", MOBILE_NOID, "", "", "", "", "", "", "", ""]);
     ws.addRow([codes.C, "", "", "", "", "", "", "", "", "", "", ""]);
     const form = new FormData();
     form.set("file", new File([Buffer.from(await wb.xlsx.writeBuffer())], `${TAG}.xlsx`));
@@ -318,11 +326,11 @@ describe.skipIf(!SHADOW)("secure documents, email and master import (shadow DB o
     const detail = await (await admin.get(`/api/master-import/${importUid}?tab=missing`)).json();
     const noId = detail.rows.find((r: { category: string }) => r.category === "MISSING_ID");
     // Still no Employee ID: stays flagged for manual verification, never guessed from the name.
-    const still = await (await admin.post(`/api/master-import/${importUid}`, { action: "correct", rowId: noId.id, values: { mobile: "9000055556" } })).json();
+    const still = await (await admin.post(`/api/master-import/${importUid}`, { action: "correct", rowId: noId.id, values: { mobile: MOBILE_NOID_FIXED } })).json();
     expect(still.category).toBe("MISSING_ID");
-    const bad = await (await admin.post(`/api/master-import/${importUid}`, { action: "correct", rowId: noId.id, values: { employeeCode: `${codes.NEW}X`, mobile: "123", fatherName: "F", permanentAddress: "Davangere" } })).json();
+    const bad = await (await admin.post(`/api/master-import/${importUid}`, { action: "correct", rowId: noId.id, values: { employeeCode: `${codes.NEW}X`, mobile: "123", fatherName: "Father Test", permanentAddress: "Davangere" } })).json();
     expect(bad.category).toBe("INVALID");
-    const fixed = await (await admin.post(`/api/master-import/${importUid}`, { action: "correct", rowId: noId.id, values: { mobile: "9000055556" } })).json();
+    const fixed = await (await admin.post(`/api/master-import/${importUid}`, { action: "correct", rowId: noId.id, values: { mobile: MOBILE_NOID_FIXED } })).json();
     expect(fixed.category).toBe("NEW");
   });
 
@@ -340,13 +348,13 @@ describe.skipIf(!SHADOW)("secure documents, email and master import (shadow DB o
     expect(result).toMatchObject({ status: "COMMITTED", applied: 2, failed: 0 });
 
     const e = await queryOne<{ email: string; uanNumber: string }>("SELECT email, uanNumber FROM employees WHERE id = ?", [ids.empA]);
-    expect(e).toMatchObject({ email: email("a.new"), uanNumber: "100200300400" });
+    expect(e).toMatchObject({ email: email("a.new"), uanNumber: UAN });
     const bank = await queryOne<{ accountNumberEncrypted: string; ifscCode: string; accountNumberMasked: string }>("SELECT * FROM employee_bank_details WHERE employeeId = ?", [ids.empA]);
     expect(bank?.ifscCode).toBe("SBIN0001234");
-    expect(bank?.accountNumberEncrypted).not.toContain("123456789012");
-    expect(decryptSecret(bank!.accountNumberEncrypted)).toBe("123456789012");
+    expect(bank?.accountNumberEncrypted).not.toContain(ACCOUNT);
+    expect(decryptSecret(bank!.accountNumberEncrypted)).toBe(ACCOUNT);
     const pf = await queryOne<{ uanNumber: string }>("SELECT uanNumber FROM employee_pf_details WHERE employeeId = ?", [ids.empA]);
-    expect(pf?.uanNumber).toBe("100200300400");
+    expect(pf?.uanNumber).toBe(UAN);
     const salary = await queryOne<{ grossSalary: string; isCurrent: number }>("SELECT grossSalary, isCurrent FROM employee_salary_structures WHERE employeeId = ?", [ids.empA]);
     expect(Number(salary?.grossSalary)).toBe(18500);
     const reg = await queryOne<{ statusCode: string; requestedEmployeeCode: string }>("SELECT statusCode, requestedEmployeeCode FROM employee_registrations WHERE requestedEmployeeCode = ?", [codes.NEW]);

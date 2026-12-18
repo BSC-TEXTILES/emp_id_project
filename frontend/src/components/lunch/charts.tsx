@@ -85,7 +85,7 @@ function ChartFrame({ legend, table, children, empty }: { legend?: React.ReactNo
 function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: React.ReactNode }) {
   const left = Math.min(Math.max(8, x - 80), Math.max(8, width - 176));
   return (
-    <div className="pointer-events-none absolute z-10 w-44 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg" style={{ left, top: Math.max(0, y - 8) }}>
+    <div className="pointer-events-none absolute z-10 w-44 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-overlay" style={{ left, top: Math.max(0, y - 8) }}>
       {children}
     </div>
   );

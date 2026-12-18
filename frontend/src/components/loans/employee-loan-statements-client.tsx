@@ -75,7 +75,7 @@ const money = (value: number | string) =>
 
 const formatDate = (dateStr?: string | null) => dateStr ? new Date(dateStr + "T00:00:00.000Z").toLocaleDateString("en-IN", { timeZone: "UTC" }) : "—";
 
-export function EmployeeLoanStatementsClient() {
+export function EmployeeLoanStatementsClient({ canViewRegister = false }: { canViewRegister?: boolean }) {
   const [employee, setEmployee] = useState<PickedEmployee | null>(null);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [loading, setLoading] = useState(false);
@@ -229,11 +229,13 @@ export function EmployeeLoanStatementsClient() {
             </div>
           </Card>
 
-          <MasterLoanRegisterTable
-            title={`29-Column Master Loan Register — ${loans[0].employee.fullName} (${loans[0].employee.employeeCode})`}
-            employeeId={employee.id}
-            compact
-          />
+          {canViewRegister && (
+            <MasterLoanRegisterTable
+              title={`29-Column Master Loan Register — ${loans[0].employee.fullName} (${loans[0].employee.employeeCode})`}
+              employeeId={employee.id}
+              compact
+            />
+          )}
 
           {/* Loans List */}
           {loading ? (
@@ -252,7 +254,7 @@ export function EmployeeLoanStatementsClient() {
               <h2 className="font-bold text-slate-900">Loan Portfolio ({loans.length} loans)</h2>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {loans.map((loan) => (
-                  <Card key={loan.id} className="p-5 hover:shadow-md transition-shadow border-l-4 border-brand-500">
+                  <Card key={loan.id} className="p-5 hover:shadow-raised transition-shadow border-l-4 border-brand-500">
                     <div className="flex items-start justify-between gap-3 mb-3">
                       <div>
                         <h3 className="font-bold text-slate-900">{loan.reference}</h3>

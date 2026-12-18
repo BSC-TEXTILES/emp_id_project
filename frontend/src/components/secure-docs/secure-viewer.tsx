@@ -343,7 +343,7 @@ export function SecureViewer({ share, document: documentUid, onClose }: { share?
 
       <div ref={scrollRef} onScroll={onScroll} className="secure-print-area relative flex-1 overflow-auto px-3 py-6 sm:px-6">
         {phase !== "ready" && phase !== "error" ? (
-          <div className="mx-auto mt-16 w-full max-w-sm rounded-xl border border-white/10 bg-slate-900/90 p-6 text-white shadow-2xl">
+          <div className="mx-auto mt-16 w-full max-w-sm rounded-xl border border-white/10 bg-slate-900/90 p-6 text-white shadow-overlay">
             <Lock className="secure-unlock mx-auto h-9 w-9 text-emerald-400" aria-hidden />
             <ol className="mt-5 space-y-2.5" aria-live="polite">
               {PHASES.map((p, i) => (

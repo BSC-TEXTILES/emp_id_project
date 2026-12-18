@@ -823,7 +823,7 @@ export function ImportReview({ initial, onRestart }: { initial: ImportDetail; on
       </div>
 
       {previewing && canImport ? (
-        <div className="card sticky bottom-3 z-10 space-y-3 px-4 py-4 shadow-lg">
+        <div className="card sticky bottom-3 z-10 space-y-3 px-4 py-4 shadow-overlay">
           {needsMode ? (
             <fieldset>
               <legend className="text-sm font-medium text-slate-900">{c.toUpdate} row(s) match lunch records that are already saved with different values. What should happen to them?</legend>

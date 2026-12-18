@@ -41,9 +41,9 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
   const [trackError, setTrackError] = useState<string | null>(null);
   const [trackResult, setTrackResult] = useState<{
     type: string;
-    trackingId: string;
+    trackingId: string | null;
     employeeCode: string | null;
-    applicantName: string;
+    applicantName: string | null;
     location: string | null;
     department: string | null;
     status: string;
@@ -318,7 +318,7 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
       {trackResult ? (
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-slate-900">{trackResult.applicantName.toUpperCase()}</span>
+            <span className="font-bold text-slate-900">{trackResult.applicantName?.toUpperCase() ?? "—"}</span>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                 ["APPROVED", "ACTIVE", "SELECTED", "JOINED"].includes(trackResult.status)
@@ -339,7 +339,12 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
             </span>
           </div>
           <div className="text-[11px] text-slate-600">
-            <span>{trackResult.type}</span> · Tracking ID: <span className="font-mono font-semibold">{trackResult.trackingId}</span>
+            <span>{trackResult.type}</span>
+            {trackResult.trackingId ? (
+              <>
+                {" "}· Tracking ID: <span className="font-mono font-semibold">{trackResult.trackingId}</span>
+              </>
+            ) : null}
             {trackResult.employeeCode ? (
               <>
                 {" "}· Emp ID: <span className="font-mono font-semibold text-brand-700">{trackResult.employeeCode}</span>

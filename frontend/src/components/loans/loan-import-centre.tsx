@@ -705,7 +705,7 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
             </div>
           ) : null}
 
-          {(tab === "register" || tab === "recovery" || tab === "update") ? (
+          {(tab === "register" || tab === "recovery" || tab === "update") && permissions.includes("loans.export") ? (
             <MasterLoanRegisterTable
               title={
                 tab === "register"
@@ -775,7 +775,7 @@ export function LoanImportCentre({ permissions }: { permissions: string[] }) {
                     <td className="px-3 py-2">{b.uploadedBy}</td>
                     <td className="px-3 py-2">{new Date(b.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</td>
                     <td className="px-3 py-2 text-right space-x-2">
-                      {b.hasSourceFile ? (
+                      {b.hasSourceFile && permissions.includes("loans.export") ? (
                         <a
                           href={`/api/loans/excel?batchId=${b.id}&downloadSource=1`}
                           className="font-medium text-brand-700 hover:underline"

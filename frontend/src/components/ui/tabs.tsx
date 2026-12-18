@@ -19,7 +19,7 @@ export function TabsTrigger({ value, children }: { value: string; children: Reac
   return (
     <TabsPrimitive.Trigger
       value={value}
-      className="whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-slate-500 outline-none transition hover:text-slate-800 data-[state=active]:border-brand-600 data-[state=active]:text-brand-700"
+      className="-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-slate-500 transition-colors duration-fast hover:text-slate-900 data-[state=active]:border-brand-600 data-[state=active]:text-slate-900"
     >
       {children}
     </TabsPrimitive.Trigger>
@@ -28,7 +28,7 @@ export function TabsTrigger({ value, children }: { value: string; children: Reac
 
 export function TabsContent({ value, children, className }: { value: string; children: React.ReactNode; className?: string }) {
   return (
-    <TabsPrimitive.Content value={value} className={cn("focus:outline-none", className)}>
+    <TabsPrimitive.Content value={value} className={cn("focus:outline-none data-[state=active]:animate-fade-in", className)}>
       {children}
     </TabsPrimitive.Content>
   );

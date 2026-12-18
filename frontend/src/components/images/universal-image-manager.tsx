@@ -412,7 +412,7 @@ export function UniversalImageManager({
           {images.map((img) => (
             <div
               key={`${img.id}-${img.version}`}
-              className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md flex flex-col"
+              className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-raised flex flex-col"
             >
               <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden flex items-center justify-center">
                 <img

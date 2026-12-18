@@ -1,23 +1,28 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { 
-  Briefcase, 
-  Search, 
-  Filter, 
-  UserCheck, 
-  FileText, 
-  Calendar, 
-  Clock, 
-  AlertCircle, 
-  CheckCircle2, 
-  Eye, 
-  UserPlus, 
-  Loader2, 
-  ExternalLink, 
-  Phone, 
-  Mail
+import { useState, useEffect } from "react";
+import {
+  AlertCircle,
+  Briefcase,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Eye,
+  FileText,
+  Mail,
+  Phone,
+  Search,
+  UserCheck,
+  UserPlus,
+  X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonClass } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/card";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 
 interface JobApplication {
   id: string;
@@ -86,15 +91,25 @@ function toApplication(r: ApplicationRow): JobApplication {
   };
 }
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  NEW: { label: "New Application", color: "text-blue-700", bg: "bg-blue-50 border-blue-200" },
-  UNDER_REVIEW: { label: "Under Review", color: "text-amber-700", bg: "bg-amber-50 border-amber-200" },
-  SHORTLISTED: { label: "Shortlisted", color: "text-purple-700", bg: "bg-purple-50 border-purple-200" },
-  INTERVIEW_SCHEDULED: { label: "Interview Scheduled", color: "text-indigo-700", bg: "bg-indigo-50 border-indigo-200" },
-  SELECTED: { label: "Selected", color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-200" },
-  REJECTED: { label: "Rejected", color: "text-rose-700", bg: "bg-rose-50 border-rose-200" },
-  ON_HOLD: { label: "On Hold", color: "text-slate-700", bg: "bg-slate-100 border-slate-200" },
-  JOINED: { label: "Joined (Employee)", color: "text-teal-700", bg: "bg-teal-50 border-teal-200" },
+type Tone = "blue" | "green" | "amber" | "red" | "slate";
+
+const STATUS_CONFIG: Record<string, { label: string; tone: Tone }> = {
+  NEW: { label: "New", tone: "blue" },
+  UNDER_REVIEW: { label: "Under review", tone: "amber" },
+  SHORTLISTED: { label: "Shortlisted", tone: "blue" },
+  INTERVIEW_SCHEDULED: { label: "Interview scheduled", tone: "blue" },
+  SELECTED: { label: "Selected", tone: "green" },
+  REJECTED: { label: "Rejected", tone: "red" },
+  ON_HOLD: { label: "On hold", tone: "slate" },
+  JOINED: { label: "Joined", tone: "green" },
+};
+
+const TONE_DOT: Record<Tone, string> = {
+  blue: "bg-brand-500",
+  green: "bg-emerald-500",
+  amber: "bg-amber-500",
+  red: "bg-red-500",
+  slate: "bg-slate-400",
 };
 
 export function JobApplicationManager({ canManage = false, options }: { canManage?: boolean; options: HireOptions }) {
@@ -166,7 +181,7 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
       });
       const data = await res.json();
       if (res.ok) {
-        setMessage({ type: "success", text: `Application updated to ${newStatus}` });
+        setMessage({ type: "success", text: `Application moved to ${STATUS_CONFIG[newStatus]?.label ?? newStatus}.` });
         setStatusModalOpen(false);
         fetchApplications();
         if (selectedApp) {
@@ -239,541 +254,370 @@ export function JobApplicationManager({ canManage = false, options }: { canManag
     return matchesSearch && matchesStatus;
   });
 
+  const counts = Object.fromEntries(
+    Object.keys(STATUS_CONFIG).map((key) => [key, applications.filter((a) => a.status === key).length]),
+  ) as Record<string, number>;
+  const set = (patch: Partial<typeof convertForm>) => setConvertForm({ ...convertForm, ...patch });
+  const canHire = Boolean(convertForm.locationId && convertForm.departmentId && convertForm.designationId && convertForm.dateOfJoining);
+
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 bg-gradient-to-r from-blue-900 to-indigo-900 rounded-2xl text-white shadow-xl">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-3">
-            <Briefcase className="w-7 h-7 text-blue-300" />
-            Recruitment & Job Application Management
-          </h1>
-          <p className="text-blue-100 text-sm mt-1">
-            Track candidates, manage interview stages, and seamlessly onboard hired candidates with auto-generated QR codes.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <a
-            href="/apply"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl text-sm transition-all shadow-md"
-          >
-            <ExternalLink className="w-4 h-4" />
-            Public Job Application Form
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Operations"
+        title="Recruitment"
+        subtitle="Track candidates through each stage, record interviews and onboard hires with an employee ID and QR code."
+        actions={
+          <a href="/apply" target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: "outline", size: "sm", className: "h-9" })}>
+            <ExternalLink className="h-4 w-4" /> Public application form
           </a>
-        </div>
-      </div>
+        }
+      />
 
-      {message && (
-        <div className={`p-4 rounded-xl flex items-center justify-between border ${message.type === "success" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-800 border-rose-200"}`}>
-          <div className="flex items-center gap-3">
-            {message.type === "success" ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertCircle className="w-5 h-5 text-rose-600" />}
-            <span className="text-sm font-medium">{message.text}</span>
-            {message.type === "success" && hired ? (
-              <a href={`/dashboard/employees/${hired.id}`} className="text-sm font-semibold underline">
-                Open employee
-              </a>
-            ) : null}
+      {message ? (
+        <div
+          role={message.type === "error" ? "alert" : "status"}
+          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${message.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-900"}`}
+        >
+          <div className="flex min-w-0 items-start gap-2.5">
+            {message.type === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />}
+            <span>
+              {message.text}
+              {message.type === "success" && hired ? (
+                <a href={`/dashboard/employees/${hired.id}`} className="ml-2 font-semibold underline underline-offset-2">
+                  Open employee
+                </a>
+              ) : null}
+            </span>
           </div>
-          <button onClick={() => setMessage(null)} className="text-xs font-semibold uppercase hover:underline">Dismiss</button>
+          <button type="button" onClick={() => setMessage(null)} aria-label="Dismiss message" className="rounded p-0.5 opacity-70 hover:opacity-100">
+            <X className="h-4 w-4" />
+          </button>
         </div>
-      )}
+      ) : null}
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-        {Object.entries(STATUS_CONFIG).map(([key, config]) => {
-          const count = applications.filter((a) => a.status === key).length;
-          return (
-            <div 
-              key={key} 
-              onClick={() => setStatusFilter(statusFilter === key ? "ALL" : key)}
-              className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                statusFilter === key ? "ring-2 ring-blue-500 shadow-md bg-white" : "bg-white/80 hover:bg-white"
-              }`}
-            >
-              <div className="text-xs font-semibold text-slate-500 truncate">{config.label}</div>
-              <div className={`text-xl font-bold mt-1 ${config.color}`}>{count}</div>
-            </div>
-          );
-        })}
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by stage">
+        <button
+          type="button"
+          onClick={() => setStatusFilter("ALL")}
+          aria-pressed={statusFilter === "ALL"}
+          className={stageChip(statusFilter === "ALL")}
+        >
+          All <span className="tabular-nums text-slate-500">{applications.length}</span>
+        </button>
+        {Object.entries(STATUS_CONFIG).map(([key, config]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === key ? "ALL" : key)}
+            aria-pressed={statusFilter === key}
+            className={stageChip(statusFilter === key)}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${TONE_DOT[config.tone]}`} aria-hidden />
+            {config.label} <span className="tabular-nums text-slate-500">{counts[key]}</span>
+          </button>
+        ))}
       </div>
 
-      {/* Controls */}
-      <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search candidate, role, email, phone..."
+      <div className="card flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            type="search"
+            placeholder="Search by name, role, email or phone"
+            aria-label="Search applications"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="pl-9"
           />
         </div>
-
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <Filter className="w-4 h-4 text-slate-500" />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="ALL">All Application Stages</option>
-            {Object.entries(STATUS_CONFIG).map(([val, conf]) => (
-              <option key={val} value={val}>{conf.label}</option>
-            ))}
-          </select>
-        </div>
+        <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Application stage" className="sm:w-56">
+          <option value="ALL">All stages</option>
+          {Object.entries(STATUS_CONFIG).map(([val, conf]) => (
+            <option key={val} value={val}>{conf.label}</option>
+          ))}
+        </Select>
       </div>
 
-      {/* Main Content: Split List and Detail */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Applications List */}
-        <div className="lg:col-span-2 space-y-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="space-y-3 lg:col-span-2">
           {loading ? (
-            <div className="flex items-center justify-center p-12 bg-white rounded-2xl border border-slate-200">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+            <div className="space-y-3" aria-busy="true" aria-label="Loading applications">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="card space-y-3 p-5">
+                  <div className="skeleton h-4 w-48" />
+                  <div className="skeleton h-3 w-32" />
+                  <div className="skeleton h-3 w-full" />
+                </div>
+              ))}
             </div>
           ) : filteredApps.length === 0 ? (
-            <div className="text-center p-12 bg-white rounded-2xl border border-slate-200 text-slate-500">
-              <Briefcase className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-              <p className="font-medium text-slate-700">No applications found</p>
-              <p className="text-sm mt-1">Try clearing your search filters or share the public application link.</p>
+            <div className="card">
+              <EmptyState
+                icon={<Briefcase className="h-5 w-5" />}
+                title={applications.length ? "No applications match" : "No applications yet"}
+                description={applications.length ? "Clear the search or stage filter to see more candidates." : "Share the public application form to start receiving candidates."}
+              />
             </div>
           ) : (
             filteredApps.map((app) => {
-              const statusCfg = STATUS_CONFIG[app.status] || { label: app.status, color: "text-slate-700", bg: "bg-slate-100 border-slate-200" };
+              const statusCfg = STATUS_CONFIG[app.status] ?? { label: app.status, tone: "slate" as const };
               const isSelected = selectedApp?.id === app.id;
-
               return (
-                <div
+                <button
                   key={app.id}
+                  type="button"
                   onClick={() => setSelectedApp(app)}
-                  className={`p-5 rounded-2xl border transition-all cursor-pointer bg-white ${
-                    isSelected ? "ring-2 ring-blue-500 shadow-md border-blue-200" : "hover:border-slate-300 shadow-sm"
-                  }`}
+                  aria-pressed={isSelected}
+                  className={`card card-interactive block w-full p-4 text-left sm:p-5 ${isSelected ? "border-brand-400 ring-2 ring-brand-500/20" : ""}`}
                 >
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-slate-900 text-base">{app.candidateName}</h3>
-                        <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold border ${statusCfg.bg} ${statusCfg.color}`}>
-                          {statusCfg.label}
-                        </span>
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="truncate text-[15px] font-semibold text-slate-900">{app.candidateName}</h3>
+                        <Badge tone={statusCfg.tone}>{statusCfg.label}</Badge>
                       </div>
-                      <p className="text-sm font-medium text-blue-600 mt-0.5">{app.appliedPosition}</p>
+                      <p className="mt-0.5 text-sm text-slate-600">{app.appliedPosition || "Position not specified"}</p>
                     </div>
-
-                    <div className="text-right text-xs text-slate-400">
+                    <p className="text-xs text-slate-500">
                       Applied {new Date(app.createdAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
-                    </div>
+                    </p>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Mail className="w-3.5 h-3.5 text-slate-400" />
-                      <span className="truncate">{app.email}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{app.phone}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{app.experienceYears ?? 0} yrs experience</span>
-                    </div>
+                  <div className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600 sm:grid-cols-3">
+                    <span className="flex min-w-0 items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="truncate">{app.email || "No email"}</span></span>
+                    <span className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />{app.phone || "No phone"}</span>
+                    <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />{app.experienceYears ?? 0} yrs experience</span>
                   </div>
 
-                  {app.createdEmployee && (
-                    <div className="mt-3 p-2 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center justify-between text-xs text-emerald-800">
-                      <span className="font-medium flex items-center gap-1.5">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        Onboarded as Employee: {app.createdEmployee.employeeId} ({app.createdEmployee.name})
-                      </span>
-                      {app.createdEmployee.qrCode && (
-                        <span className="bg-emerald-700 text-white px-2 py-0.5 rounded text-[10px] font-semibold">
-                          QR Generated
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
+                  {app.createdEmployee ? (
+                    <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      Onboarded as {app.createdEmployee.employeeId} · {app.createdEmployee.name}
+                      {app.createdEmployee.qrCode ? <span className="ml-auto text-emerald-700">QR issued</span> : null}
+                    </p>
+                  ) : null}
+                </button>
               );
             })
           )}
         </div>
 
-        {/* Right Column: Application Details & Actions */}
-        <div className="lg:col-span-1">
+        <aside className="lg:col-span-1" aria-label="Application details">
           {selectedApp ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm sticky top-6 space-y-6">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-slate-900">Application Details</h2>
-                <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold border ${STATUS_CONFIG[selectedApp.status]?.bg} ${STATUS_CONFIG[selectedApp.status]?.color}`}>
-                  {STATUS_CONFIG[selectedApp.status]?.label}
-                </span>
+            <div className="card space-y-5 p-5 lg:sticky lg:top-20">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="eyebrow">Candidate</p>
+                  <h2 className="mt-1 truncate text-lg font-semibold text-slate-900">{selectedApp.candidateName}</h2>
+                  <p className="text-sm text-slate-600">{selectedApp.appliedPosition || "Position not specified"}</p>
+                </div>
+                <Badge tone={STATUS_CONFIG[selectedApp.status]?.tone ?? "slate"}>{STATUS_CONFIG[selectedApp.status]?.label ?? selectedApp.status}</Badge>
               </div>
 
-              <div className="space-y-3 text-sm">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                <div className="col-span-2">
+                  <dt className="text-xs text-slate-500">Contact</dt>
+                  <dd className="break-words text-slate-800">{selectedApp.email || "No email"}<br />{selectedApp.phone || "No phone"}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-xs text-slate-500">Preferred location</dt>
+                  <dd className="text-slate-800">{selectedApp.storeLocation?.name || "Any location"}</dd>
+                </div>
                 <div>
-                  <div className="text-xs text-slate-400 font-medium">Candidate</div>
-                  <div className="font-semibold text-slate-900 text-base">{selectedApp.candidateName}</div>
-                  <div className="text-slate-600">{selectedApp.email} • {selectedApp.phone}</div>
+                  <dt className="text-xs text-slate-500">Experience</dt>
+                  <dd className="font-medium tabular-nums text-slate-900">{selectedApp.experienceYears ?? 0} years</dd>
                 </div>
-
                 <div>
-                  <div className="text-xs text-slate-400 font-medium">Role & Department</div>
-                  <div className="font-medium text-slate-800">{selectedApp.appliedPosition}</div>
-                  <div className="text-xs text-slate-500">
-                    {selectedApp.department?.name || "General"} • {selectedApp.storeLocation?.name || "All Locations"}
-                  </div>
+                  <dt className="text-xs text-slate-500">Expected salary</dt>
+                  <dd className="font-medium tabular-nums text-slate-900">{selectedApp.expectedSalary ? `₹${selectedApp.expectedSalary.toLocaleString("en-IN")}` : "Not stated"}</dd>
                 </div>
+                {selectedApp.resumeUrl ? (
+                  <div className="col-span-2">
+                    <dt className="text-xs text-slate-500">Resume</dt>
+                    <dd>
+                      <a href={selectedApp.resumeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium text-brand-700 hover:underline">
+                        <FileText className="h-4 w-4" /> Open resume <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
 
-                <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
-                  <div>
-                    <span className="text-slate-400 block">Experience</span>
-                    <span className="font-semibold text-slate-700">{selectedApp.experienceYears ?? 0} Years</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Expected Salary</span>
-                    <span className="font-semibold text-slate-700">₹{selectedApp.expectedSalary ? selectedApp.expectedSalary.toLocaleString("en-IN") : "N/A"}</span>
-                  </div>
+              {selectedApp.interviewDate ? (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+                  <p className="flex items-center gap-1.5 font-medium text-slate-900">
+                    <Calendar className="h-4 w-4 text-slate-500" /> Interview
+                  </p>
+                  <p className="mt-0.5 text-slate-700">{new Date(selectedApp.interviewDate).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
+                  {selectedApp.interviewNotes ? <p className="mt-2 border-t border-slate-200 pt-2 text-slate-600">{selectedApp.interviewNotes}</p> : null}
                 </div>
+              ) : null}
 
-                {/* Resume Download / View */}
-                <div>
-                  <div className="text-xs text-slate-400 font-medium mb-1">Resume / CV</div>
-                  {selectedApp.resumeUrl ? (
-                    <a
-                      href={selectedApp.resumeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 p-2.5 bg-blue-50 text-blue-700 rounded-xl text-xs font-semibold hover:bg-blue-100 transition-colors border border-blue-200"
-                    >
-                      <FileText className="w-4 h-4 text-blue-600" />
-                      View Attached Resume
-                      <ExternalLink className="w-3.5 h-3.5 ml-auto" />
-                    </a>
-                  ) : (
-                    <p className="text-xs text-slate-400 italic">No resume attached</p>
-                  )}
-                </div>
-
-                {/* Interview Information */}
-                {selectedApp.interviewDate && (
-                  <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs space-y-1">
-                    <span className="font-semibold text-indigo-900 flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-                      Interview Scheduled
-                    </span>
-                    <div className="text-indigo-800">{new Date(selectedApp.interviewDate).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</div>
-                    {selectedApp.interviewNotes && (
-                      <p className="text-indigo-700 mt-1 italic border-t border-indigo-200/60 pt-1">
-                        &quot;{selectedApp.interviewNotes}&quot;
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="pt-4 border-t border-slate-100 space-y-2">
-                <button
-                  onClick={() => {
-                    setNewStatus(selectedApp.status);
-                    setInterviewDate(selectedApp.interviewDate ? new Date(selectedApp.interviewDate).toISOString().slice(0, 16) : "");
-                    setInterviewNotes(selectedApp.interviewNotes || "");
-                    setStatusModalOpen(true);
-                  }}
-                  className="w-full py-2.5 px-4 bg-brand-700 hover:bg-brand-800 text-white font-medium rounded-xl text-xs transition-colors shadow-sm flex items-center justify-center gap-2"
-                >
-                  <Clock className="w-4 h-4" />
-                  Update Stage & Interview Notes
-                </button>
-
-                {canManage && !selectedApp.createdEmployeeId && selectedApp.status !== "REJECTED" && (
-                  <button
+              {canManage ? (
+                <div className="space-y-2 border-t border-slate-100 pt-4">
+                  <Button
+                    variant="outline"
+                    className="w-full"
                     onClick={() => {
-                      setConvertForm({
-                        locationId: selectedApp.storeLocationId ?? "",
-                        departmentId: "",
-                        designationId: "",
-                        employmentTypeId: "",
-                        fatherName: "",
-                        dateOfJoining: new Date().toISOString().split("T")[0],
-                        uanNumber: "",
-                        esicNumber: "",
-                        bankAccountNumber: "",
-                        ifscCode: "",
-                        bankName: "",
-                        accountHolderName: selectedApp.candidateName,
-                      });
-                      setConvertModalOpen(true);
+                      setNewStatus(selectedApp.status);
+                      setInterviewDate(selectedApp.interviewDate ? new Date(selectedApp.interviewDate).toISOString().slice(0, 16) : "");
+                      setInterviewNotes(selectedApp.interviewNotes || "");
+                      setStatusModalOpen(true);
                     }}
-                    className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-medium rounded-xl text-xs transition-colors shadow-sm flex items-center justify-center gap-2"
                   >
-                    <UserPlus className="w-4 h-4" />
-                    Convert to Employee & Generate QR
-                  </button>
-                )}
-              </div>
+                    <Clock className="h-4 w-4" /> Update stage & interview
+                  </Button>
+                  {!selectedApp.createdEmployeeId && selectedApp.status !== "REJECTED" ? (
+                    <Button
+                      variant="success"
+                      className="w-full"
+                      onClick={() => {
+                        setConvertForm({
+                          locationId: selectedApp.storeLocationId ?? "",
+                          departmentId: "",
+                          designationId: "",
+                          employmentTypeId: "",
+                          fatherName: "",
+                          dateOfJoining: new Date().toISOString().split("T")[0],
+                          uanNumber: "",
+                          esicNumber: "",
+                          bankAccountNumber: "",
+                          ifscCode: "",
+                          bankName: "",
+                          accountHolderName: selectedApp.candidateName,
+                        });
+                        setConvertModalOpen(true);
+                      }}
+                    >
+                      <UserPlus className="h-4 w-4" /> Hire as employee
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           ) : (
-            <div className="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-8 text-center text-slate-500">
-              <Eye className="w-8 h-8 mx-auto text-slate-400 mb-2" />
-              <p className="text-sm font-medium text-slate-700">Select an application</p>
-              <p className="text-xs text-slate-500 mt-1">Click any candidate card on the left to view full details and take actions.</p>
+            <div className="card">
+              <EmptyState icon={<Eye className="h-5 w-5" />} title="Select an application" description="Choose a candidate to see their details and next steps." />
             </div>
           )}
-        </div>
+        </aside>
       </div>
 
-      {/* Modal 1: Update Application Stage */}
-      {statusModalOpen && selectedApp && (
-        <div className="fixed inset-0 bg-overlay/55 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">Update Application Stage</h3>
-            <p className="text-xs text-slate-500">Update candidate progress for {selectedApp.candidateName}</p>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Stage Status</label>
-                <select
-                  value={newStatus}
-                  onChange={(e) => setNewStatus(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white"
-                >
-                  {Object.entries(STATUS_CONFIG).map(([val, conf]) => (
-                    <option key={val} value={val}>{conf.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Interview Date & Time (Optional)</label>
-                <input
-                  type="datetime-local"
-                  value={interviewDate}
-                  onChange={(e) => setInterviewDate(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Interview Feedback / Notes</label>
-                <textarea
-                  rows={3}
-                  value={interviewNotes}
-                  onChange={(e) => setInterviewNotes(e.target.value)}
-                  placeholder="Record interviewer impressions, test scores, or next steps..."
-                  className="w-full text-sm border border-slate-300 rounded-xl p-3"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t">
-              <button
-                type="button"
-                onClick={() => setStatusModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleStatusUpdate}
-                disabled={actionLoading}
-                className="px-5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl flex items-center gap-2"
-              >
-                {actionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Save Changes
-              </button>
-            </div>
+      <Dialog open={statusModalOpen && Boolean(selectedApp)} onOpenChange={(open) => !actionLoading && setStatusModalOpen(open)}>
+        <DialogContent title="Update application stage" description={selectedApp ? `Record progress for ${selectedApp.candidateName}.` : undefined} className="max-w-md">
+          <div className="space-y-4">
+            <Field label="Stage" htmlFor="ja-stage" required>
+              <Select id="ja-stage" value={newStatus} onChange={(e) => setNewStatus(e.target.value)}>
+                {Object.entries(STATUS_CONFIG).map(([val, conf]) => (
+                  <option key={val} value={val}>{conf.label}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Interview date & time" htmlFor="ja-interview" hint="Optional">
+              <Input id="ja-interview" type="datetime-local" value={interviewDate} onChange={(e) => setInterviewDate(e.target.value)} />
+            </Field>
+            <Field label="Interview notes" htmlFor="ja-notes" hint="Impressions, test scores or next steps">
+              <Textarea id="ja-notes" rows={3} value={interviewNotes} onChange={(e) => setInterviewNotes(e.target.value)} />
+            </Field>
           </div>
-        </div>
-      )}
-
-      {/* Modal 2: Convert Candidate to Employee */}
-      {convertModalOpen && selectedApp && (
-        <div className="fixed inset-0 bg-overlay/55 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                <UserCheck className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Onboard Candidate as Employee</h3>
-                <p className="text-xs text-slate-500">
-                  Converts {selectedApp.candidateName} into an active employee record and generates a unique QR code.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-4 pt-2">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Store <span className="text-rose-600">*</span></label>
-                  <select
-                    value={convertForm.locationId}
-                    onChange={(e) => setConvertForm({ ...convertForm, locationId: e.target.value })}
-                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white"
-                  >
-                    <option value="">Choose…</option>
-                    {options.locations.map((o) => (
-                      <option key={o.id} value={o.id}>{o.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Department <span className="text-rose-600">*</span></label>
-                  <select
-                    value={convertForm.departmentId}
-                    onChange={(e) => setConvertForm({ ...convertForm, departmentId: e.target.value })}
-                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white"
-                  >
-                    <option value="">Choose…</option>
-                    {options.departments.map((o) => (
-                      <option key={o.id} value={o.id}>{o.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Designation <span className="text-rose-600">*</span></label>
-                  <select
-                    value={convertForm.designationId}
-                    onChange={(e) => setConvertForm({ ...convertForm, designationId: e.target.value })}
-                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white"
-                  >
-                    <option value="">Choose…</option>
-                    {options.designations.map((o) => (
-                      <option key={o.id} value={o.id}>{o.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Employment type</label>
-                  <select
-                    value={convertForm.employmentTypeId}
-                    onChange={(e) => setConvertForm({ ...convertForm, employmentTypeId: e.target.value })}
-                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white"
-                  >
-                    <option value="">Choose…</option>
-                    {options.employmentTypes.map((o) => (
-                      <option key={o.id} value={o.id}>{o.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Date of joining <span className="text-rose-600">*</span></label>
-                  <input
-                    type="date"
-                    value={convertForm.dateOfJoining}
-                    onChange={(e) => setConvertForm({ ...convertForm, dateOfJoining: e.target.value })}
-                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Father / guardian name</label>
-                  <input
-                    type="text"
-                    value={convertForm.fatherName}
-                    onChange={(e) => setConvertForm({ ...convertForm, fatherName: e.target.value })}
-                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2"
-                  />
-                </div>
-              </div>
-              <p className="text-[11px] text-slate-500">
-                Confirming approves the hire: the employee ID, QR code and ID card are created and the on-boarding lifecycle is completed in one step.
-              </p>
-
-              {/* Statutory details */}
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                <div className="text-xs font-bold text-slate-800">Statutory PF & ESI Details (Optional)</div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] text-slate-600 block mb-1">UAN Number</label>
-                    <input
-                      type="text"
-                      placeholder="12 digit UAN"
-                      value={convertForm.uanNumber}
-                      onChange={(e) => setConvertForm({ ...convertForm, uanNumber: e.target.value })}
-                      className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-slate-600 block mb-1">ESIC Number</label>
-                    <input
-                      type="text"
-                      placeholder="17 digit ESIC"
-                      value={convertForm.esicNumber}
-                      onChange={(e) => setConvertForm({ ...convertForm, esicNumber: e.target.value })}
-                      className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Bank details */}
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                <div className="text-xs font-bold text-slate-800">Bank Details for Payroll (Optional)</div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] text-slate-600 block mb-1">Bank Name</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. State Bank of India"
-                      value={convertForm.bankName}
-                      onChange={(e) => setConvertForm({ ...convertForm, bankName: e.target.value })}
-                      className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-slate-600 block mb-1">IFSC Code</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. SBIN0001234"
-                      value={convertForm.ifscCode}
-                      onChange={(e) => setConvertForm({ ...convertForm, ifscCode: e.target.value })}
-                      className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-[11px] text-slate-600 block mb-1">Account Number (Encrypted)</label>
-                  <input
-                    type="password"
-                    placeholder="Enter full bank account number"
-                    value={convertForm.bankAccountNumber}
-                    onChange={(e) => setConvertForm({ ...convertForm, bankAccountNumber: e.target.value })}
-                    className="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-1.5"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t">
-              <button
-                type="button"
-                onClick={() => setConvertModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConvertToEmployee}
-                disabled={actionLoading || !convertForm.locationId || !convertForm.departmentId || !convertForm.designationId || !convertForm.dateOfJoining}
-                className="px-5 py-2 text-xs font-semibold bg-emerald-700 disabled:opacity-50 hover:bg-emerald-800 text-white rounded-xl flex items-center gap-2"
-              >
-                {actionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Confirm & Create Employee
-              </button>
-            </div>
+          <div className="mt-6 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+            <Button variant="ghost" onClick={() => setStatusModalOpen(false)} disabled={actionLoading}>Cancel</Button>
+            <Button onClick={handleStatusUpdate} loading={actionLoading}>Save changes</Button>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={convertModalOpen && Boolean(selectedApp)} onOpenChange={(open) => !actionLoading && setConvertModalOpen(open)}>
+        <DialogContent
+          title="Hire candidate"
+          description={selectedApp ? `Creates an active employee record for ${selectedApp.candidateName}, with an employee ID, QR code and ID card, and completes on-boarding.` : undefined}
+          className="max-w-2xl"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (canHire) void handleConvertToEmployee();
+            }}
+            className="space-y-6"
+          >
+            <fieldset className="space-y-3">
+              <legend className="section-title mb-3">Placement</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Store" htmlFor="hire-location" required>
+                  <Select id="hire-location" required value={convertForm.locationId} onChange={(e) => set({ locationId: e.target.value })}>
+                    <option value="">Choose…</option>
+                    {options.locations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Department" htmlFor="hire-department" required>
+                  <Select id="hire-department" required value={convertForm.departmentId} onChange={(e) => set({ departmentId: e.target.value })}>
+                    <option value="">Choose…</option>
+                    {options.departments.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Designation" htmlFor="hire-designation" required>
+                  <Select id="hire-designation" required value={convertForm.designationId} onChange={(e) => set({ designationId: e.target.value })}>
+                    <option value="">Choose…</option>
+                    {options.designations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Employment type" htmlFor="hire-type">
+                  <Select id="hire-type" value={convertForm.employmentTypeId} onChange={(e) => set({ employmentTypeId: e.target.value })}>
+                    <option value="">Choose…</option>
+                    {options.employmentTypes.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Date of joining" htmlFor="hire-doj" required>
+                  <Input id="hire-doj" type="date" required value={convertForm.dateOfJoining} onChange={(e) => set({ dateOfJoining: e.target.value })} />
+                </Field>
+                <Field label="Father / guardian name" htmlFor="hire-father">
+                  <Input id="hire-father" value={convertForm.fatherName} onChange={(e) => set({ fatherName: e.target.value })} />
+                </Field>
+              </div>
+            </fieldset>
+
+            <fieldset className="space-y-3 border-t border-slate-100 pt-5">
+              <legend className="section-title mb-3">PF & ESI <span className="font-normal text-slate-500">(optional)</span></legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="UAN number" htmlFor="hire-uan" hint="12 digits">
+                  <Input id="hire-uan" inputMode="numeric" value={convertForm.uanNumber} onChange={(e) => set({ uanNumber: e.target.value })} />
+                </Field>
+                <Field label="ESIC number" htmlFor="hire-esic" hint="17 digits">
+                  <Input id="hire-esic" inputMode="numeric" value={convertForm.esicNumber} onChange={(e) => set({ esicNumber: e.target.value })} />
+                </Field>
+              </div>
+            </fieldset>
+
+            <fieldset className="space-y-3 border-t border-slate-100 pt-5">
+              <legend className="section-title mb-3">Bank details for payroll <span className="font-normal text-slate-500">(optional)</span></legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Bank name" htmlFor="hire-bank">
+                  <Input id="hire-bank" placeholder="e.g. State Bank of India" value={convertForm.bankName} onChange={(e) => set({ bankName: e.target.value })} />
+                </Field>
+                <Field label="IFSC code" htmlFor="hire-ifsc">
+                  <Input id="hire-ifsc" placeholder="e.g. SBIN0001234" value={convertForm.ifscCode} onChange={(e) => set({ ifscCode: e.target.value.toUpperCase() })} />
+                </Field>
+                <Field label="Account number" htmlFor="hire-account" hint="Stored encrypted">
+                  <Input id="hire-account" type="password" autoComplete="off" value={convertForm.bankAccountNumber} onChange={(e) => set({ bankAccountNumber: e.target.value })} />
+                </Field>
+              </div>
+            </fieldset>
+
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+              <Button type="button" variant="ghost" onClick={() => setConvertModalOpen(false)} disabled={actionLoading}>Cancel</Button>
+              <Button type="submit" variant="success" loading={actionLoading} disabled={!canHire}>
+                <UserCheck className="h-4 w-4" /> Confirm hire
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
+}
+
+function stageChip(active: boolean) {
+  return `inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-fast ${
+    active ? "border-brand-300 bg-brand-50 text-brand-800" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+  }`;
 }

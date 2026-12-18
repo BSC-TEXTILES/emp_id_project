@@ -140,7 +140,7 @@ export function EmployeePicker({
           </div>
 
           {isOpen && (
-            <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+            <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-overlay">
               {results.length === 0 ? (
                 <div className="p-3 text-center text-xs text-slate-500">
                   {loading ? "Searching employees..." : "No matching active employees found"}

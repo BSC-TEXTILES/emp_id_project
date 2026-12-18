@@ -84,18 +84,7 @@ export type LunchSettings = {
   customFields: CustomField[];
 };
 
-export const DATE_PRESETS = ["today", "yesterday", "last7", "last30", "currentMonth", "previousMonth", "custom"] as const;
-export type DatePreset = (typeof DATE_PRESETS)[number];
-
-export const DATE_PRESET_LABEL: Record<DatePreset, string> = {
-  today: "Today",
-  yesterday: "Yesterday",
-  last7: "Last 7 days",
-  last30: "Last 30 days",
-  currentMonth: "Current month",
-  previousMonth: "Previous month",
-  custom: "Custom date range",
-};
+export { DATE_PRESETS, DATE_PRESET_LABELS as DATE_PRESET_LABEL, type DatePreset } from "../date";
 
 export const REPORT_TYPES = ["monthly", "location", "employee", "yearly", "complete"] as const;
 export type ReportType = (typeof REPORT_TYPES)[number];

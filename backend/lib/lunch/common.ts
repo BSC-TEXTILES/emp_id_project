@@ -9,6 +9,7 @@ import { HttpError } from "../http";
 import { recordAuditEvent } from "../audit-trail/ledger";
 import { employeeScopeSql, todayIst, type Executor } from "../loans/recovery/common";
 import { resolveClientIp } from "../security/client-ip";
+import { resolveDatePresetRange } from "../date";
 import { DATE_PRESETS, DATE_PRESET_LABEL, RECORD_STATUSES, type CustomField, type DatePreset, type LunchSettings, type RecordStatus } from "./constants";
 
 export { todayIst, employeeScopeSql, type Executor };
@@ -162,12 +163,6 @@ export function parseFilters(sp: URLSearchParams, user: SessionUser): LunchFilte
   };
 }
 
-function shiftDays(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 export function previousPeriod(year: number, month: number) {
   return month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
 }
@@ -176,26 +171,10 @@ export function previousPeriod(year: number, month: number) {
 export function resolvePreset(preset: DatePreset | null, from: string | null, to: string | null, today = todayIst()) {
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7));
-  switch (preset) {
-    case "today":
-      return { from: today, to: today, period: null };
-    case "yesterday": {
-      const y = shiftDays(today, -1);
-      return { from: y, to: y, period: null };
-    }
-    case "last7":
-      return { from: shiftDays(today, -6), to: today, period: null };
-    case "last30":
-      return { from: shiftDays(today, -29), to: today, period: null };
-    case "currentMonth":
-      return { from: null, to: null, period: { year, month } };
-    case "previousMonth":
-      return { from: null, to: null, period: previousPeriod(year, month) };
-    case "custom":
-      return { from, to, period: null };
-    default:
-      return { from, to, period: null };
-  }
+  if (preset === "currentMonth") return { from: null, to: null, period: { year, month } };
+  if (preset === "previousMonth") return { from: null, to: null, period: previousPeriod(year, month) };
+  const range = resolveDatePresetRange(preset, from, to, today);
+  return { from: range.from || null, to: range.to || null, period: null };
 }
 
 export type SqlWhere = { sql: string; params: unknown[] };

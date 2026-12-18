@@ -3,6 +3,8 @@
  * server-rendered and browser-rendered text identical (no hydration mismatch when
  * the server runs in UTC) and shows the business's local date to every user.
  */
+import { todayIst } from "./date";
+
 const DISPLAY_TIME_ZONE = "Asia/Kolkata";
 
 export function formatDate(value: Date | string | null | undefined): string {
@@ -30,7 +32,7 @@ export function toInputDate(value: Date | string | null | undefined): string {
   if (!value) return "";
   const d = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return "";
-  return d.toISOString().slice(0, 10);
+  return todayIst(d);
 }
 
 export function initials(name: string): string {

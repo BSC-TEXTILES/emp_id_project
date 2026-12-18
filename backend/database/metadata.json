@@ -143,7 +143,7 @@
       {
         "field": "directReports",
         "target": "User",
-        "kind": "hasMany"
+        "kind": "hasMany", "fk": "reportingManagerId"
       },
       {
         "field": "moduleAccess",
@@ -182,7 +182,7 @@
       {
         "field": "uploads",
         "target": "EmployeeDocument",
-        "kind": "hasMany"
+        "kind": "hasMany", "fk": "uploadedById"
       },
       {
         "field": "photoUploads",
@@ -192,7 +192,7 @@
       {
         "field": "verifiedDocuments",
         "target": "EmployeeDocument",
-        "kind": "hasMany"
+        "kind": "hasMany", "fk": "verifiedById"
       },
       {
         "field": "reviewedRegs",
@@ -232,7 +232,7 @@
       {
         "field": "createdUsers",
         "target": "User",
-        "kind": "hasMany"
+        "kind": "hasMany", "fk": "createdById"
       },
       {
         "field": "creator",
@@ -281,12 +281,12 @@
       {
         "field": "processedPayrolls",
         "target": "PayrollRun",
-        "kind": "hasMany"
+        "kind": "hasMany", "fk": "processedById"
       },
       {
         "field": "approvedPayrolls",
         "target": "PayrollRun",
-        "kind": "hasMany"
+        "kind": "hasMany", "fk": "approvedById"
       },
       {
         "field": "birthdayWishes",
@@ -695,12 +695,12 @@
       {
         "field": "historyFrom",
         "target": "DepartmentAssignmentHistory",
-        "kind": "hasMany"
+        "kind": "hasMany", "fk": "fromDepartmentId"
       },
       {
         "field": "historyTo",
         "target": "DepartmentAssignmentHistory",
-        "kind": "hasMany"
+        "kind": "hasMany", "fk": "toDepartmentId"
       },
       {
         "field": "users",
@@ -1237,7 +1237,7 @@
       {
         "field": "loans",
         "target": "Loan",
-        "kind": "hasMany"
+        "kind": "hasMany", "fk": "employeeId"
       },
       {
         "field": "status",

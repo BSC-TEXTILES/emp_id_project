@@ -19,7 +19,6 @@
     "@types/qrcode": "^1.5.5",
     "archiver": "^8.0.0",
     "clsx": "^2.1.1",
-    "date-fns": "^4.1.0",
     "exceljs": "^4.4.1-prerelease.0",
     "mysql2": "^3.26.5",
     "next": "16.5.2",

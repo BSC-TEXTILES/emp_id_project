@@ -207,10 +207,13 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
 
   // Load locations for filter
   useEffect(() => {
-    fetch("/api/masters/locations")
-      .then(r => r.json())
-      .then(data => setLocations(data || []))
+    // Scoped to the user's locations; needs no master-data permission.
+    const ctrl = new AbortController();
+    fetch("/api/locations?active=true", { signal: ctrl.signal, headers: { "x-requested-with": "bsc-hrms" } })
+      .then((r) => (r.ok ? r.json() : { locations: [] }))
+      .then((data: { locations?: Location[] }) => setLocations(Array.isArray(data.locations) ? data.locations : []))
       .catch(() => {});
+    return () => ctrl.abort();
   }, []);
 
   async function send(body: Record<string, unknown>) {
@@ -353,10 +356,13 @@ export function LoanManager({ permissions }: { permissions: string[] }) {
         />
       )}
 
-      <MasterLoanRegisterTable
-        title="BSC Textiles — Master Loan Register, Outstanding & Clearance Report (29 Columns)"
-        refreshKey={revision}
-      />
+      {/* The register API requires loans.export; don't offer it to anyone else. */}
+      {allowed("loans.export") && (
+        <MasterLoanRegisterTable
+          title="BSC Textiles — Master Loan Register, Outstanding & Clearance Report (29 Columns)"
+          refreshKey={revision}
+        />
+      )}
 
       {/* Add New Loan Application */}
       {allowed("loans.create") && (

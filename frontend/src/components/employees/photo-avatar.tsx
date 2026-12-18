@@ -52,7 +52,7 @@ export function EmployeePhotoAvatar({
     return (
       <div
         className={cn(
-          "flex h-28 w-24 items-center justify-center rounded-xl border-4 border-white bg-brand-50 text-xl font-bold text-brand-700 shadow-md",
+          "flex h-28 w-24 items-center justify-center rounded-xl border-4 border-white bg-brand-50 text-xl font-bold text-brand-700 shadow-raised",
           className,
         )}
       >
@@ -76,7 +76,7 @@ export function EmployeePhotoAvatar({
         }
       }}
       className={cn(
-        "h-28 w-24 rounded-xl border-4 border-white bg-slate-100 object-cover shadow-md",
+        "h-28 w-24 rounded-xl border-4 border-white bg-slate-100 object-cover shadow-raised",
         className,
       )}
     />

@@ -78,25 +78,13 @@ export function BankDetailsManager() {
   async function fetchBankRecords() {
     setLoading(true);
     try {
-      const res = await fetch("/api/employees?pageSize=100");
+      // One request for the list (it used to fetch every employee's record separately).
+      const res = await fetch("/api/bank?pageSize=100", { cache: "no-store", headers: { "x-requested-with": "bsc-hrms" } });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const data = await res.json();
-        // Enrich each with bank details
-        const enriched = await Promise.all(
-          (data.rows || []).map(async (emp: BankRecord) => {
-            try {
-              const bRes = await fetch(`/api/bank/${emp.id}`);
-              if (bRes.ok) {
-                const bData = await bRes.json();
-                return { ...emp, bankDetail: bData.bank };
-              }
-            } catch {
-              // ignore
-            }
-            return { ...emp, bankDetail: null };
-          }),
-        );
-        setEmployees(enriched);
+        setEmployees((data.rows ?? []) as BankRecord[]);
+      } else {
+        toast.error(data.error ?? "Failed to load employee bank records");
       }
     } catch {
       toast.error("Failed to load employee bank records");

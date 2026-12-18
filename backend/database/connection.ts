@@ -84,6 +84,13 @@ async function withCredentialRetry<T>(fn: (pool: Pool) => Promise<T>): Promise<T
 export function getPool(): Pool {
   if (!globalForMysql.mysqlPool) {
     globalForMysql.mysqlPool = mysql.createPool(buildPoolOptions(globalForMysql.passwordIndex ?? 0));
+    // The driver reads and writes DATETIME values as UTC (`timezone: "+00:00"`), so the
+    // session must agree: otherwise NOW() and CURRENT_TIMESTAMP column defaults follow
+    // the server's zone (e.g. IST) and come back hours in the future. Commands on a
+    // connection run in order, so this runs before any query that uses it.
+    globalForMysql.mysqlPool.pool.on("connection", (connection) => {
+      connection.query("SET time_zone = '+00:00'");
+    });
     if (!globalForMysql.shutdownHookRegistered && typeof process !== "undefined") {
       globalForMysql.shutdownHookRegistered = true;
       const shutdown = async () => {

@@ -191,7 +191,7 @@ export default async function EmployeeProfilePage({
 
       {/* Profile Header Card */}
       <div className="card overflow-hidden">
-        <div className="h-24 bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700" />
+        <div className="h-20 border-b border-slate-200 bg-slate-100" />
         <div className="px-5 pb-5">
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
             <div className="flex items-end gap-4">

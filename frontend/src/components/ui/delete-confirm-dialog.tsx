@@ -103,8 +103,8 @@ export function DeleteConfirmDialog({
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-40 bg-overlay/50" />
-        <AlertDialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
+        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-40 bg-overlay/45 backdrop-blur-[2px] data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
+        <AlertDialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-1.5rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-5 shadow-overlay data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out sm:p-6">
           <AlertDialogPrimitive.Title className="flex items-center gap-2 text-base font-semibold text-slate-900">
             <AlertTriangle className="h-5 w-5 text-rose-600" /> Delete {recordType.toLowerCase()}?
           </AlertDialogPrimitive.Title>

@@ -117,7 +117,7 @@ export function PhotoUploadDialog({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-brand-700 text-white shadow-md hover:bg-brand-800 transition focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-brand-700 text-white shadow-raised hover:bg-brand-800 transition focus:outline-none focus:ring-2 focus:ring-brand-500"
           title="Update photograph"
           aria-label="Update photograph"
         >

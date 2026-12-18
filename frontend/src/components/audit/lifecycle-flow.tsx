@@ -92,10 +92,10 @@ function NodeCard({ node, onSelect, compact }: { node: FlowNode; onSelect?: (n: 
       type="button"
       onClick={() => onSelect?.(node)}
       className={cn(
-        "w-full rounded-lg border px-3 text-left transition hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400",
+        "w-full rounded-lg border px-3 text-left transition hover:shadow-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400",
         compact ? "py-2" : "py-2.5",
         s.box,
-        node.current && "border-brand-400 shadow-md ring-1 ring-brand-300",
+        node.current && "border-brand-400 shadow-raised ring-1 ring-brand-300",
       )}
       aria-current={node.current ? "step" : undefined}
     >

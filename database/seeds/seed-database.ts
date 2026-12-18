@@ -15,6 +15,11 @@ const HR_CORE = [
   "employee_documents:upload",
   "reports:export",
   "employee_directory:export",
+  "lunch_amount:view",
+  "lunch_amount:create",
+  "lunch_amount:edit",
+  "lunch_amount:upload",
+  "lunch_amount:export",
 ];
 const ROLE_TEMPLATES: Record<string, { name: string; description: string; grants: string[] | "ALL" }> = {
   SUPER_ADMIN: { name: "Super Admin", description: "System-wide authority over every module, user and setting.", grants: "ALL" },
@@ -25,7 +30,7 @@ const ROLE_TEMPLATES: Record<string, { name: string; description: string; grants
   },
   HR_ADMIN: {
     name: "HR Manager",
-    description: "Manages employee records, registrations, documents, QR codes and exports.",
+    description: "Manages employee records, registrations, documents, QR codes, lunch amounts and exports.",
     grants: [
       ...HR_CORE,
       "pending_registrations:approve", "employee_directory:create", "employee_profile:delete", "employee_profile:manage",

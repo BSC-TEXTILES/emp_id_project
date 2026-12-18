@@ -1,5 +1,13 @@
 import { NextRequest } from "next/server";
-import { handler, json } from "../../lib/http";
+import { z } from "zod";
+import { handler, json, parseJson, requireApiUser } from "../../lib/http";
+
+const MAX_WAGE = 100_000_000; // ₹10 crore: far above any monthly wage, rejects garbage
+
+const schema = z.object({
+  basicPay: z.coerce.number().finite().min(0).max(MAX_WAGE).default(0),
+  grossPay: z.coerce.number().finite().min(0).max(MAX_WAGE).default(0),
+});
 
 const STATUTORY = {
   pf: {
@@ -15,9 +23,8 @@ const STATUTORY = {
 };
 
 export const POST = handler(async (req: NextRequest) => {
-  const body = (await req.json()) as any;
-  const basicPay = Number(body.basicPay || 0);
-  const grossPay = Number(body.grossPay || 0);
+  await requireApiUser("pf_esi.view");
+  const { basicPay, grossPay } = schema.parse(await parseJson(req));
 
   const pfWage = Math.min(basicPay, STATUTORY.pf.wageCeiling);
   const employeePf = Math.round((pfWage * STATUTORY.pf.employeeRate) / 100);

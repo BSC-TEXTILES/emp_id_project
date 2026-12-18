@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Filter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DateRangePresets } from "@/components/ui/date-range-presets";
 import { Input, Select } from "@/components/ui/input";
 
 export function ReportFilters({
@@ -26,6 +27,7 @@ export function ReportFilters({
     locationId: filters.locationId ?? "",
     teamId: filters.teamId ?? "",
     statusCode: filters.statusCode ?? "",
+    preset: filters.preset ?? "",
     from: filters.from ?? "",
     to: filters.to ?? "",
   });
@@ -47,7 +49,7 @@ export function ReportFilters({
           size="sm"
           variant="ghost"
           onClick={() => {
-            setLocal({ q: "", departmentId: "", locationId: "", teamId: "", statusCode: "", from: "", to: "" });
+            setLocal({ q: "", departmentId: "", locationId: "", teamId: "", statusCode: "", preset: "", from: "", to: "" });
             router.push("/dashboard/reports");
           }}
         >
@@ -83,12 +85,14 @@ export function ReportFilters({
           <option value="TERMINATED">Terminated</option>
         </Select>
         <div>
-          <label className="field-label text-xs">Joining / registration from</label>
-          <Input type="date" className="h-9" value={local.from} onChange={(e) => setLocal({ ...local, from: e.target.value })} />
-        </div>
-        <div>
-          <label className="field-label text-xs">To</label>
-          <Input type="date" className="h-9" value={local.to} onChange={(e) => setLocal({ ...local, to: e.target.value })} />
+          <label className="field-label text-xs">Date range (IST)</label>
+          <DateRangePresets
+            compact
+            preset={local.preset}
+            from={local.from}
+            to={local.to}
+            onChange={(next) => setLocal({ ...local, ...next })}
+          />
         </div>
       </div>
       <div className="mt-3">

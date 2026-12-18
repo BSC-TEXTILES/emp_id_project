@@ -287,14 +287,23 @@ function AuditTrail() {
   );
 }
 
-export function SettingsView() {
-  const [tab, setTab] = useState<"settings" | "audit">("settings");
+export function SettingsView({ initialTab = "settings" }: { initialTab?: "settings" | "audit" }) {
+  const [tab, setTab] = useState<"settings" | "audit">(initialTab);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "audit") setTab("audit");
-  }, []);
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    if (requested === "audit" || requested === "settings") setTab(requested);
+    else if (initialTab === "audit") window.history.replaceState(null, "", `${window.location.pathname}?tab=audit`);
+  }, [initialTab]);
   return (
     <div className="space-y-5">
-      <PageHeader title="Lunch amount settings" subtitle="Validation rules, additional fields and the full change history of the module" />
+      <PageHeader
+        title={tab === "audit" ? "Lunch change history and audit trail" : "Lunch amount settings"}
+        subtitle={
+          tab === "audit"
+            ? "Every lunch amount record change, import step, settings change and export, with who did it and when"
+            : "Validation rules, additional fields and the full change history of the module"
+        }
+      />
       <div className="flex gap-1 border-b border-slate-200" role="tablist">
         {(
           [

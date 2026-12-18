@@ -86,7 +86,7 @@ export function DuePayments({ title, subtitle, buckets, initial }: { title: stri
                 setPage(1);
               }}
               aria-pressed={activeTab}
-              className={cn("card border-l-4 px-4 py-3 text-left transition hover:shadow-md", RAIL[info.colour], activeTab && "ring-2 ring-brand-400")}
+              className={cn("card border-l-4 px-4 py-3 text-left transition hover:shadow-raised", RAIL[info.colour], activeTab && "ring-2 ring-brand-400")}
             >
               <StateBadge state={b} colour={info.colour} label={info.label} />
               <p className="mt-2 text-xl font-semibold tabular-nums text-slate-900">{data ? (data.counts[b] ?? 0) : "…"}</p>

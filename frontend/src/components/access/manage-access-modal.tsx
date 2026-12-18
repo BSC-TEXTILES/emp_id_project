@@ -345,16 +345,16 @@ export function ManageAccessModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent hideClose className="max-w-5xl overflow-hidden p-0" aria-label={`Manage Access for ${user.name}`}>
           {/* Enterprise Modal Header */}
-          <div className="flex items-start justify-between gap-4 bg-gradient-to-r from-[#21454a] via-[#285358] to-[#1f3d42] px-6 py-4 text-raw-white">
+          <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
             <div className="flex items-center gap-3.5 min-w-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raw-white/15 text-raw-white">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100">
                 <SlidersHorizontal className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <h2 className="truncate text-base font-bold tracking-tight text-raw-white">
+                <h2 className="truncate text-base font-semibold tracking-tight text-slate-900">
                   Access for @{user.email}
                 </h2>
-                <p className="mt-0.5 truncate text-xs text-raw-white/80">
+                <p className="mt-0.5 truncate text-xs text-slate-500">
                   Role: {user.role.name} · Changes apply to the user immediately, without signing in again.
                 </p>
               </div>
@@ -363,7 +363,7 @@ export function ManageAccessModal({
               type="button"
               onClick={() => onOpenChange(false)}
               aria-label="Close modal"
-              className="rounded-lg p-1.5 text-raw-white/80 transition hover:bg-raw-white/15 hover:text-raw-white"
+              className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
             >
               <X className="h-5 w-5" />
             </button>

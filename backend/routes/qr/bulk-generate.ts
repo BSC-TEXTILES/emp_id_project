@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "../../lib/db";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../lib/http";
-import {employeeWhereFor, assertEmployeeIdInScope} from "../../lib/scope";
+import { employeeWhereFor } from "../../lib/scope";
 import { createQrToken } from "../../lib/qr";
 import { logActivity, writeAudit } from "../../lib/audit";
 
@@ -39,15 +39,17 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   const results = [];
   const errors = [];
 
+  // `where` already applies the caller's scope, so every employee here is in scope.
+  // Load all active tokens in one query instead of one query per employee.
+  const activeTokens = await db.employeeQrToken.findMany({
+    where: { employeeId: { in: employees.map((e) => e.id) }, isActive: true },
+    select: { employeeId: true, token: true },
+  });
+  const activeByEmployee = new Map(activeTokens.map((t) => [t.employeeId, t]));
+
   for (const emp of employees) {
     try {
-      await assertEmployeeIdInScope(user, emp.id);
-      
-      // Check if already has active QR
-      const existing = await db.employeeQrToken.findFirst({
-        where: { employeeId: emp.id, isActive: true },
-      });
-      
+      const existing = activeByEmployee.get(emp.id);
       if (existing) {
         results.push({ employeeId: emp.id, employeeCode: emp.employeeCode, status: "exists", token: existing.token });
         continue;

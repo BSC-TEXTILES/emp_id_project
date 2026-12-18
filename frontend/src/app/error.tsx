@@ -38,7 +38,7 @@ export default function ErrorPage({
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
-      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 text-center border border-slate-200">
+      <div className="max-w-md w-full bg-white rounded-3xl shadow-overlay p-8 text-center border border-slate-200">
         <div className="w-16 h-16 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <AlertCircle className="w-8 h-8" />
         </div>

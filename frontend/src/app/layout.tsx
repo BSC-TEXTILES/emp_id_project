@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import { getI18n } from "@/lib/i18n/server";
 import { I18nProvider } from "@/components/i18n/i18n-provider";
@@ -8,6 +9,18 @@ import { ThemeProvider } from "@/components/theme/theme-provider";
 import { ThemedToaster } from "@/components/theme/themed-toaster";
 import { THEME_COOKIE, THEME_INIT_SCRIPT, isThemePreference } from "@/lib/theme/config";
 import "./globals.css";
+
+// Inter (SIL Open Font License 1.1), served from the app so builds and offline
+// deployments never fetch fonts. Variable weights 100–900, Latin + Latin Extended.
+const inter = localFont({
+  src: [
+    { path: "./fonts/inter-latin.woff2", weight: "100 900", style: "normal" },
+    { path: "./fonts/inter-latin-ext.woff2", weight: "100 900", style: "normal" },
+  ],
+  variable: "--font-inter",
+  display: "swap",
+  fallback: ["ui-sans-serif", "system-ui", "Segoe UI", "Roboto", "Arial", "sans-serif"],
+});
 
 export const metadata: Metadata = {
   title: "BSC Textiles — Employee Management",
@@ -36,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body>
+      <body className={inter.variable}>
         <ThemeProvider initialPreference={preference}>
           <I18nProvider locale={locale} messages={messages}>
             {children}

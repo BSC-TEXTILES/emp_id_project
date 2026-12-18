@@ -18,11 +18,8 @@ function canManageSheets(user: { roleCode: string; permissions: string[] }) {
 
 export const GET = handler(async () => {
   const user = await requireApiUser();
-  if (
-    user.roleCode !== "SUPER_ADMIN" &&
-    !user.permissions.includes("salary_docs.view") &&
-    !user.permissions.includes("salary_docs.sync")
-  ) {
+  // Whoever may manage the sync (POST) may also read its configuration.
+  if (!canManageSheets(user) && !user.permissions.includes("salary_docs.view")) {
     throw new HttpError(403, "Forbidden");
   }
 

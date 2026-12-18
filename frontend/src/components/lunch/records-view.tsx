@@ -117,6 +117,7 @@ function RecordDetail({ id, meta, onEdit, onDelete }: { id: number; meta: LunchM
     ["Source", r.source === "IMPORT" ? `Excel import${data.import ? ` ${data.import.importCode} (${data.import.fileName})` : ""}` : "Manual entry"],
     ["Created", `${dateTime(r.createdAt)} by ${r.createdByName ?? "—"}`],
     ["Last updated", `${dateTime(r.updatedAt)} by ${r.updatedByName ?? "—"}`],
+    ...(r.extraData?.brand ? ([["Brand", String(r.extraData.brand)]] as [string, React.ReactNode][]) : []),
     ...(meta?.settings.customFields ?? []).map((c): [string, React.ReactNode] => [c.label, r.extraData?.[c.key] ?? "—"]),
   ];
   return (

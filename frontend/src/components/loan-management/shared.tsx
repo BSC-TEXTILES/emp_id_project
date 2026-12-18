@@ -494,17 +494,7 @@ export function Stat({ label, value, hint, tone }: { label: string; value: strin
   );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="page-title">{title}</h1>
-        {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
-      </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
-  );
-}
+export { PageHeader } from "@/components/ui/page-header";
 
 /** Starts a browser download for an authenticated GET endpoint. */
 export async function download(url: string): Promise<void> {

@@ -17,6 +17,7 @@ import {
   Loader2
 } from "lucide-react";
 import { CardSidePreview } from "@/components/id-card/card-preview";
+import { EmptyState } from "@/components/ui/card";
 
 interface EmployeePortalData {
   employee: {
@@ -84,10 +85,12 @@ export function EmployeePortalView() {
   const fetchPortalData = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/employee-portal/dashboard");
+      const res = await fetch("/api/employee-portal/dashboard", { cache: "no-store" });
       const json = await res.json();
       if (res.ok && json.data) {
         setData(json.data);
+      } else if (res.ok && json.linked === false) {
+        setData(null);
       } else {
         setMessage({ type: "error", text: json.error || "Failed to load employee portal profile" });
       }
@@ -189,10 +192,16 @@ export function EmployeePortalView() {
 
   if (!data?.employee) {
     return (
-      <div className="p-8 bg-amber-50 rounded-2xl border border-amber-200 text-amber-800 text-center">
-        <AlertTriangle className="w-8 h-8 mx-auto mb-2 text-amber-600" />
-        <h3 className="font-bold text-base">Employee Profile Not Found</h3>
-        <p className="text-xs mt-1">Please ensure your user account is linked to an active employee ID in BSC HRMS.</p>
+      <div className="card">
+        <EmptyState
+          icon={<AlertTriangle className="h-5 w-5" />}
+          title={message?.type === "error" ? "Your profile could not be loaded" : "Your login is not linked to an employee record"}
+          description={
+            message?.type === "error"
+              ? message.text
+              : "Ask HR to link your user account to your employee ID. Your documents, PF/ESI, bank details and ID card will appear here once it is linked."
+          }
+        />
       </div>
     );
   }
@@ -201,41 +210,39 @@ export function EmployeePortalView() {
 
   return (
     <div className="w-full space-y-6">
-      {/* Employee Profile Header Card */}
-      <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-        
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 relative z-10">
-          <div className="flex items-center gap-5">
-            <div className="w-20 h-20 rounded-2xl bg-raw-white/10 border-2 border-raw-white/20 p-1 flex items-center justify-center backdrop-blur-md overflow-hidden shadow-inner">
+      <div className="card p-5 sm:p-6">
+        <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
               {employee.photoUrl ? (
-                <img src={employee.photoUrl} alt={employee.name} className="w-full h-full object-cover rounded-xl" />
+                <img src={employee.photoUrl} alt="" className="h-full w-full object-cover" />
               ) : (
-                <User className="w-10 h-10 text-blue-200" />
+                <User className="h-8 w-8 text-slate-400" aria-hidden />
               )}
             </div>
-
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-2xl font-bold text-white">{employee.name}</h1>
-                <span className="bg-blue-500/30 text-blue-200 text-xs px-3 py-1 rounded-full font-mono font-semibold border border-blue-400/30">
-                  {employee.employeeId}
-                </span>
+            <div className="min-w-0">
+              <p className="eyebrow">My profile</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <h1 className="page-title">{employee.name}</h1>
+                <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">{employee.employeeId}</span>
               </div>
-              <p className="text-blue-200 text-sm mt-1">
-                {employee.designation} • {employee.department?.name || "Textile Operations"}
-                {employee.section?.name ? ` (${employee.section.name})` : ""}
+              <p className="mt-1 text-sm text-slate-600">
+                {[employee.designation, employee.department?.name, employee.section?.name].filter(Boolean).join(" · ") || "No designation or department recorded"}
               </p>
-              <p className="text-xs text-blue-300/80 mt-0.5">{employee.storeLocation?.name || "Bengaluru Main Branch"} ({employee.storeLocation?.code || "BLR-01"})</p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {employee.storeLocation?.name
+                  ? `${employee.storeLocation.name}${employee.storeLocation.code ? ` (${employee.storeLocation.code})` : ""}`
+                  : "No location assigned"}
+              </p>
             </div>
           </div>
 
-          {employee.qrCode && (
-            <div className="theme-light bg-white p-2.5 rounded-2xl shadow-lg border border-raw-white/20 flex flex-col items-center">
-              <img src={employee.qrCode} alt="Employee QR Code" className="w-20 h-20 rounded-lg" />
-              <span className="text-[10px] text-slate-600 font-mono font-bold mt-1">Official QR ID</span>
+          {employee.qrCode ? (
+            <div className="theme-light flex shrink-0 flex-col items-center rounded-xl border border-slate-200 bg-white p-2">
+              <img src={employee.qrCode} alt="Employee QR code" className="h-20 w-20" />
+              <span className="mt-1 text-2xs font-medium text-slate-600">Official QR ID</span>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
 

@@ -316,7 +316,9 @@ export class MasterImportService {
           label: f.label,
           current: f.key === "bankAccountNumber" ? maskValue(f.key, current) : current || "—",
           next: f.key === "bankAccountNumber" ? maskValue(f.key, next) : next,
-          requiresApproval: APPROVAL_FIELDS.includes(f.key) && current !== "",
+          // Setting bank or pay details for the first time is as sensitive as changing
+          // them (salary is paid to that account), so every write to these fields is reviewed.
+          requiresApproval: APPROVAL_FIELDS.includes(f.key),
         });
       }
     }

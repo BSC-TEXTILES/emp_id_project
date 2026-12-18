@@ -276,7 +276,7 @@ export function maskValue(field: FieldKey, value: string | null | undefined): st
   return value;
 }
 
-/** Fields whose change needs explicit approval before commit. */
+/** Fields whose change, or first-time entry, needs explicit approval before commit. */
 export const APPROVAL_FIELDS: FieldKey[] = ["fullName", "dateOfBirth", "bankAccountNumber", "ifscCode", "grossSalary", "basicPay", "netSalary"];
 
 export type CategoryInput = {

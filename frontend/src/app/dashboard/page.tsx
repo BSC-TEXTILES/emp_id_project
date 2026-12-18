@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { DbTypes } from "@bsc/backend/database/types";
 import {
   AlertCircle,
-  ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
   CheckCircle2,
   ClipboardList,
   FileWarning,
@@ -24,7 +25,8 @@ import { employeeWhereFor, locationWhereFor, narrow, registrationWhereFor } from
 import { formatDate, formatDateTime } from "@bsc/backend/lib/format";
 import { Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { AnimatedNumber, LiquidWaveCard, ProgressRing } from "@/components/ui/animated-metrics";
+import { AnimatedBar, AnimatedNumber, LiquidWaveCard, ProgressRing } from "@/components/ui/animated-metrics";
+import { buttonClass } from "@/components/ui/button";
 import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
 import { BirthdayWidget, type BirthdayEmployee } from "@/components/dashboard/birthday-widget";
 import { TrendAreaChart, LocationBarChart, type TrendPoint } from "@/components/dashboard/vision-charts";
@@ -319,274 +321,312 @@ export default async function DashboardPage({
   const activePct = total > 0 ? Math.round((active / total) * 100) : 0;
   const qrPct = total > 0 ? Math.round((qrGeneratedCount / total) * 100) : 0;
   const totalRegs = pendingRegs + approvedRegs + rejectedRegs;
-  const approvalPct = totalRegs > 0 ? Math.round((approvedRegs / totalRegs) * 100) : 0;
+
+  const overdueLoanCount = (loanPortfolio?.loans ?? []).filter((l) => l.position.overdueAmount > 0).length;
 
   const primaryKpis = [
     {
       permission: "employees.view",
       label: "Total employees",
       value: total,
-      badge: `${activePct}% active`,
-      badgeTone: "text-emerald-600",
+      context: `${activePct}% active`,
       icon: Users,
-      tone: "bg-brand-50 text-brand-700",
+      tone: "bg-brand-50 text-brand-700 ring-brand-100",
       href: "/dashboard/employees",
     },
     {
       permission: "employees.view",
       label: "Active employees",
       value: active,
-      badge: `${inactive} inactive`,
-      badgeTone: "text-slate-500",
+      context: `${inactive} inactive`,
       icon: CheckCircle2,
-      tone: "bg-emerald-50 text-emerald-700",
+      tone: "bg-emerald-50 text-emerald-700 ring-emerald-100",
       href: "/dashboard/employees?statusCode=ACTIVE",
     },
     {
       permission: "registrations.view",
       label: "Pending registrations",
       value: pendingRegs,
-      badge: `${approvedRegs} approved`,
-      badgeTone: "text-amber-600",
+      context: `${approvedRegs} approved · ${rejectedRegs} rejected`,
       icon: ClipboardList,
-      tone: "bg-amber-50 text-amber-700",
+      tone: "bg-amber-50 text-amber-800 ring-amber-100",
       href: "/dashboard/registrations?status=PENDING",
     },
     {
       permission: "qr.view",
-      label: "QR codes active",
+      label: "Active QR codes",
       value: qrGeneratedCount,
-      badge: `${qrPct}% coverage`,
-      badgeTone: "text-brand-600",
+      context: `${qrPct}% coverage`,
       icon: QrCode,
-      tone: "bg-cyan-50 text-cyan-700",
+      tone: "bg-indigo-50 text-indigo-700 ring-indigo-100",
       href: "/dashboard/qr-cards",
     },
-  ];
+  ].filter((card) => can(user, card.permission));
 
-  const secondaryCards = [
-    { permission: "registrations.view", label: "Approved registrations", value: approvedRegs, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/registrations?status=APPROVED" },
-    { permission: "registrations.view", label: "Rejected registrations", value: rejectedRegs, icon: XCircle, tone: "bg-red-50 text-red-700", href: "/dashboard/registrations?status=REJECTED" },
-    { permission: "documents.view", label: "Documents pending verification", value: pendingDocs, icon: FolderOpen, tone: "bg-amber-50 text-amber-700", href: "/dashboard/documents?status=PENDING" },
-    { permission: "documents.view", label: "Employees without documents", value: employeesWithoutDocs, icon: FileWarning, tone: "bg-red-50 text-red-700", href: "/dashboard/documents" },
-    { permission: "pf_esi.view", label: "PF Enrolled", value: pfCount, icon: ShieldCheck, tone: "bg-indigo-50 text-indigo-700", href: "/dashboard/pf-esi" },
-    { permission: "pf_esi.view", label: "ESI Enrolled", value: esiCount, icon: ShieldCheck, tone: "bg-cyan-50 text-cyan-700", href: "/dashboard/pf-esi" },
-    { permission: "bank.view", label: "Bank Accounts Verified", value: bankVerifiedCount, icon: CreditCard, tone: "bg-emerald-50 text-emerald-700", href: "/dashboard/bank-details" },
-    { permission: "job_applications.view", label: "Job Applications", value: jobAppsCount, icon: Briefcase, tone: "bg-blue-50 text-blue-700", href: "/dashboard/job-applications" },
-    { permission: "employees.view", label: "Inactive employees", value: inactive, icon: UserX, tone: "bg-slate-100 text-slate-600", href: "/dashboard/employees?statusCode=INACTIVE" },
-  ];
+  const attention = [
+    { show: can(user, "registrations.view"), label: "Registrations awaiting review", value: pendingRegs, icon: ClipboardList, href: "/dashboard/registrations?status=PENDING", tone: "text-amber-700 bg-amber-50" },
+    { show: can(user, "documents.view"), label: "Documents pending verification", value: pendingDocs, icon: FolderOpen, href: "/dashboard/documents?status=PENDING", tone: "text-amber-700 bg-amber-50" },
+    { show: can(user, "documents.view"), label: "Employees without documents", value: employeesWithoutDocs, icon: FileWarning, href: "/dashboard/documents", tone: "text-red-700 bg-red-50" },
+    { show: canSeeLoans && !!loanPortfolio, label: "Loans with overdue instalments", value: overdueLoanCount, icon: Wallet, href: "/dashboard/loan-management/overdue", tone: "text-red-700 bg-red-50" },
+  ].filter((item) => item.show);
+  const openItems = attention.filter((item) => item.value > 0);
+
+  const health = [
+    { show: can(user, "employees.view"), label: "Active workforce", value: active, of: total, color: "bg-emerald-600", href: "/dashboard/employees?statusCode=ACTIVE" },
+    { show: can(user, "qr.view"), label: "QR code coverage", value: qrGeneratedCount, of: total, color: "bg-brand-600", href: "/dashboard/qr-cards" },
+    { show: can(user, "bank.view"), label: "Bank accounts verified", value: bankVerifiedCount, of: total, color: "bg-indigo-600", href: "/dashboard/bank-details" },
+    { show: can(user, "pf_esi.view"), label: "PF enrolled", value: pfCount, of: total, color: "bg-cyan-600", href: "/dashboard/pf-esi" },
+    { show: can(user, "registrations.view"), label: "Registration approval rate", value: approvedRegs, of: totalRegs, color: "bg-emerald-600", href: "/dashboard/registrations?status=APPROVED" },
+  ].filter((row) => row.show);
+
+  const glance = [
+    { permission: "registrations.view", label: "Approved registrations", value: approvedRegs, icon: CheckCircle2, href: "/dashboard/registrations?status=APPROVED" },
+    { permission: "registrations.view", label: "Rejected registrations", value: rejectedRegs, icon: XCircle, href: "/dashboard/registrations?status=REJECTED" },
+    { permission: "employees.view", label: "Inactive employees", value: inactive, icon: UserX, href: "/dashboard/employees?statusCode=INACTIVE" },
+    { permission: "pf_esi.view", label: "PF enrolled", value: pfCount, icon: ShieldCheck, href: "/dashboard/pf-esi" },
+    { permission: "pf_esi.view", label: "ESI enrolled", value: esiCount, icon: ShieldCheck, href: "/dashboard/pf-esi" },
+    { permission: "bank.view", label: "Bank accounts verified", value: bankVerifiedCount, icon: CreditCard, href: "/dashboard/bank-details" },
+    { permission: "job_applications.view", label: "Job applications", value: jobAppsCount, icon: Briefcase, href: "/dashboard/job-applications" },
+  ].filter((card) => can(user, card.permission));
+
+  const scopeLabel = locations.length === 1 ? locations[0].name : `${locations.length} locations`;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="page-title">{t("dashboard.title")}</h1>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="eyebrow">{user.roleName} · {scopeLabel}</p>
+          <h1 className="page-title mt-1">{t("dashboard.title")}</h1>
           <p className="page-subtitle">{t("dashboard.subtitle")}</p>
         </div>
-        <DashboardFilters
-          departments={departments}
-          locations={locations}
-          filters={{ locationId, departmentId, from, to }}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {can(user, "employees.view") ? (
+            <Link href="/dashboard/employees" className={buttonClass({ variant: "outline", size: "sm", className: "h-9" })}>
+              <Users className="h-4 w-4" /> Directory
+            </Link>
+          ) : null}
+          {canSeeLoans ? (
+            <Link href="/dashboard/loan-management" className={buttonClass({ variant: "outline", size: "sm", className: "h-9" })}>
+              <Wallet className="h-4 w-4" /> Loans
+            </Link>
+          ) : null}
+          <DashboardFilters
+            departments={departments}
+            locations={locations}
+            filters={{ locationId, departmentId, from, to }}
+          />
+          {can(user, "registrations.create") ? (
+            <Link href="/dashboard/registrations/new" className={buttonClass({ size: "sm", className: "h-9" })}>
+              <UserPlus className="h-4 w-4" /> Register employee
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       {denied ? (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-          <AlertCircle className="h-4 w-4" /> You do not have access to that module. Ask an administrator if you need it.
+        <div role="status" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          <AlertCircle className="h-4 w-4 shrink-0" /> You do not have access to that module. Ask an administrator if you need it.
         </div>
       ) : null}
 
-      {/* Top Primary KPI Row */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {primaryKpis.filter((card) => can(user, card.permission)).map((card) => (
-          <Link
-            key={card.label}
-            href={card.href}
-            className="card animate-card-in group flex items-center justify-between gap-3 p-4 transition-colors duration-150 hover:border-brand-400/60"
-          >
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500">{card.label}</p>
-              <div className="mt-1 flex items-baseline gap-2">
-                <p className="text-2xl font-bold tracking-tight text-slate-900">
-                  <AnimatedNumber value={card.value} />
-                </p>
-                <span className={`text-xs font-semibold ${card.badgeTone}`}>{card.badge}</span>
+      {primaryKpis.length ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {primaryKpis.map((card) => (
+            <Link
+              key={card.label}
+              href={card.href}
+              className="card card-interactive animate-card-in group flex flex-col gap-3 p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-[13px] font-medium text-slate-600">{card.label}</p>
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset ${card.tone}`}>
+                  <card.icon className="h-4 w-4" />
+                </span>
               </div>
-            </div>
-            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${card.tone}`}>
-              <card.icon className="h-5 w-5" />
-            </span>
-          </Link>
-        ))}
-      </div>
+              <div className="flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[1.75rem] font-semibold leading-none tracking-tight text-slate-900">
+                    <AnimatedNumber value={card.value} />
+                  </p>
+                  <p className="mt-2 truncate text-xs text-slate-500">{card.context}</p>
+                </div>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-brand-600" aria-hidden />
+              </div>
+            </Link>
+          ))}
+        </div>
+      ) : null}
 
-      {/* Vision UI Hero Bento Row */}
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="vision-hero relative overflow-hidden rounded-2xl p-6 text-raw-white lg:col-span-5">
-          <div className="relative flex h-full flex-col justify-between gap-5">
-            <div>
-              <p className="text-xs font-medium text-brand-100">Active workspace</p>
-              <h2 className="mt-1 text-2xl font-semibold tracking-tight text-raw-white">{user.name}</h2>
-              <p className="mt-1.5 text-sm text-brand-100">
-                {user.roleName} · {locations.length === 1 ? locations[0].name : `${locations.length} active locations`}
-              </p>
-              <p className="mt-3 max-w-md text-xs leading-relaxed text-brand-100/90">
-                Live workforce, QR identity, and financial recovery metrics synchronized directly from your MySQL database.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              {can(user, "registrations.create") ? (
-                <Link
-                  href="/dashboard/registrations/new"
-                  className="theme-light inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-brand-900 shadow transition hover:bg-brand-50"
-                >
-                  <UserPlus className="h-4 w-4 text-brand-700" /> Register Employee
-                </Link>
-              ) : null}
-              {can(user, "employees.view") ? (
-                <Link
-                  href="/dashboard/employees"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-raw-white/25 bg-raw-white/10 px-3.5 py-2 text-xs font-semibold text-raw-white backdrop-blur-sm transition hover:bg-raw-white/20"
-                >
-                  Directory <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              ) : null}
-              {canSeeLoans ? (
-                <Link
-                  href="/dashboard/loan-management"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-raw-white/25 bg-raw-white/10 px-3.5 py-2 text-xs font-semibold text-raw-white backdrop-blur-sm transition hover:bg-raw-white/20"
-                >
-                  <Wallet className="h-3.5 w-3.5" /> Loans
-                </Link>
-              ) : null}
-            </div>
-          </div>
-        </div>
+        {attention.length ? (
+          <Card className="lg:col-span-5">
+            <CardHeader
+              title="Needs attention"
+              description={openItems.length ? `${openItems.length} open ${openItems.length === 1 ? "item" : "items"} in your scope` : "Nothing waiting on you"}
+            />
+            {openItems.length ? (
+              <ul className="divide-y divide-slate-100">
+                {attention.map((item) => (
+                  <li key={item.label}>
+                    <Link href={item.href} className="group flex items-center gap-3 px-5 py-3 transition-colors duration-fast hover:bg-slate-50">
+                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${item.value > 0 ? item.tone : "bg-slate-100 text-slate-400"}`}>
+                        <item.icon className="h-4 w-4" />
+                      </span>
+                      <span className={`min-w-0 flex-1 truncate text-sm ${item.value > 0 ? "font-medium text-slate-800" : "text-slate-500"}`}>{item.label}</span>
+                      <span className={`text-sm font-semibold tabular-nums ${item.value > 0 ? "text-slate-900" : "text-slate-400"}`}>
+                        <AnimatedNumber value={item.value} />
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon={<CheckCircle2 className="h-5 w-5" />} title="All caught up" description="No registrations, documents or overdue loans need action right now." />
+            )}
+          </Card>
+        ) : null}
 
-        <div className="card flex flex-col justify-between p-5 lg:col-span-3">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">Active Workforce Rate</h3>
-            <p className="mt-0.5 text-xs text-slate-500">From all employee records</p>
-          </div>
-          <div className="my-3 flex flex-col items-center justify-center">
-            <ProgressRing percent={activePct} size={120} strokeWidth={10} color="#087DFF" label="Active" />
-          </div>
-          <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs">
-            <span className="text-slate-500">0%</span>
-            <span className="font-semibold text-slate-800">{active} / {total} active</span>
-            <span className="text-slate-500">100%</span>
-          </div>
-        </div>
+        {health.length ? (
+          <Card className={attention.length ? "lg:col-span-3" : "lg:col-span-5"}>
+            <CardHeader title="Workforce health" description="Share of employees in scope" />
+            <ul className="space-y-4 px-5 py-4">
+              {health.map((row) => {
+                const pct = row.of > 0 ? Math.round((row.value / row.of) * 100) : 0;
+                return (
+                  <li key={row.label}>
+                    <Link href={row.href} className="group block">
+                      <div className="flex items-baseline justify-between gap-2 text-xs">
+                        <span className="truncate font-medium text-slate-700 group-hover:text-slate-900">{row.label}</span>
+                        <span className="shrink-0 tabular-nums text-slate-500">
+                          <span className="font-semibold text-slate-900">{pct}%</span> · {row.value}/{row.of}
+                        </span>
+                      </div>
+                      <AnimatedBar percent={pct} colorClass={row.color} heightClass="h-1.5" className="mt-1.5" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        ) : null}
 
-        <div className="card flex flex-col justify-between p-5 lg:col-span-4">
+        <Card className={attention.length || health.length ? "lg:col-span-4" : "lg:col-span-12"}>
           {canSeeLoans && loanPortfolio ? (
             <>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Loan Recovery Tracking</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">Live ledger recovery ratio</p>
-                </div>
-                <Link href="/dashboard/loan-management" className="text-xs font-medium text-brand-600 hover:underline">
-                  Open
-                </Link>
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-4">
-                <div className="space-y-2.5 flex-1 min-w-0">
-                  <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                    <p className="text-[11px] text-slate-500">Recovered</p>
-                    <p className="text-base font-bold text-slate-900">
-                      <AnimatedNumber value={loanTotals.recovered / 100} currency />
-                    </p>
+              <CardHeader
+                title="Loan recovery"
+                description="Recovered against total payable"
+                action={
+                  <Link href="/dashboard/loan-management" className="text-xs font-medium text-brand-700 hover:underline">
+                    Open loans
+                  </Link>
+                }
+              />
+              <div className="flex items-center gap-5 px-5 py-4">
+                <ProgressRing percent={loanRecoveredPct} size={104} strokeWidth={8} color="var(--chart-good)" label="Recovered" />
+                <dl className="min-w-0 flex-1 space-y-3 text-sm">
+                  <div>
+                    <dt className="text-xs text-slate-500">Recovered</dt>
+                    <dd className="font-semibold tabular-nums text-slate-900"><AnimatedNumber value={loanTotals.recovered / 100} currency /></dd>
                   </div>
-                  <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                    <p className="text-[11px] text-slate-500">Outstanding</p>
-                    <p className="text-base font-bold text-slate-900">
-                      <AnimatedNumber value={loanTotals.balance / 100} currency />
-                    </p>
+                  <div>
+                    <dt className="text-xs text-slate-500">Outstanding</dt>
+                    <dd className="font-semibold tabular-nums text-slate-900"><AnimatedNumber value={loanTotals.balance / 100} currency /></dd>
                   </div>
-                </div>
-                <ProgressRing percent={loanRecoveredPct} size={124} strokeWidth={10} color="#18C99A" label="Recovered" />
+                  <div>
+                    <dt className="text-xs text-slate-500">Overdue</dt>
+                    <dd className={`font-semibold tabular-nums ${loanTotals.overdue > 0 ? "text-red-700" : "text-slate-900"}`}><AnimatedNumber value={loanTotals.overdue / 100} currency /></dd>
+                  </div>
+                </dl>
               </div>
             </>
           ) : (
             <>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Registration Approval</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">Verification throughput</p>
-                </div>
-                <Link href="/dashboard/registrations" className="text-xs font-medium text-brand-600 hover:underline">
-                  Queue
-                </Link>
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-4">
-                <div className="space-y-2.5 flex-1 min-w-0">
-                  <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                    <p className="text-[11px] text-slate-500">Approved</p>
-                    <p className="text-base font-bold text-slate-900">
-                      <AnimatedNumber value={approvedRegs} />
-                    </p>
+              <CardHeader
+                title="Registration pipeline"
+                description="All registrations in scope"
+                action={
+                  can(user, "registrations.view") ? (
+                    <Link href="/dashboard/registrations" className="text-xs font-medium text-brand-700 hover:underline">
+                      Open queue
+                    </Link>
+                  ) : null
+                }
+              />
+              <div className="px-5 py-4">
+                {totalRegs > 0 ? (
+                  <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+                    <div className="h-full bg-emerald-600" style={{ width: `${(approvedRegs / totalRegs) * 100}%` }} />
+                    <div className="h-full bg-amber-500" style={{ width: `${(pendingRegs / totalRegs) * 100}%` }} />
+                    <div className="h-full bg-red-500" style={{ width: `${(rejectedRegs / totalRegs) * 100}%` }} />
                   </div>
-                  <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                    <p className="text-[11px] text-slate-500">Pending Review</p>
-                    <p className="text-base font-bold text-slate-900">
-                      <AnimatedNumber value={pendingRegs} />
-                    </p>
-                  </div>
-                </div>
-                <ProgressRing percent={approvalPct} size={124} strokeWidth={10} color="#18C99A" label="Approved" />
+                ) : null}
+                <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
+                  {[
+                    { label: "Approved", value: approvedRegs, dot: "bg-emerald-600" },
+                    { label: "Pending", value: pendingRegs, dot: "bg-amber-500" },
+                    { label: "Rejected", value: rejectedRegs, dot: "bg-red-500" },
+                  ].map((s) => (
+                    <div key={s.label}>
+                      <dt className="flex items-center gap-1.5 text-xs text-slate-500"><span className={`h-2 w-2 rounded-full ${s.dot}`} />{s.label}</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums text-slate-900"><AnimatedNumber value={s.value} /></dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             </>
           )}
-        </div>
+        </Card>
       </div>
 
-      {/* Liquid Wave Financial Cards (Live Loan Portfolio) */}
       {canSeeLoans && loanPortfolio && loanPortfolio.loans.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <LiquidWaveCard
-            label="Total Loan Principal"
-            amount={loanTotals.principal / 100}
-            currency
-            percent={100}
-            tone="brand"
-            hint={`${loanPortfolio.loans.length} active / closed loans`}
-          />
-          <LiquidWaveCard
-            label="Loan Recovered"
-            amount={loanTotals.recovered / 100}
-            currency
-            percent={loanRecoveredPct}
-            tone="emerald"
-            hint={`${loanRecoveredPct}% of total payable`}
-          />
-          <LiquidWaveCard
-            label="Pending Loan Balance"
-            amount={loanTotals.balance / 100}
-            currency
-            percent={loanBalancePct}
-            tone="indigo"
-            hint={`${loanBalancePct}% remaining`}
-          />
-          <LiquidWaveCard
-            label="Overdue Amount"
-            amount={loanTotals.overdue / 100}
-            currency
-            percent={loanOverduePct}
-            tone="rose"
-            hint={loanTotals.overdue > 0 ? "Requires follow-up" : "No overdue balance"}
-          />
-        </div>
+        <section aria-labelledby="dash-loans" className="space-y-3">
+          <h2 id="dash-loans" className="section-title">Loan portfolio</h2>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <LiquidWaveCard
+              label="Total principal"
+              amount={loanTotals.principal / 100}
+              currency
+              percent={100}
+              tone="brand"
+              hint={`${loanPortfolio.loans.length} loans on the ledger`}
+            />
+            <LiquidWaveCard
+              label="Recovered"
+              amount={loanTotals.recovered / 100}
+              currency
+              percent={loanRecoveredPct}
+              tone="emerald"
+              hint="Of total payable"
+            />
+            <LiquidWaveCard
+              label="Outstanding balance"
+              amount={loanTotals.balance / 100}
+              currency
+              percent={loanBalancePct}
+              tone="indigo"
+              hint="Of total payable"
+            />
+            <LiquidWaveCard
+              label="Overdue amount"
+              amount={loanTotals.overdue / 100}
+              currency
+              percent={loanOverduePct}
+              tone="rose"
+              hint={loanTotals.overdue > 0 ? "Requires follow-up" : "No overdue balance"}
+            />
+          </div>
+        </section>
       ) : null}
 
-      {/* Analytics Area & Bar Charts */}
       {can(user, "analytics.view") ? (
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <TrendAreaChart
-              title="Onboarding & Registration Overview"
-              subtitle="Last 12 months from MySQL records"
-              badge={`${empMonthlyRows.length} employees`}
+              title="Onboarding & registrations"
+              subtitle="New records per month, last 12 months"
+              badge={`${empMonthlyRows.length} new employees`}
               series={monthlySeries}
               primaryLabel="Employees"
               secondaryLabel="Registrations"
@@ -594,8 +634,8 @@ export default async function DashboardPage({
           </div>
           <div className="lg:col-span-5">
             <LocationBarChart
-              title="Active Workforce by Location"
-              subtitle="Headcount across showrooms & HQ"
+              title="Headcount by location"
+              subtitle="Employees in scope, largest first"
               items={byLocation.map((row) => ({
                 id: row.locationId,
                 name: row.locationId ? (locMap.get(row.locationId) ?? "Unknown") : "Unassigned",
@@ -607,27 +647,26 @@ export default async function DashboardPage({
         </div>
       ) : null}
 
-      {/* Birthday Management & Celebration Module */}
       <BirthdayWidget employees={birthdayEmployees} locations={locationList} />
 
-      {/* Secondary Module KPIs */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {secondaryCards.filter((card) => can(user, card.permission)).map((card) => (
-          <Link key={card.label} href={card.href} className="card animate-card-in p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{card.label}</p>
-                <p className="mt-2 text-2xl font-semibold text-slate-900">
+      {glance.length ? (
+        <Card>
+          <CardHeader title="Records at a glance" description="Open any figure to see the records behind it" />
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-b-xl bg-slate-100 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+            {glance.map((card) => (
+              <Link key={card.label} href={card.href} className="group bg-white px-4 py-3.5 transition-colors duration-fast hover:bg-slate-50">
+                <p className="flex items-start gap-1.5 text-xs leading-snug text-slate-500">
+                  <card.icon className="mt-px h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-brand-600" aria-hidden />
+                  <span>{card.label}</span>
+                </p>
+                <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
                   <AnimatedNumber value={card.value} />
                 </p>
-              </div>
-              <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${card.tone}`}>
-                <card.icon className="h-5 w-5" />
-              </span>
-            </div>
-          </Link>
-        ))}
-      </div>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       {can(user, "analytics.view") ? (
         <div className="grid gap-4 lg:grid-cols-12">
@@ -644,52 +683,55 @@ export default async function DashboardPage({
 
           <Card className="lg:col-span-5">
             <CardHeader
-              title="Activity Overview"
-              description="Latest system & HR actions"
+              title="Recent activity"
+              description={canSeeAudit ? "Latest actions across the system" : "Headcount by location"}
               action={
                 canSeeAudit ? (
-                  <Link href="/dashboard/audit-logs" className="text-xs font-medium text-brand-600 hover:underline">
+                  <Link href="/dashboard/audit-logs" className="text-xs font-medium text-brand-700 hover:underline">
                     View all
                   </Link>
                 ) : null
               }
             />
-            {canSeeAudit && recentAuditLogs.length ? (
-              <div className="divide-y divide-slate-100">
-                {recentAuditLogs.map((log) => (
-                  <div key={log.id} className="flex items-start gap-3 px-5 py-3">
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                      <Activity className="h-3.5 w-3.5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-slate-800">
-                        {log.action.replace(/_/g, " ")}
-                      </p>
-                      <p className="truncate text-xs text-slate-500">
-                        {log.actorName || "System"}{log.details ? ` · ${log.details}` : ""}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-[11px] text-slate-400">
-                      {formatDateTime(log.createdAt)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-2 px-5 py-4">
-                {byLocation.length ? (
-                  byLocation.map((row) => (
-                    <div key={row.locationId ?? 0} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2">
-                      <span className="text-sm text-slate-700">{row.locationId ? locMap.get(row.locationId) : "Unassigned"}</span>
-                      <span className="text-sm font-semibold text-slate-900">
-                        <AnimatedNumber value={row._count._all} />
+            {canSeeAudit ? (
+              recentAuditLogs.length ? (
+                <ol className="px-5 py-2">
+                  {recentAuditLogs.map((log, idx) => (
+                    <li key={log.id} className="relative flex gap-3 py-2.5">
+                      {idx < recentAuditLogs.length - 1 ? (
+                        <span aria-hidden className="absolute left-[11px] top-8 h-[calc(100%-1.5rem)] w-px bg-slate-200" />
+                      ) : null}
+                      <span className="relative mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-500">
+                        <Activity className="h-3 w-3" />
                       </span>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-slate-500">No recent activity available.</p>
-                )}
-              </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium capitalize text-slate-800">
+                          {log.action.replace(/_/g, " ").toLowerCase()}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">
+                          {log.actorName || "System"}{log.details ? ` · ${log.details}` : ""}
+                        </p>
+                      </div>
+                      <time className="shrink-0 pt-0.5 text-2xs text-slate-400" dateTime={new Date(log.createdAt).toISOString()}>
+                        {formatDateTime(log.createdAt)}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <EmptyState icon={<Activity className="h-5 w-5" />} title="No activity yet" description="Actions taken in the system will be listed here." />
+              )
+            ) : byLocation.length ? (
+              <ul className="divide-y divide-slate-100">
+                {byLocation.map((row) => (
+                  <li key={row.locationId ?? 0} className="flex items-center justify-between px-5 py-2.5 text-sm">
+                    <span className="text-slate-700">{row.locationId ? locMap.get(row.locationId) : "Unassigned"}</span>
+                    <span className="font-semibold tabular-nums text-slate-900"><AnimatedNumber value={row._count._all} /></span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState title="No records yet" description="Employees will be counted here once they are added." />
             )}
           </Card>
         </div>
@@ -700,7 +742,7 @@ export default async function DashboardPage({
           {can(user, "employees.view") ? (
             <Card>
               <CardHeader
-                title="Recently registered employees"
+                title="Recently added employees"
                 action={
                   <Link href="/dashboard/employees" className="text-xs font-medium text-brand-700 hover:underline">
                     View directory
@@ -708,24 +750,29 @@ export default async function DashboardPage({
                 }
               />
               {recentEmployees.length ? (
-                <div className="divide-y divide-slate-100">
+                <ul className="divide-y divide-slate-100">
                   {recentEmployees.map((employee) => (
-                    <Link key={employee.id} href={`/dashboard/employees/${employee.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-800">{employee.fullName}</p>
-                        <p className="truncate text-xs text-slate-500">
-                          {employee.employeeCode} · {employee.department?.name ?? "No department"} · {employee.location?.name ?? "No location"}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <StatusBadge status={employee.statusCode} />
-                        <p className="mt-1 text-[11px] text-slate-400">{formatDate(employee.createdAt)}</p>
-                      </div>
-                    </Link>
+                    <li key={employee.id}>
+                      <Link href={`/dashboard/employees/${employee.id}`} className="flex items-center gap-3 px-5 py-3 transition-colors duration-fast hover:bg-slate-50">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-2xs font-semibold text-slate-600">
+                          {initials(employee.fullName)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-slate-800">{employee.fullName}</p>
+                          <p className="truncate text-xs text-slate-500">
+                            {employee.employeeCode} · {employee.department?.name ?? "No department"} · {employee.location?.name ?? "No location"}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <StatusBadge status={employee.statusCode} />
+                          <p className="mt-1 text-2xs text-slate-400">{formatDate(employee.createdAt)}</p>
+                        </div>
+                      </Link>
+                    </li>
                   ))}
-                </div>
+                </ul>
               ) : (
-                <EmptyState title="No employees yet" description="Approved registrations will appear here." />
+                <EmptyState icon={<Users className="h-5 w-5" />} title="No employees yet" description="Approved registrations will appear here." />
               )}
             </Card>
           ) : null}
@@ -735,30 +782,33 @@ export default async function DashboardPage({
               <CardHeader
                 title="Pending registrations"
                 action={
-                  can(user, "registrations.view") ? (
-                    <Link href="/dashboard/registrations?status=PENDING" className="text-xs font-medium text-brand-700 hover:underline">
-                      Review all
-                    </Link>
-                  ) : null
+                  <Link href="/dashboard/registrations?status=PENDING" className="text-xs font-medium text-brand-700 hover:underline">
+                    Review all
+                  </Link>
                 }
               />
               {recentRegistrations.length ? (
-                <div className="divide-y divide-slate-100">
+                <ul className="divide-y divide-slate-100">
                   {recentRegistrations.map((reg) => (
-                    <Link key={reg.id} href={`/dashboard/registrations?status=PENDING`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-800">{reg.fullName}</p>
-                        <p className="text-xs text-slate-500">{reg.referenceNo}</p>
-                      </div>
-                      <div className="text-right">
-                        <StatusBadge status={reg.statusCode} />
-                        <p className="mt-1 text-[11px] text-slate-400">{formatDate(reg.createdAt)}</p>
-                      </div>
-                    </Link>
+                    <li key={reg.id}>
+                      <Link href="/dashboard/registrations?status=PENDING" className="flex items-center gap-3 px-5 py-3 transition-colors duration-fast hover:bg-slate-50">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-amber-50 text-2xs font-semibold text-amber-800">
+                          {initials(reg.fullName)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-slate-800">{reg.fullName}</p>
+                          <p className="truncate text-xs text-slate-500">{reg.referenceNo}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <StatusBadge status={reg.statusCode} />
+                          <p className="mt-1 text-2xs text-slate-400">{formatDate(reg.createdAt)}</p>
+                        </div>
+                      </Link>
+                    </li>
                   ))}
-                </div>
+                </ul>
               ) : (
-                <EmptyState title="No pending registrations" description="New employee submissions will appear here for verification." />
+                <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="No pending registrations" description="New employee submissions will appear here for verification." />
               )}
             </Card>
           ) : null}
@@ -766,4 +816,13 @@ export default async function DashboardPage({
       ) : null}
     </div>
   );
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
 }

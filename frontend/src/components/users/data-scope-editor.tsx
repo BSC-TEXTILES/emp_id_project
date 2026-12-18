@@ -62,7 +62,7 @@ function EmployeePicker({ onPick, exclude, placeholder }: { onPick: (e: Emp) => 
         className="w-full rounded-md border border-slate-300 py-2 pl-8 pr-3 text-sm focus:border-brand-500 focus:outline-none"
       />
       {results.filter((r) => !exclude.includes(r.id)).length ? (
-        <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-md border border-slate-200 bg-white shadow-lg">
+        <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-md border border-slate-200 bg-white shadow-overlay">
           {results
             .filter((r) => !exclude.includes(r.id))
             .map((r) => (

@@ -147,7 +147,7 @@ export function ComboSelect({
         <ul
           id={listboxId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+          className="absolute z-30 mt-1 max-h-64 w-full animate-menu-in overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-overlay"
         >
           {filtered.length === 0 ? (
             <li className="px-3 py-2 text-sm text-slate-500">No matches</li>

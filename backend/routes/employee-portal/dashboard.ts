@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "../../lib/db";
-import { handler, json, requireApiUser, HttpError } from "../../lib/http";
+import { handler, json, requireApiUser } from "../../lib/http";
 import { generateQrDataUrl } from "../../lib/qr";
 import { profileUrl } from "../../lib/id-card/tokens";
 
@@ -40,7 +40,9 @@ export const GET = handler(async (_req: NextRequest) => {
   }
 
   if (!employee) {
-    throw new HttpError(404, "No employee record is linked to your account");
+    // A login without an employee record is a valid account state, not an
+    // error: the portal explains it instead of showing a failed request.
+    return json({ data: null, linked: false });
   }
 
   const [documents, pf, esi, bank, qr, mandatoryCategories] = await Promise.all([

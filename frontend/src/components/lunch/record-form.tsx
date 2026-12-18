@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Search, X } from "lucide-react";
+import { Loader2, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@bsc/backend/lib/utils";
+import { todayIst, type DateMode } from "@bsc/backend/lib/date";
 import { Button } from "@/components/ui/button";
+import { DateModeField } from "@/components/ui/date-mode-field";
+import { DynamicMasterSelect } from "@/components/ui/dynamic-master-select";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { RECORD_STATUSES } from "@bsc/backend/lib/lunch/constants";
 import { ApiError, EmployeeAvatar, MONTH_NAMES, RECORD_STATUS_LABEL, apiGet, apiSend, money, toRupees, yearOptions, type LunchMeta, type LunchRecord } from "./shared";
@@ -22,11 +25,27 @@ type EmployeeOption = {
   hasPhoto: boolean;
 };
 
-function EmployeeSearch({ value, onChange, error }: { value: EmployeeOption | null; onChange: (e: EmployeeOption | null) => void; error?: string }) {
+function EmployeeSearch({
+  value,
+  onChange,
+  locations,
+  error,
+}: {
+  value: EmployeeOption | null;
+  onChange: (e: EmployeeOption | null) => void;
+  locations: { id: number; code: string; name: string }[];
+  error?: string;
+}) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<EmployeeOption[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newCode, setNewCode] = useState("");
+  const [newLocationId, setNewLocationId] = useState("");
+  const [newMobile, setNewMobile] = useState("");
+  const [creating, setCreating] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -52,6 +71,35 @@ function EmployeeSearch({ value, onChange, error }: { value: EmployeeOption | nu
       controller.abort();
     };
   }, [q, open]);
+
+  async function quickCreateEmployee() {
+    const trimmed = newName.trim();
+    if (trimmed.length < 2) {
+      toast.error("Enter the employee's full name");
+      return;
+    }
+    setCreating(true);
+    try {
+      const res = await apiSend<{ employee: EmployeeOption }>("/api/lunch/employees", "POST", {
+        fullName: trimmed,
+        employeeCode: newCode.trim() || null,
+        locationId: newLocationId ? Number(newLocationId) : null,
+        mobile: newMobile.trim() || null,
+      });
+      toast.success(`Added ${res.employee.fullName} (${res.employee.employeeCode}) to employee master`);
+      onChange(res.employee);
+      setAdding(false);
+      setOpen(false);
+      setQ("");
+      setNewName("");
+      setNewCode("");
+      setNewMobile("");
+    } catch (err) {
+      toast.error((err as ApiError).message || "Could not add employee");
+    } finally {
+      setCreating(false);
+    }
+  }
 
   if (value) {
     return (
@@ -85,7 +133,7 @@ function EmployeeSearch({ value, onChange, error }: { value: EmployeeOption | nu
         className={cn("pl-9", error && "border-red-400")}
       />
       {open ? (
-        <div className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg" role="listbox">
+        <div className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-overlay" role="listbox">
           {loading && !results.length ? (
             <p className="flex items-center gap-2 px-3 py-3 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" /> Searching…
@@ -117,6 +165,65 @@ function EmployeeSearch({ value, onChange, error }: { value: EmployeeOption | nu
           ) : (
             <p className="px-3 py-3 text-sm text-slate-500">No employees found in the employee master</p>
           )}
+          <div className="border-t border-slate-100 bg-slate-50/70 p-2">
+            {!adding ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAdding(true);
+                  setNewName(q.trim());
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs font-semibold text-brand-700 hover:bg-brand-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {q.trim() ? `Add "${q.trim()}" as new employee` : "Add new employee by name"}
+              </button>
+            ) : (
+              <div className="space-y-2 p-1">
+                <p className="text-xs font-semibold text-slate-800">Quick add employee to database</p>
+                <Input
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Full name *"
+                  className="h-8 text-xs"
+                />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Input
+                    value={newCode}
+                    onChange={(e) => setNewCode(e.target.value)}
+                    placeholder="Employee ID (auto if blank)"
+                    className="h-8 text-xs"
+                  />
+                  <Select
+                    value={newLocationId}
+                    onChange={(e) => setNewLocationId(e.target.value)}
+                    className="h-8 text-xs"
+                  >
+                    <option value="">Location (optional)</option>
+                    {locations.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.code} · {l.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <Input
+                  value={newMobile}
+                  onChange={(e) => setNewMobile(e.target.value)}
+                  placeholder="Mobile (optional)"
+                  className="h-8 text-xs"
+                />
+                <div className="flex justify-end gap-1.5">
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="button" size="sm" loading={creating} onClick={() => void quickCreateEmployee()}>
+                    Save employee
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       ) : null}
     </div>
@@ -130,7 +237,9 @@ type FormState = {
   eligibleDays: string;
   amountPaid: string;
   remarks: string;
+  brand: string;
   recordDate: string;
+  dateMode: DateMode;
   locationId: string;
   status: string;
   extraData: Record<string, string>;
@@ -144,7 +253,9 @@ function initialState(record: LunchRecord | null, today: { year: number; month: 
     eligibleDays: record?.eligibleDays === null || record?.eligibleDays === undefined ? "" : String(record.eligibleDays),
     amountPaid: toRupees(record?.amountPaid),
     remarks: record?.remarks ?? "",
-    recordDate: record?.recordDate ?? "",
+    brand: record?.extraData?.brand ? String(record.extraData.brand) : "",
+    recordDate: record?.recordDate ?? todayIst(),
+    dateMode: record ? "MANUAL" : "AUTO",
     locationId: record?.locationId ? String(record.locationId) : "",
     status: record?.status === "ON_HOLD" ? "ON_HOLD" : "AUTO",
     extraData: Object.fromEntries(Object.entries(record?.extraData ?? {}).map(([k, v]) => [k, String(v)])),
@@ -214,9 +325,13 @@ export function RecordForm({
       amountPaid: paid,
       remarks: form.remarks.trim() || null,
       recordDate: form.recordDate || null,
+      dateMode: form.dateMode,
       locationId: form.locationId ? Number(form.locationId) : null,
       status: form.status,
-      extraData: settings.customFields.length ? form.extraData : null,
+      extraData:
+        settings.customFields.length || form.brand.trim()
+          ? { ...form.extraData, ...(form.brand.trim() ? { brand: form.brand.trim() } : {}) }
+          : null,
       ...(record ? { version: record.version } : {}),
     };
     setSaving(true);
@@ -247,6 +362,7 @@ export function RecordForm({
       <Field label="Employee" required error={errors.employeeId}>
         <EmployeeSearch
           value={employee}
+          locations={meta.locations}
           onChange={(e) => {
             setEmployee(e);
             setErrors((x) => ({ ...x, employeeId: "" }));
@@ -303,9 +419,16 @@ export function RecordForm({
         <Field label="Amount paid (₹)" required={settings.requireAmountPaid} error={errors.amountPaid} hint={remaining !== null && Number.isFinite(remaining) ? `Remaining: ${money(Math.round(remaining * 100))}` : undefined}>
           <Input type="number" inputMode="decimal" min={0} step="0.01" value={form.amountPaid} onChange={(e) => set({ amountPaid: e.target.value })} aria-invalid={!!errors.amountPaid} />
         </Field>
-        <Field label="Record date" hint="Payment or entry date; today when left blank" error={errors.recordDate}>
-          <Input type="date" value={form.recordDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set({ recordDate: e.target.value })} />
-        </Field>
+        <DateModeField
+          label="Record date"
+          value={form.recordDate}
+          mode={form.dateMode}
+          onChange={(nextDate) => set({ recordDate: nextDate })}
+          onModeChange={(nextMode) => set({ dateMode: nextMode })}
+          maxDate={todayIst()}
+          hint={form.dateMode === "AUTO" ? "Automatic IST date (Asia/Kolkata)" : "Manual date selected"}
+          error={errors.recordDate}
+        />
         <Field label="Status" hint="Automatic: from the amount paid">
           <Select value={form.status} onChange={(e) => set({ status: e.target.value })}>
             <option value="AUTO">Automatic</option>
@@ -316,6 +439,14 @@ export function RecordForm({
             ))}
           </Select>
         </Field>
+        <DynamicMasterSelect
+          category="brand"
+          label="Brand"
+          value={form.brand}
+          onChange={(nextBrand) => set({ brand: nextBrand })}
+          locations={meta.locations}
+          hint="Select an existing brand or click + Add New Brand"
+        />
         {settings.customFields.map((c) => (
           <Field key={c.key} label={c.label} required={c.required} error={errors[`extraData.${c.key}`]}>
             <Input

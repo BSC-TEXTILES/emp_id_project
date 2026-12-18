@@ -63,7 +63,7 @@ function buildEmployeeLoginHref(configuredUrl: string, token: string): string {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-screen bg-canvas text-slate-900">
-      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-white shadow-xl sm:my-6 sm:min-h-0 sm:overflow-hidden sm:rounded-3xl">
+      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-white shadow-overlay sm:my-6 sm:min-h-0 sm:overflow-hidden sm:rounded-3xl">
         <div className="flex w-full justify-end px-5 pt-4 sm:px-6">
           <ThemeSwitcher />
         </div>

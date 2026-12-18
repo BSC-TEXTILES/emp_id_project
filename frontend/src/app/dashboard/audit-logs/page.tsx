@@ -66,8 +66,8 @@ export default async function AuditLogsPage({
         <Input name="action" defaultValue={action} placeholder="Action contains (e.g. LOGIN)" className="w-56" />
         <Select name="entity" defaultValue={entity} className="w-48">
           <option value="">All entities</option>
-          {entities.map((e) => (
-            <option key={e.entity} value={e.entity}>{e.entity}</option>
+          {[...new Set(entities.map((e) => e.entity))].map((name) => (
+            <option key={name} value={name}>{name}</option>
           ))}
         </Select>
         <button type="submit" className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800">

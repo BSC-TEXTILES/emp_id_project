@@ -6,6 +6,7 @@ import { importCellText, employeeMatches } from "../../lib/loans/import-validati
 import ExcelJS from "exceljs";
 import type { DbTypes } from "../../database/types";
 import { db } from "../../lib/db";
+import { can } from "../../lib/auth";
 import { handler, requireApiUser, json, HttpError, clientIp } from "../../lib/http";
 import { employeeWhereFor, assertEmployeeIdInScope } from "../../lib/scope";
 import { createWorkbook, xlsxResponse } from "../../lib/exports/xlsx";
@@ -271,8 +272,13 @@ async function buildTemplateWorkbook(spec: TemplateSpec): Promise<Buffer> {
 }
 
 export const GET = handler(async (req) => {
-  const user = await requireApiUser("loans.export");
   const sp = req.nextUrl.searchParams;
+  // Import history and per-batch error reports describe imports, so the people who
+  // run imports (loans.repay) may read them; every export below needs loans.export.
+  const importScoped = sp.get("history") === "1" || (sp.get("batchId") !== null && sp.get("errorReport") === "1" && sp.get("downloadSource") !== "1");
+  const user = await requireApiUser();
+  const needed = importScoped && !can(user, "loans.export") ? "loans.repay" : "loans.export";
+  if (!can(user, needed)) throw new HttpError(403, "You do not have permission to perform this action");
 
   // Import history list
   if (sp.get("history") === "1") {

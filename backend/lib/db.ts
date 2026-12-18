@@ -567,6 +567,28 @@ async function syncDatabase(): Promise<void> {
         PRIMARY KEY (\`id\`)
       ) ${CHARSET}`);
     await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`dynamic_masters\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`category\` VARCHAR(60) NOT NULL,
+        \`name\` VARCHAR(140) NOT NULL,
+        \`normalizedName\` VARCHAR(140) NOT NULL,
+        \`code\` VARCHAR(50) NULL,
+        \`description\` VARCHAR(500) NULL,
+        \`locationId\` INTEGER NULL,
+        \`scopeKey\` VARCHAR(40) NOT NULL DEFAULT 'GLOBAL',
+        \`isActive\` BOOLEAN NOT NULL DEFAULT true,
+        \`businessDate\` DATE NOT NULL,
+        \`dateMode\` ENUM('AUTO', 'MANUAL') NOT NULL DEFAULT 'AUTO',
+        \`createdById\` INTEGER NULL,
+        \`updatedById\` INTEGER NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+        UNIQUE INDEX \`dynamic_masters_cat_norm_scope_key\`(\`category\`, \`normalizedName\`, \`scopeKey\`),
+        INDEX \`dynamic_masters_category_active_idx\`(\`category\`, \`isActive\`, \`name\`),
+        INDEX \`dynamic_masters_location_idx\`(\`locationId\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`universal_images\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,
         \`imageCode\` VARCHAR(64) NOT NULL,

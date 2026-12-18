@@ -41,6 +41,27 @@ function pkCols(meta: ModelMeta): string[] {
 }
 
 /** The single primary key column; relation lookups by parent key need one. */
+/** Adds `key` to a nested select that omits it; reports whether it was added. */
+function withJoinKey(opts: Record<string, any>, key: string): { opts: Record<string, any>; injected: boolean } {
+  const select = opts.select;
+  if (!select || typeof select !== "object" || select[key]) return { opts, injected: false };
+  return { opts: { ...opts, select: { ...select, [key]: true } }, injected: true };
+}
+
+/**
+ * Column on the target model that points back to the owner of a hasMany /
+ * hasOne relation. An explicit `fk` in the metadata wins; otherwise the single
+ * belongsTo on the target that points at the owner is used. Relations whose
+ * target has several keys back to the owner must declare `fk` explicitly.
+ */
+function inverseKey(rel: RelationMeta, ownerModel: string): { fk: string; ref: string | undefined } | null {
+  const targetMeta = MODELS[rel.target];
+  if (!targetMeta) return null;
+  if (rel.fk) return { fk: rel.fk, ref: undefined };
+  const backRel = targetMeta.relations.find((r) => r.target === ownerModel && r.fk);
+  return backRel?.fk ? { fk: backRel.fk, ref: backRel.ref } : null;
+}
+
 function singlePk(meta: ModelMeta): string {
   if (Array.isArray(meta.pk)) {
     throw new Error(`Table ${meta.table} has a composite primary key (${meta.pk.join(", ")}); it cannot be the parent of a relation`);
@@ -133,22 +154,22 @@ function buildWhere(
           `${prefix}${escId(rel.fk)} IN (SELECT ${escId(rel.ref)} FROM ${escId(targetMeta.table)} WHERE ${subSql})`,
         );
       } else if (rel.kind === "hasMany" || rel.kind === "hasOne") {
-        const backRel = targetMeta.relations.find((r) => r.target === getModelName(meta) && r.fk);
-        const fkCol = backRel?.fk ?? `${meta.table.replace(/s$/, "")}Id`;
+        const fkCol = inverseKey(rel, getModelName(meta))?.fk ?? `${meta.table.replace(/s$/, "")}Id`;
         if ("some" in val) {
           const subSql = buildWhere(targetMeta, val.some, params);
           parts.push(
             `${prefix}${escId(singlePk(meta))} IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${subSql})`,
           );
         } else if ("none" in val) {
+          // NOT IN over a set containing NULL matches nothing, so NULL keys are excluded.
           const subSql = buildWhere(targetMeta, val.none, params);
           parts.push(
-            `${prefix}${escId(singlePk(meta))} NOT IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${subSql})`,
+            `${prefix}${escId(singlePk(meta))} NOT IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${escId(fkCol)} IS NOT NULL AND (${subSql}))`,
           );
         } else if ("is" in val) {
           if (val.is === null) {
             parts.push(
-              `${prefix}${escId(singlePk(meta))} NOT IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)})`,
+              `${prefix}${escId(singlePk(meta))} NOT IN (SELECT ${escId(fkCol)} FROM ${escId(targetMeta.table)} WHERE ${escId(fkCol)} IS NOT NULL)`,
             );
           } else {
             const subSql = buildWhere(targetMeta, val.is, params);
@@ -293,8 +314,7 @@ export class ModelDelegate {
           const rel = this.meta.relations.find((r) => r.field === relKey);
           if (!rel) continue;
           const targetMeta = MODELS[rel.target];
-          const backRel = targetMeta?.relations.find((r) => r.target === this.modelName && r.fk);
-          const fkCol = backRel?.fk;
+          const fkCol = inverseKey(rel, this.modelName)?.fk;
           if (!targetMeta || !fkCol) continue;
           const ids = rows.map((r) => r[singlePk(this.meta)]).filter((v) => v !== null && v !== undefined);
           if (ids.length === 0) {
@@ -328,26 +348,31 @@ export class ModelDelegate {
           for (const row of rows) row[key] = null;
           continue;
         }
+        // The join key must be loaded even when the caller's select omits it.
+        const { opts, injected } = withJoinKey(subOpts, rel.ref);
         const related = await targetDelegate.findMany({
-          ...subOpts,
-          where: { ...(subOpts.where ?? {}), [rel.ref]: { in: fkVals } },
+          ...opts,
+          where: { ...(opts.where ?? {}), [rel.ref]: { in: fkVals } },
         });
         const map = new Map(related.map((item) => [item[rel.ref!], item]));
+        if (injected) for (const item of related) delete item[rel.ref];
         for (const row of rows) {
           row[key] = row[rel.fk!] !== null && row[rel.fk!] !== undefined ? map.get(row[rel.fk!]) ?? null : null;
         }
       } else if (rel.kind === "hasMany" || rel.kind === "hasOne") {
-        const backRel = targetMeta.relations.find((r) => r.target === this.modelName && r.fk);
-        const fkCol = backRel?.fk;
+        const fkCol = inverseKey(rel, this.modelName)?.fk;
         if (!fkCol) continue;
         const pkVals = [...new Set(rows.map((r) => r[singlePk(this.meta)]).filter((v) => v !== null && v !== undefined))];
         if (pkVals.length === 0) {
           for (const row of rows) row[key] = rel.kind === "hasMany" ? [] : null;
           continue;
         }
+        // skip/take apply to each parent's list (as in Prisma), not to the batch.
+        const { skip, take, ...rest } = subOpts;
+        const { opts, injected } = withJoinKey(rest, fkCol);
         const related = await targetDelegate.findMany({
-          ...subOpts,
-          where: { ...(subOpts.where ?? {}), [fkCol]: { in: pkVals } },
+          ...opts,
+          where: { ...(opts.where ?? {}), [fkCol]: { in: pkVals } },
         });
         const grouped = new Map<unknown, any[]>();
         for (const item of related) {
@@ -355,8 +380,12 @@ export class ModelDelegate {
           list.push(item);
           grouped.set(item[fkCol], list);
         }
+        if (injected) for (const item of related) delete item[fkCol];
+        const from = typeof skip === "number" && skip > 0 ? skip : 0;
+        const limit = rel.kind === "hasOne" ? 1 : typeof take === "number" && take >= 0 ? take : undefined;
         for (const row of rows) {
-          const list = grouped.get(row[singlePk(this.meta)]) ?? [];
+          const full = grouped.get(row[singlePk(this.meta)]) ?? [];
+          const list = limit === undefined ? full.slice(from) : full.slice(from, from + limit);
           row[key] = rel.kind === "hasMany" ? list : list[0] ?? null;
         }
       }
@@ -562,14 +591,14 @@ export class ModelDelegate {
 
     for (const nc of nestedCreates) {
       const targetMeta = MODELS[nc.rel.target];
-      const backRel = targetMeta?.relations.find((r) => r.target === this.modelName && r.fk);
-      if (!targetMeta || !backRel?.fk) continue;
-      const refCol = backRel.ref ?? singlePk(this.meta);
+      const inverse = inverseKey(nc.rel, this.modelName);
+      if (!targetMeta || !inverse) continue;
+      const refCol = inverse.ref ?? singlePk(this.meta);
       const parentKey = keyWhere[refCol] ?? data[refCol];
       const targetDelegate = new ModelDelegate(nc.rel.target, this.conn);
       const items = Array.isArray(nc.payload) ? nc.payload : [nc.payload];
       for (const item of items) {
-        await targetDelegate.create({ data: { ...item, [backRel.fk]: parentKey } });
+        await targetDelegate.create({ data: { ...item, [inverse.fk]: parentKey } });
       }
     }
 

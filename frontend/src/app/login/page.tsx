@@ -66,7 +66,7 @@ export default async function LoginPage() {
 
   return (
     <main className="relative flex min-h-screen flex-col lg:flex-row">
-      <section className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-900 via-brand-800 to-brand-950 px-8 py-10 text-white lg:w-[46%] lg:px-14 lg:py-14">
+      <section className="relative flex flex-col justify-between overflow-hidden bg-brand-950 px-8 py-10 text-white lg:w-[46%] lg:px-14 lg:py-14">
         <div>
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">

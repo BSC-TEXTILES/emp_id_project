@@ -125,8 +125,11 @@ export async function dashboard(user: SessionUser, f: LunchFilters) {
     query<Row[]>(`SELECT r.status, COUNT(*) AS n, COALESCE(SUM(r.lunchAmount), 0) AS amount FROM ${RECORD_FROM} WHERE ${all.sql} GROUP BY r.status`, all.params),
   ]);
 
+  const lastImportScope = user.restricted && user.roleCode !== "SUPER_ADMIN" ? " AND uploadedById = ?" : "";
+  const lastImportParams = lastImportScope ? [user.id] : [];
   const [lastImport] = await query<Row[]>(
-    "SELECT importCode, fileName, committedAt, insertedRows, updatedRows FROM lunch_imports WHERE status = 'COMMITTED' ORDER BY committedAt DESC LIMIT 1",
+    `SELECT importCode, fileName, committedAt, insertedRows, updatedRows FROM lunch_imports WHERE status = 'COMMITTED'${lastImportScope} ORDER BY committedAt DESC LIMIT 1`,
+    lastImportParams,
   );
 
   return {

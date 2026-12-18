@@ -52,7 +52,7 @@ export function LanguageSwitcher({ align = "right" }: { align?: "left" | "right"
         <ul
           role="listbox"
           aria-label={t("language.label")}
-          className={`absolute z-40 mt-2 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg ${
+          className={`absolute z-40 mt-2 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-overlay ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >

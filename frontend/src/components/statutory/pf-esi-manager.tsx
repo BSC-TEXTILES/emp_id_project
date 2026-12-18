@@ -100,7 +100,7 @@ export function PfEsiManager() {
     try {
       const res = await fetch("/api/pf-esi/calculate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
         body: JSON.stringify({ basicPay: basic, grossPay: gross }),
       });
       if (res.ok) {

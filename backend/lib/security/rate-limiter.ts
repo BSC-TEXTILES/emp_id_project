@@ -3,6 +3,7 @@
  * Configurable per-route rate limiting with multiple strategies.
  */
 
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveClientIp } from "./client-ip";
 import { rateLimit, rateLimitKey } from "../rate-limit";
@@ -55,11 +56,32 @@ export const RATE_LIMIT_CONFIGS = {
     statusCode: 429,
   } as RateLimitConfig,
 
-  /** Login: 5 req/15min - for authentication endpoints */
+  /**
+   * Login flood guard: 60 req/15min per network address. Staff in one office
+   * share a public IP, so this only stops bulk attacks; brute force on an
+   * account is limited inside the login route (per IP + account and per
+   * account, refunded on success).
+   */
   auth: {
-    limit: 5,
+    limit: 60,
     windowMs: 15 * 60_000,
-    message: "Too many login attempts. Please try again later.",
+    message: "Too many login attempts from this network. Please try again later.",
+    statusCode: 429,
+  } as RateLimitConfig,
+
+  /** Password reset requests: 10 req/15min per network address. */
+  passwordReset: {
+    limit: 10,
+    windowMs: 15 * 60_000,
+    message: "Too many password reset requests. Please try again later.",
+    statusCode: 429,
+  } as RateLimitConfig,
+
+  /** Absolute ceiling per network address across all APIs (anti-flood). */
+  network: {
+    limit: 1500,
+    windowMs: 60_000,
+    message: "Too many requests from this network. Please slow down.",
     statusCode: 429,
   } as RateLimitConfig,
 
@@ -121,13 +143,32 @@ export function createRateLimiter(config: RateLimitConfig) {
   };
 }
 
+const SESSION_COOKIE = "bsc_session";
+
 /**
- * Default key generator: IP + path
+ * Who a request counts against. Signed-in traffic is counted per session, so
+ * colleagues behind one office IP do not share (and exhaust) one allowance;
+ * anonymous traffic is counted per network address. Only a hash of the
+ * session token is kept in memory.
+ */
+export function clientIdentity(request: NextRequest): string {
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  if (token && token.length >= 20 && token.length <= 256) {
+    return `s:${createHash("sha256").update(token).digest("base64url").slice(0, 24)}`;
+  }
+  return `ip:${resolveClientIp(request)}`;
+}
+
+/**
+ * Default key generator: client identity + path
  */
 function defaultKeyGenerator(request: NextRequest): string {
-  const ip = resolveClientIp(request);
-  const path = request.nextUrl.pathname;
-  return rateLimitKey("api", ip, path);
+  return rateLimitKey("api", clientIdentity(request), request.nextUrl.pathname);
+}
+
+/** Login and reset limits are per network address: there is no session yet. */
+function networkKeyGenerator(request: NextRequest): string {
+  return rateLimitKey("api", `ip:${resolveClientIp(request)}`, request.nextUrl.pathname);
 }
 
 /**
@@ -174,14 +215,21 @@ export async function adaptiveRateLimiter(request: NextRequest): Promise<NextRes
   // Determine which config to use based on route
   let config: RateLimitConfig | null = null;
 
-  if (
-    pathname === "/api/auth/login" ||
-    pathname === "/api/auth/employee-login" ||
-    pathname === "/api/auth/change-password" ||
-    pathname === "/api/auth/forgot-password" ||
-    pathname === "/api/auth/reset-password"
-  ) {
-    config = RATE_LIMIT_CONFIGS.auth;
+  if (pathname.startsWith("/api/")) {
+    // Ceiling per network address, so rotating fake session cookies cannot
+    // multiply the per-session allowances below.
+    const ceiling = RATE_LIMIT_CONFIGS.network;
+    const flood = rateLimit(rateLimitKey("api-network", resolveClientIp(request)), ceiling.limit, ceiling.windowMs);
+    if (!flood.ok) return defaultRateLimitHandler(request, flood.retryAfter, ceiling.message!, ceiling.statusCode!);
+  }
+
+  if (pathname === "/api/auth/login" || pathname === "/api/auth/employee-login") {
+    config = { ...RATE_LIMIT_CONFIGS.auth, keyGenerator: networkKeyGenerator };
+  } else if (pathname === "/api/auth/forgot-password" || pathname === "/api/auth/reset-password") {
+    config = { ...RATE_LIMIT_CONFIGS.passwordReset, keyGenerator: networkKeyGenerator };
+  } else if (pathname === "/api/auth/change-password") {
+    // Signed in: counted per session; the route itself re-checks the password.
+    config = { ...RATE_LIMIT_CONFIGS.passwordReset, message: "Too many password change attempts. Please try again later." };
   } else if (pathname.startsWith("/api/auth/")) {
     config = RATE_LIMIT_CONFIGS.standard;
   } else if (pathname.includes("/photo") && request.method === "POST") {

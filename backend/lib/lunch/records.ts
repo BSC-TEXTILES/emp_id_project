@@ -189,6 +189,7 @@ export const recordInputSchema = z.object({
   amountPaid: money.nullable().optional(),
   remarks: z.string().trim().max(500, "Remarks can be at most 500 characters").nullable().optional(),
   recordDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date").nullable().optional(),
+  dateMode: z.enum(["AUTO", "MANUAL"]).optional(),
   locationId: z.coerce.number().int().positive().nullable().optional(),
   status: z.enum(["AUTO", ...RECORD_STATUSES]).optional(),
   extraData: z.record(z.string(), z.union([z.string(), z.number()])).nullable().optional(),
@@ -240,8 +241,15 @@ async function resolveValues(user: SessionUser, input: RecordInput, settings: Lu
   const dayLimit = Math.min(settings.maxEligibleDays, daysInMonth(input.periodYear, input.periodMonth));
   if (eligibleDays !== null && eligibleDays > dayLimit) fieldErrors.eligibleDays = `Cannot be more than ${dayLimit}`;
 
-  const recordDate = input.recordDate || today;
-  if (Number.isNaN(Date.parse(`${recordDate}T00:00:00Z`))) fieldErrors.recordDate = "Use a valid date";
+  const recordDate = input.dateMode === "AUTO" ? today : (input.recordDate || today);
+  const [rdYear, rdMonth, rdDay] = recordDate.split("-").map(Number);
+  const recordDateObj = new Date(Date.UTC(rdYear, rdMonth - 1, rdDay));
+  const recordDateValid =
+    !Number.isNaN(recordDateObj.getTime()) &&
+    recordDateObj.getUTCFullYear() === rdYear &&
+    recordDateObj.getUTCMonth() === rdMonth - 1 &&
+    recordDateObj.getUTCDate() === rdDay;
+  if (!recordDateValid) fieldErrors.recordDate = "Use a valid date";
   else if (recordDate > today) fieldErrors.recordDate = "The record date cannot be in the future";
 
   let locationId = input.locationId ?? (employee ? numOrNull(employee.locationId) : null);
@@ -256,6 +264,10 @@ async function resolveValues(user: SessionUser, input: RecordInput, settings: Lu
   if (!locationId) locationId = null;
 
   const extra: Record<string, string | number> = {};
+  if (input.extraData?.brand !== undefined && input.extraData?.brand !== null) {
+    const brandText = String(input.extraData.brand).trim();
+    if (brandText) extra.brand = brandText.slice(0, 120);
+  }
   for (const field of settings.customFields) {
     const raw = input.extraData?.[field.key];
     const text = raw === undefined || raw === null ? "" : String(raw).trim();

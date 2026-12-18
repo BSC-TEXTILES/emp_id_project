@@ -246,7 +246,7 @@ export function AddressSection({
           <ul
             id={listId}
             role="listbox"
-            className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+            className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-overlay"
           >
             {suggestions.map((suggestion, index) => (
               <li key={suggestion.placeId} role="option" aria-selected={index === highlighted}>

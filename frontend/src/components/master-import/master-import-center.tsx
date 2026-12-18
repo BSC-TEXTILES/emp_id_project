@@ -530,7 +530,7 @@ function ImportReview({ uid, perms, onBack }: { uid: string; perms: Perms; onBac
       </Card>
 
       {/* Commit / rollback bar */}
-      <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur">
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-overlay backdrop-blur">
         {editable ? (
           <>
             <p className="flex-1 text-sm text-slate-700">

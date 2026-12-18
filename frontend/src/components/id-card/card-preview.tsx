@@ -71,7 +71,7 @@ export function CardSidePreview({
 
   return (
     <div
-      className={cn("relative shrink-0", mode === "finished" ? "rounded-[3.2mm] shadow-lg ring-1 ring-slate-200" : "shadow-md ring-1 ring-slate-200", className)}
+      className={cn("relative shrink-0", mode === "finished" ? "rounded-[3.2mm] shadow-overlay ring-1 ring-slate-200" : "shadow-raised ring-1 ring-slate-200", className)}
       style={{ width: `${w}mm`, height: `${h}mm`, borderRadius: mode === "finished" ? `${3.18 * scale}mm` : undefined }}
     >
       {current === "loading" ? <div className="absolute inset-0 animate-pulse rounded-[inherit] bg-slate-100" aria-hidden /> : null}

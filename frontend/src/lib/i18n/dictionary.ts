@@ -25,6 +25,7 @@ export const en = {
   "nav.lunchEmployeeReports": "Employee-wise Reports",
   "nav.lunchSettings": "Lunch Amount Settings",
   "nav.lunchExport": "Export Data",
+  "nav.lunchAudit": "Lunch Change History / Audit",
   "nav.loanDashboard": "Loan Dashboard",
   "nav.loanRecords": "Employee Loan Records",
   "nav.loanRecovery": "Loan Recovery",
@@ -68,6 +69,13 @@ export const en = {
   "nav.settings": "System Settings",
 
   "header.employeeManagement": "Employee Management",
+  "nav.groupPeople": "Employees & ID Cards",
+  "nav.groupDocuments": "Documents & Compliance",
+  "nav.groupOperations": "Operations",
+  "nav.groupOrganization": "Organisation",
+  "nav.groupAdmin": "Administration",
+  "header.search": "Search",
+  "header.searchHint": "Search employees or pages",
 
   "action.save": "Save",
   "action.cancel": "Cancel",
@@ -317,6 +325,7 @@ export const kn: Record<MessageKey, string> = {
   "nav.lunchEmployeeReports": "ನೌಕರವಾರು ವರದಿಗಳು",
   "nav.lunchSettings": "ಊಟದ ಮೊತ್ತ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
   "nav.lunchExport": "ಡೇಟಾ ರಫ್ತು",
+  "nav.lunchAudit": "ಊಟದ ಬದಲಾವಣೆ ಇತಿಹಾಸ / ಆಡಿಟ್",
   "nav.loanDashboard": "ಸಾಲ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
   "nav.loanRecords": "ನೌಕರರ ಸಾಲ ದಾಖಲೆಗಳು",
   "nav.loanRecovery": "ಸಾಲ ವಸೂಲಾತಿ",
@@ -360,6 +369,13 @@ export const kn: Record<MessageKey, string> = {
   "nav.settings": "ಸಿಸ್ಟಂ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
 
   "header.employeeManagement": "ನೌಕರ ನಿರ್ವಹಣೆ",
+  "nav.groupPeople": "ನೌಕರರು ಮತ್ತು ಗುರುತಿನ ಚೀಟಿಗಳು",
+  "nav.groupDocuments": "ದಾಖಲೆಗಳು ಮತ್ತು ಅನುಸರಣೆ",
+  "nav.groupOperations": "ಕಾರ್ಯಾಚರಣೆಗಳು",
+  "nav.groupOrganization": "ಸಂಸ್ಥೆ",
+  "nav.groupAdmin": "ಆಡಳಿತ",
+  "header.search": "ಹುಡುಕಿ",
+  "header.searchHint": "ನೌಕರರು ಅಥವಾ ಪುಟಗಳನ್ನು ಹುಡುಕಿ",
 
   "action.save": "ಉಳಿಸಿ",
   "action.cancel": "ರದ್ದುಮಾಡಿ",

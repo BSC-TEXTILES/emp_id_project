@@ -544,17 +544,57 @@ function DetailPanel({ uid, perms, onClose, onView }: { uid: string; perms: Perm
     }
   }
 
+  const panelRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      // The protected viewer opens on top of this panel and handles its own keys.
+      if (document.querySelector(".secure-viewer, [role=\"alertdialog\"]")) return;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      } else if (e.key === "Tab" && panelRef.current) {
+        const focusable = panelRef.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])');
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      previous?.focus?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bind once per open panel
+  }, []);
+
   const d = data?.document;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-overlay/40" onClick={onClose}>
-      <aside className="animate-card-in flex h-full w-full max-w-3xl flex-col overflow-hidden bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} aria-label="Document details">
+    <div className="fixed inset-0 z-40 flex justify-end bg-overlay/45 backdrop-blur-[2px] animate-fade-in" onClick={onClose}>
+      <aside
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="secure-doc-title"
+        className="flex h-full w-full max-w-3xl animate-drawer-in-right flex-col overflow-hidden border-l border-slate-200 bg-white shadow-overlay"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-start gap-3 border-b border-slate-200 p-5">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold text-slate-900">{d?.title ?? "Loading…"}</h2>
+            <h2 id="secure-doc-title" className="truncate text-base font-semibold text-slate-900">{d?.title ?? "Loading…"}</h2>
             {d ? <p className="text-xs text-slate-500">{CATEGORY_LABEL[d.category] ?? d.category}{d.periodLabel ? ` · ${d.periodLabel}` : ""} · {d.fileName} · {formatBytes(d.size)} · uploaded by {d.uploadedByName ?? "—"} on {formatDateTime(d.createdAt)}</p> : null}
           </div>
           <Button size="sm" variant="outline" onClick={onView}><Eye className="h-4 w-4" /> Open</Button>
-          <button onClick={onClose} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close"><X className="h-5 w-5" /></button>
+          <button ref={closeRef} type="button" onClick={onClose} className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900" aria-label="Close details"><X className="h-5 w-5" /></button>
         </div>
         <div className="flex-1 space-y-6 overflow-y-auto p-5">
           {error ? <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}

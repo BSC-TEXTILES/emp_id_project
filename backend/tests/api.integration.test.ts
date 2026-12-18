@@ -292,7 +292,8 @@ describe("employee records and QR", () => {
     expect(res.status).toBe(200);
     const photo = await admin.get(`/api/employees/${employeeId}/photo`);
     expect(photo.status).toBe(200);
-    expect(photo.headers.get("content-type")).toBe("image/png");
+    // Uploads are normalised (EXIF stripped, resized) and re-encoded as JPEG.
+    expect(photo.headers.get("content-type")).toBe("image/jpeg");
   });
 
   it("changes employee status", async () => {
@@ -555,7 +556,7 @@ describe("application pages render for an authenticated HR user", () => {
     expect(legacy.headers.get("location")).toMatch(/\/employee\/profile\/definitely-not-a-token$/);
     const res = await admin.get("/employee/profile/definitely-not-a-token");
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain("Invalid QR Code");
+    expect(await res.text()).toContain("Invalid or Deactivated QR Code");
   });
 });
 
@@ -575,7 +576,7 @@ describe("notifications, settings and logout", () => {
 
   it("invalidates the session after logout", async () => {
     const client = new Client();
-    const loginRes = await client.post("/api/auth/login", { email: "hr@bsctextiles.com", password: "HrAdmin@12345" });
+    const loginRes = await client.post("/api/auth/login", { email: "admin@bsctextiles.com", password: "Admin@12345" });
     expect(loginRes.status).toBe(200);
     const before = await client.get("/api/employees");
     expect(before.status).toBe(200);

@@ -3,6 +3,21 @@ import { db } from "../../lib/db";
 import { handler, json, HttpError, clientIp } from "../../lib/http";
 import { rateLimit, rateLimitKey } from "../../lib/rate-limit";
 
+/**
+ * Employee codes are sequential and guessable, so a lookup by employee code
+ * must not reveal who the person is: the name is reduced to initials and the
+ * placement is withheld. Random tracking numbers (REG-…, APP-…) identify the
+ * holder of that number, so those lookups return the full summary.
+ */
+function maskName(name: string | null | undefined): string | null {
+  if (!name) return null;
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => `${part[0]!.toUpperCase()}.`)
+    .join(" ");
+}
+
 export const GET = handler(async (req: NextRequest) => {
   const ip = clientIp(req);
   const limit = rateLimit(rateLimitKey("public-track", ip), 30, 60_000);
@@ -32,15 +47,16 @@ export const GET = handler(async (req: NextRequest) => {
   });
 
   if (reg) {
+    const byReference = reg.referenceNo === q;
     return json({
       found: true,
       result: {
         type: "Employee Registration",
-        trackingId: reg.referenceNo,
+        trackingId: byReference ? reg.referenceNo : null,
         employeeCode: reg.approvedEmployee?.employeeCode || reg.requestedEmployeeCode || null,
-        applicantName: reg.fullName,
-        location: reg.location?.name ?? null,
-        department: reg.department?.name ?? null,
+        applicantName: byReference ? reg.fullName : maskName(reg.fullName),
+        location: byReference ? (reg.location?.name ?? null) : null,
+        department: byReference ? (reg.department?.name ?? null) : null,
         status: reg.statusCode,
         remarks: null,
         submittedAt: reg.createdAt,
@@ -66,9 +82,9 @@ export const GET = handler(async (req: NextRequest) => {
         type: "Employee Record",
         trackingId: emp.employeeCode,
         employeeCode: emp.employeeCode,
-        applicantName: emp.fullName,
-        location: emp.location?.name ?? null,
-        department: emp.department?.name ?? null,
+        applicantName: maskName(emp.fullName),
+        location: null,
+        department: null,
         status: emp.statusCode,
         remarks: null,
         submittedAt: emp.registration?.createdAt ?? emp.createdAt,

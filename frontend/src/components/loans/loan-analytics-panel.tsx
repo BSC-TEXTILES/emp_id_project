@@ -320,7 +320,7 @@ export function LoanAnalyticsPanel({
                 onClick={() => filter && onFilterStatus?.(isActive ? "" : filter)}
                 title={clickable ? `Show ${label.toLowerCase()} in the loan register` : undefined}
                 className={`animate-card-in group relative flex flex-col justify-between overflow-hidden rounded-xl border bg-white p-4 text-left shadow-sm transition-colors hover:border-brand-300 ${
-                  isActive ? "border-brand-500 ring-2 ring-brand-500/30" : "hover:shadow-md"
+                  isActive ? "border-brand-500 ring-2 ring-brand-500/30" : "hover:shadow-raised"
                 } ${clickable ? "cursor-pointer" : "cursor-default"}`}
               >
                 <div className="flex items-start justify-between gap-2">

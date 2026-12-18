@@ -39,6 +39,22 @@ class Client {
   delete = (p: string) => this.request(p, { method: "DELETE" });
 }
 
+/**
+ * Dashboard pages stream behind `dashboard/loading.tsx`, so a server-side
+ * permission redirect arrives either as a real 307 or, once streaming has
+ * started, as a 200 whose payload carries the redirect to `?denied=1`.
+ * A 200 therefore only means "allowed" when it carries no such redirect.
+ */
+async function pageAccess(c: Client, path: string): Promise<"allowed" | "denied" | number> {
+  const res = await c.get(path);
+  if (res.status === 307 || res.status === 308) {
+    return /[?&]denied=1/.test(res.headers.get("location") ?? "") ? "denied" : res.status;
+  }
+  if (res.status !== 200) return res.status;
+  const body = await res.text();
+  return /NEXT_REDIRECT;[a-z]+;[^;]*[?&]denied=1;30[78];/.test(body) ? "denied" : "allowed";
+}
+
 async function loginAs(email: string, password = PASSWORD) {
   const c = new Client();
   const res = await c.post("/api/auth/login", { email, password });
@@ -116,7 +132,7 @@ describe("user, role and team access control", () => {
   it("8–11. the user sees only authorised modules; direct URLs and APIs are blocked", async () => {
     const user = await loginAs(email("exec"));
     expect((await user.get("/api/exports?format=xlsx")).status).not.toBe(403); // reports:export granted
-    expect((await user.get("/dashboard/users")).status).toBe(307); // redirect away from restricted page
+    expect(await pageAccess(user, "/dashboard/users")).toBe("denied"); // redirect away from restricted page
     expect((await user.get("/api/users")).status).toBe(403);
     expect((await user.get("/api/roles")).status).toBe(403);
     expect((await user.get("/api/settings")).status).toBe(403);
@@ -135,17 +151,17 @@ describe("user, role and team access control", () => {
 
   it("13. team permissions reach members on their next request", async () => {
     const user = await loginAs(email("exec"));
-    expect((await user.get("/dashboard/audit-logs")).status).toBe(307);
+    expect(await pageAccess(user, "/dashboard/audit-logs")).toBe("denied");
     const res = await admin.patch(`/api/teams/${ids.team}`, { grants: ["audit_logs:view"] });
     expect(res.status).toBe(200);
-    expect((await user.get("/dashboard/audit-logs")).status).toBe(200);
+    expect(await pageAccess(user, "/dashboard/audit-logs")).toBe("allowed");
   });
 
   it("14. an individual restriction overrides the team grant", async () => {
     const access = await (await admin.get(`/api/users/${ids.user}/access`)).json();
     await admin.put(`/api/users/${ids.user}/access`, { grants: access.effective.filter((g: string) => g !== "audit_logs:view") });
     const user = await loginAs(email("exec"));
-    expect((await user.get("/dashboard/audit-logs")).status).toBe(307);
+    expect(await pageAccess(user, "/dashboard/audit-logs")).toBe("denied");
   });
 
   it("15. revoking access applies to an existing session immediately", async () => {
