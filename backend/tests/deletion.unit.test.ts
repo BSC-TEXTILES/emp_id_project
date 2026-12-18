@@ -14,6 +14,7 @@ const state = {
   payslips: 0,
   pf: 0,
   esi: 0,
+  lunch: 0,
   photos: [] as { filePath: string }[],
   docs: [] as { filePath: string }[],
   stillReferenced: [] as string[],
@@ -60,6 +61,7 @@ vi.mock("../lib/db", () => {
       payslip: { count: async () => state.payslips },
       employeePfDetail: { count: async () => state.pf },
       employeeEsiDetail: { count: async () => state.esi },
+      $queryRawUnsafe: async () => [{ n: state.lunch }],
       auditLog: { create: async ({ data }: { data: Record<string, unknown> }) => audit.push(data) },
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(txProxy()),
     },
@@ -98,7 +100,7 @@ beforeEach(() => {
   txShouldThrow = false;
   Object.assign(state, {
     employee: { id: 7, employeeCode: "1604", fullName: "Test Person", locationId: 1, registrationId: null, photoPath: "employees/7/p.jpg" },
-    loans: 0, payslips: 0, pf: 0, esi: 0,
+    loans: 0, payslips: 0, pf: 0, esi: 0, lunch: 0,
     photos: [{ filePath: "employees/7/old.jpg" }],
     docs: [{ filePath: "documents/7/a.pdf" }],
     stillReferenced: [],
@@ -158,6 +160,15 @@ describe("complete employee deletion", () => {
     expect(txCalls).toEqual(expect.arrayContaining(["employeeQrToken.deleteMany", "employeeDocument.deleteMany", "employeePhoto.deleteMany", "employee.update"]));
     expect(audit.at(-1)).toMatchObject({ action: "EMPLOYEE_ANONYMIZED" });
     expect(mustRetain({ loans: 0, payslips: 0, pf: 0, esi: 0 })).toBe(false);
+  });
+
+  it("anonymises instead of deleting when lunch amount records exist", async () => {
+    state.lunch = 2;
+    const r = await deleteEmployeeCompletely({ employeeId: 7, confirmEmployeeCode: "1604", actor, ip: "x" });
+    expect(r.mode).toBe("ANONYMIZED");
+    expect(r.retained.lunch).toBe(2);
+    expect(txCalls).not.toContain("employee.delete");
+    expect(mustRetain({ loans: 0, payslips: 0, pf: 0, esi: 0, lunch: 1 })).toBe(true);
   });
 
   it("rolls back, removes no files and audits FAILED when the transaction fails", async () => {

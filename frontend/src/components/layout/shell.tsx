@@ -50,6 +50,13 @@ import {
   SlidersHorizontal,
   Wallet,
   IdCard,
+  Utensils,
+  ListChecks,
+  PlusCircle,
+  Upload,
+  BarChart3,
+  UserRound,
+  Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChangePasswordDialog } from "./change-password";
@@ -60,11 +67,12 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { RealtimeListener } from "@/components/realtime/realtime-listener";
 import { SidebarSearch } from "./sidebar-search";
 
-type NavGroup = "loans" | "idcard" | "admin";
+type NavGroup = "loans" | "lunch" | "idcard" | "admin";
 type NavItem = { labelKey: string; href: string; icon: React.ElementType; permission?: string; alternatePermission?: string; group?: NavGroup };
 
 const GROUP_STORAGE_KEYS: Record<NavGroup, string> = {
   loans: "bsc_nav_loans_open",
+  lunch: "bsc_nav_lunch_open",
   idcard: "bsc_nav_idcard_open",
   admin: "bsc_nav_admin_open",
 };
@@ -82,6 +90,16 @@ const NAV: NavItem[] = [
   { labelKey: "nav.loanSettings", href: "/dashboard/loan-management/settings", icon: SlidersHorizontal, permission: "loan_recovery.view", group: "loans" },
   { labelKey: "nav.loanImport", href: "/dashboard/loans/import", icon: FileSpreadsheet, permission: "loans.repay", group: "loans" },
   { labelKey: "nav.loanDocuments", href: "/dashboard/loan-documents", icon: FolderOpen, permission: "loan_documents.view", alternatePermission: "employee.self_service", group: "loans" },
+  { labelKey: "nav.lunchDashboard", href: "/dashboard/lunch-amount", icon: Gauge, permission: "lunch.view", group: "lunch" },
+  { labelKey: "nav.lunchRecords", href: "/dashboard/lunch-amount/records", icon: ListChecks, permission: "lunch.view", group: "lunch" },
+  { labelKey: "nav.lunchAdd", href: "/dashboard/lunch-amount/new", icon: PlusCircle, permission: "lunch.create", group: "lunch" },
+  { labelKey: "nav.lunchImport", href: "/dashboard/lunch-amount/import", icon: Upload, permission: "lunch.import", group: "lunch" },
+  { labelKey: "nav.lunchImportHistory", href: "/dashboard/lunch-amount/import/history", icon: History, permission: "lunch.view", group: "lunch" },
+  { labelKey: "nav.lunchMonthlyReports", href: "/dashboard/lunch-amount/reports/monthly", icon: BarChart3, permission: "lunch.view", group: "lunch" },
+  { labelKey: "nav.lunchLocationReports", href: "/dashboard/lunch-amount/reports/location", icon: MapPin, permission: "lunch.view", group: "lunch" },
+  { labelKey: "nav.lunchEmployeeReports", href: "/dashboard/lunch-amount/reports/employee", icon: UserRound, permission: "lunch.view", group: "lunch" },
+  { labelKey: "nav.lunchSettings", href: "/dashboard/lunch-amount/settings", icon: SlidersHorizontal, permission: "lunch.settings", group: "lunch" },
+  { labelKey: "nav.lunchExport", href: "/dashboard/lunch-amount/export", icon: Download, permission: "lunch.export", group: "lunch" },
   { labelKey: "nav.registration", href: "/dashboard/registrations/new", icon: UserPlus, permission: "registrations.create", group: "idcard" },
   { labelKey: "nav.pendingRegistrations", href: "/dashboard/registrations", icon: ClipboardList, permission: "registrations.view", group: "idcard" },
   { labelKey: "nav.rejectedRecords", href: "/dashboard/rejected-records", icon: UserX, permission: "registrations.view", group: "idcard" },
@@ -170,6 +188,7 @@ export function Shell({
 
   const [groupOpen, setGroupOpen] = useState<Record<NavGroup, boolean>>({
     loans: true,
+    lunch: true,
     idcard: true,
     admin: true,
   });
@@ -177,6 +196,7 @@ export function Shell({
     try {
       setGroupOpen({
         loans: localStorage.getItem(GROUP_STORAGE_KEYS.loans) !== "false",
+        lunch: localStorage.getItem(GROUP_STORAGE_KEYS.lunch) !== "false",
         idcard: localStorage.getItem(GROUP_STORAGE_KEYS.idcard) !== "false",
         admin: localStorage.getItem(GROUP_STORAGE_KEYS.admin) !== "false",
       });
@@ -198,6 +218,7 @@ export function Shell({
 
   const GROUP_META: Record<NavGroup, { label: string; icon: React.ElementType }> = {
     loans: { label: t("nav.loanManagement"), icon: Wallet },
+    lunch: { label: t("nav.lunchManagement"), icon: Utensils },
     idcard: { label: "Employee ID Card", icon: IdCard },
     admin: { label: "Administration", icon: ShieldCheck },
   };

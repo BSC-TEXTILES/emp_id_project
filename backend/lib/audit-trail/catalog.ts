@@ -176,6 +176,15 @@ export const EVENT_TYPES: Record<string, EventDef> = {
   IMPORT_FAILED: { category: "IMPORT", label: "Import failed" },
   EMPLOYEES_CSV_IMPORT: { category: "IMPORT", label: "Employee import" },
   LOAN_EXCEL_IMPORT: { category: "IMPORT", label: "Loan Excel import" },
+  LUNCH_IMPORT_PREVIEWED: { category: "IMPORT", label: "Lunch amount sheet uploaded for review" },
+  LUNCH_IMPORT_COMMITTED: { category: "IMPORT", label: "Lunch amount import committed", sensitive: true },
+  LUNCH_IMPORT_DISCARDED: { category: "IMPORT", label: "Lunch amount import discarded" },
+  LUNCH_IMPORT_FAILED: { category: "IMPORT", label: "Lunch amount import failed" },
+  LUNCH_RECORD_CREATED: { category: "OTHER", label: "Lunch amount record added" },
+  LUNCH_RECORD_UPDATED: { category: "OTHER", label: "Lunch amount record changed", sensitive: true },
+  LUNCH_RECORD_DELETED: { category: "OTHER", label: "Lunch amount record deleted", sensitive: true },
+  LUNCH_SETTINGS_UPDATED: { category: "ADMIN", label: "Lunch amount settings changed", sensitive: true },
+  LUNCH_REPORT_EXPORTED: { category: "EXPORT", label: "Lunch amount report exported", sensitive: true },
 
   // Search / filter
   SEARCH_PERFORMED: { category: "SEARCH", label: "Search" },

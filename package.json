@@ -13,7 +13,7 @@
     "start": "node .next/standalone/server.js",
     "lint": "npm run lint -w frontend",
     "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
-    "db:migrate": "npx tsx -e \"import { runSqlMigrations } from './backend/database/migrate'; runSqlMigrations().then(r => console.log(r));\"",
+    "db:migrate": "npx tsx -e \"import { runSqlMigrations } from './backend/database/migrate'; import { closePool } from './backend/database/connection'; runSqlMigrations().then(r => console.log(r)).catch(e => { console.error(e); process.exitCode = 1; }).finally(() => closePool());\"",
     "db:bundle": "node backend/database/generate-migrations-json.mjs",
     "db:seed": "npx tsx database/seeds/seed.ts",
     "db:catalog": "npx tsx database/seeds/catalog.ts",

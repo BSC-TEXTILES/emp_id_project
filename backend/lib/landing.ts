@@ -16,6 +16,7 @@ const LANDING_PAGES: ReadonlyArray<readonly [path: string, permissions: readonly
   ["/dashboard/qr-cards", ["qr.view"]],
   ["/dashboard/loan-management", ["loan_recovery.view"]],
   ["/dashboard/loans", ["loans.view"]],
+  ["/dashboard/lunch-amount", ["lunch.view"]],
   ["/dashboard/lifecycle", ["lifecycle.view"]],
   ["/dashboard/documents", ["documents.view"]],
   ["/dashboard/pf-esi", ["pf_esi.view"]],

@@ -23,6 +23,7 @@ const PHOTO_PERMISSIONS = [
   "bank.view",
   "pf_esi.view",
   "salary_docs.view",
+  "lunch.view",
 ];
 
 /** Initials avatar served when no photograph file is available. */

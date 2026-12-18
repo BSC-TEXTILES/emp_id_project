@@ -62,6 +62,22 @@ export const MODULES: ModuleDef[] = [
     description: "Due, overdue, recovery and import alerts for HR and Admin",
     actions: { view: ["loan_notifications.view"] },
   },
+  {
+    key: "lunch_amount",
+    label: "Lunch Amount Management",
+    group: "Employee Management",
+    description: "Monthly employee lunch amounts: dashboard, manual entry, Excel import, import history, reports and exports",
+    actions: {
+      view: ["lunch.view"],
+      create: ["lunch.create"],
+      edit: ["lunch.edit"],
+      upload: ["lunch.import"],
+      export: ["lunch.export"],
+      delete: ["lunch.delete"],
+      // Module settings, the module-wide audit trail and data corrections.
+      manage: ["lunch.settings"],
+    },
+  },
   { key: "loan_documents", label: "Loan Documents", group: "Employee Management", description: "Private loan documents", actions: { view: ["loan_documents.view"], upload: ["loan_documents.upload"], approve: ["loan_documents.approve"], delete: ["loan_documents.delete"] } },
   {
     key: "salary_documentation",

@@ -62,6 +62,11 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: "25mb",
     },
+    // The proxy buffers request bodies and silently truncates them past this
+    // size (default 10 MB), which broke uploads the routes themselves allow
+    // (15 MB documents and imports, 50 MB images). Each route still enforces
+    // its own, smaller limit.
+    proxyClientMaxBodySize: "55mb",
   },
   turbopack: {},
   webpack: (config, { isServer }) => {

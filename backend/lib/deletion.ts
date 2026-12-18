@@ -11,7 +11,7 @@
  *     storage root, and only when no remaining row still points at them,
  *   - an audit row with role, IP, result and a reference ID.
  *
- * Statutory and financial records (loans, payslips, PF/ESI) are never
+ * Statutory and financial records (loans, payslips, PF/ESI, lunch amounts) are never
  * destroyed by an employee deletion. An employee who has them can only be
  * anonymised: personal data, photographs, documents, QR codes and registration
  * data are removed, while the payroll/statutory rows and the minimum
@@ -133,20 +133,33 @@ export async function removeFiles(paths: string[]): Promise<{ removed: number; f
   return { removed, failed };
 }
 
-export type RetentionSummary = { loans: number; payslips: number; pf: number; esi: number };
+export type RetentionSummary = { loans: number; payslips: number; pf: number; esi: number; lunch?: number };
+
+/** Lunch amount records (including deleted ones kept for history) reference the employee. */
+async function lunchRecordCount(employeeId: number): Promise<number> {
+  try {
+    const rows = await db.$queryRawUnsafe<{ n: number | bigint }[]>("SELECT COUNT(*) AS n FROM lunch_records WHERE employeeId = ?", employeeId);
+    return Number(rows[0]?.n ?? 0);
+  } catch (error) {
+    // Before migration 026 the table does not exist, so there is nothing to retain.
+    if ((error as { code?: string }).code === "ER_NO_SUCH_TABLE") return 0;
+    throw error;
+  }
+}
 
 export async function employeeRetention(employeeId: number): Promise<RetentionSummary> {
-  const [loans, payslips, pf, esi] = await Promise.all([
+  const [loans, payslips, pf, esi, lunch] = await Promise.all([
     db.loan.count({ where: { employeeId } }),
     db.payslip.count({ where: { employeeId } }),
     db.employeePfDetail.count({ where: { employeeId } }),
     db.employeeEsiDetail.count({ where: { employeeId } }),
+    lunchRecordCount(employeeId),
   ]);
-  return { loans, payslips, pf, esi };
+  return { loans, payslips, pf, esi, lunch };
 }
 
 export function mustRetain(r: RetentionSummary): boolean {
-  return r.loans + r.payslips + r.pf + r.esi > 0;
+  return r.loans + r.payslips + r.pf + r.esi + (r.lunch ?? 0) > 0;
 }
 
 export type EmployeeDeletionResult = {
@@ -329,7 +342,7 @@ export async function deleteEmployeeCompletely(params: {
         `${registrationIds.length} registration(s) deleted; ${removed} file(s) removed` +
         (failed ? `; ${failed} file(s) could not be removed` : "") +
         (anonymize
-          ? `; retained loans=${retained.loans}, payslips=${retained.payslips}, pf=${retained.pf}, esi=${retained.esi}`
+          ? `; retained loans=${retained.loans}, payslips=${retained.payslips}, pf=${retained.pf}, esi=${retained.esi}, lunch=${retained.lunch ?? 0}`
           : ""),
       ip,
     });
