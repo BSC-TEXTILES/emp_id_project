@@ -12,6 +12,7 @@ import {
 import { requirePageUser } from "@bsc/backend/lib/auth";
 import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor } from "@bsc/backend/lib/scope";
+import { sortByNaturalAsc } from "@bsc/backend/lib/sort";
 import { ReportFilters } from "@/components/reports/report-filters";
 import { GenerateQrButton } from "@/components/reports/generate-qr-button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -44,7 +45,7 @@ export default async function ReportsPage({
   const base = new URLSearchParams();
   for (const key of allowed) if (filters[key]) base.set(key, filters[key]);
 
-  const [departments, locations, teams, employees, categories] = await Promise.all([
+  const [departmentsRaw, locationsRaw, teamsRaw, employeesRaw, categories] = await Promise.all([
     db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.location.findMany({
       where: locationWhereFor(user),
@@ -60,6 +61,10 @@ export default async function ReportsPage({
     }),
     db.documentCategory.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
   ]);
+  const departments = sortByNaturalAsc(departmentsRaw, (d) => d.name);
+  const locations = sortByNaturalAsc(locationsRaw, (l) => l.name);
+  const teams = sortByNaturalAsc(teamsRaw, (t) => t.name);
+  const employees = sortByNaturalAsc(employeesRaw, (e) => e.employeeCode);
 
   const selectedEmployee = filters.employeeId
     ? await db.employee.findUnique({

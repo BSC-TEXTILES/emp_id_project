@@ -4,6 +4,7 @@ import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor } from "@bsc/backend/lib/scope";
 import { idCardFilterWhere } from "@bsc/backend/lib/id-card/filters";
+import { sortByNaturalAsc } from "@bsc/backend/lib/sort";
 import { IdCardManager, type IdCardRow } from "@/components/id-card/id-card-manager";
 
 export const dynamic = "force-dynamic";
@@ -36,29 +37,40 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
   // Scope first, filters second: a filter can never widen what the user may see.
   const where = { AND: [employeeWhereFor(user), idCardFilterWhere(params)] };
 
-  const [rows, total, locations, statuses] = await Promise.all([
+  const [allMatching, total, locationsRaw, statuses] = await Promise.all([
     db.employee.findMany({
       where,
       orderBy: { employeeCode: "asc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      select: {
-        id: true,
-        employeeCode: true,
-        fullName: true,
-        photoPath: true,
-        statusCode: true,
-        updatedAt: true,
-        designation: { select: { name: true } },
-        department: { select: { name: true } },
-        location: { select: { name: true, code: true } },
-        qrTokens: { orderBy: [{ isActive: "desc" }, { createdAt: "desc" }], take: 1, select: { id: true, isActive: true, lastScannedAt: true, scanCount: true } },
-      },
-    }) as Promise<DbRow[]>,
+      select: { id: true, employeeCode: true },
+    }) as Promise<Array<{ id: number; employeeCode: string }>>,
     db.employee.count({ where }),
     db.location.findMany({ where: locationWhereFor(user), orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }) as Promise<Array<{ id: number; name: string; code: string }>>,
     db.employeeStatus.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { code: true, name: true } }).catch(() => []) as Promise<Array<{ code: string; name: string }>>,
   ]);
+
+  const pageIds = sortByNaturalAsc(allMatching, (r) => r.employeeCode)
+    .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    .map((r) => r.id);
+
+  const pageRows = pageIds.length
+    ? ((await db.employee.findMany({
+        where: { AND: [where, { id: { in: pageIds } }] },
+        select: {
+          id: true,
+          employeeCode: true,
+          fullName: true,
+          photoPath: true,
+          statusCode: true,
+          updatedAt: true,
+          designation: { select: { name: true } },
+          department: { select: { name: true } },
+          location: { select: { name: true, code: true } },
+          qrTokens: { orderBy: [{ isActive: "desc" }, { createdAt: "desc" }], take: 1, select: { id: true, isActive: true, lastScannedAt: true, scanCount: true } },
+        },
+      })) as DbRow[])
+    : [];
+  const rows = sortByNaturalAsc(pageRows, (r) => r.employeeCode);
+  const locations = sortByNaturalAsc(locationsRaw, (l) => l.name);
 
   const items: IdCardRow[] = rows.map((r) => {
     const t = r.qrTokens[0];

@@ -3,6 +3,7 @@ import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { db } from "@bsc/backend/lib/db";
 import { redactRows, sectionAccess, allowedFilters, employeeSearchOr } from "@bsc/backend/lib/sections";
 import { employeeWhereFor, locationWhereFor, narrow } from "@bsc/backend/lib/scope";
+import { sortByNaturalAsc } from "@bsc/backend/lib/sort";
 import { EmployeeDirectory } from "@/components/employees/employee-directory";
 
 export const dynamic = "force-dynamic";
@@ -53,27 +54,11 @@ export default async function EmployeesPage({
   }
   if (q) where.OR = employeeSearchOr(q, access);
 
-  const [rows, total, departments, sections, designations, locations, teams, statuses] = await Promise.all([
+  const [allMatching, total, departmentsRaw, sectionsRaw, designationsRaw, locationsRaw, teamsRaw, statuses] = await Promise.all([
     db.employee.findMany({
       where,
       orderBy: { employeeCode: "asc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      select: {
-        id: true,
-        employeeCode: true,
-        fullName: true,
-        guardianRelation: true,
-        fatherName: true,
-        mobile: true,
-        photoPath: true,
-        joiningDate: true,
-        statusCode: true,
-        department: { select: { name: true } },
-        section: { select: { name: true } },
-        designation: { select: { name: true } },
-        location: { select: { name: true } },
-      },
+      select: { id: true, employeeCode: true },
     }),
     db.employee.count({ where }),
     db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -87,6 +72,37 @@ export default async function EmployeesPage({
     db.team.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.employeeStatus.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
+
+  const pageIds = sortByNaturalAsc(allMatching, (r) => r.employeeCode)
+    .slice((page - 1) * pageSize, page * pageSize)
+    .map((r) => r.id);
+
+  const pageRows = pageIds.length
+    ? await db.employee.findMany({
+        where: { ...where, id: { in: pageIds } },
+        select: {
+          id: true,
+          employeeCode: true,
+          fullName: true,
+          guardianRelation: true,
+          fatherName: true,
+          mobile: true,
+          photoPath: true,
+          joiningDate: true,
+          statusCode: true,
+          department: { select: { name: true } },
+          section: { select: { name: true } },
+          designation: { select: { name: true } },
+          location: { select: { name: true } },
+        },
+      })
+    : [];
+  const rows = sortByNaturalAsc(pageRows, (r) => r.employeeCode);
+  const departments = sortByNaturalAsc(departmentsRaw, (d) => d.name);
+  const sections = sortByNaturalAsc(sectionsRaw, (s) => s.name);
+  const designations = sortByNaturalAsc(designationsRaw, (d) => d.name);
+  const locations = sortByNaturalAsc(locationsRaw, (l) => l.name);
+  const teams = sortByNaturalAsc(teamsRaw, (t) => t.name);
 
   return (
     <div>

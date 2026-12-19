@@ -8,8 +8,17 @@ import { filtersFromQuery, trackDownload } from "../lib/audit-trail/tracker";
 import { employeeWhereFor, registrationWhereFor, assertEmployeeIdInScope, narrow } from "../lib/scope";
 import { createCsv, csvResponse } from "../lib/exports/csv";
 import { createWorkbook, xlsxResponse, loadEmployeePhotos } from "../lib/exports/xlsx";
-import { createTablePdf, createProfilePdf, createRejectedRecordDossierPdf } from "../lib/exports/pdf";
+import {
+  createTablePdf,
+  createEmployeeDossiersPdf,
+  createIdCardDetailsPdf,
+  createSectionsReportPdf,
+  createRejectedRecordDossierPdf,
+  type EmployeeDossierInput,
+  type EmployeeDossierSection,
+} from "../lib/exports/pdf";
 import { renderEmployeeCardPdf } from "../lib/id-card/data";
+import { readEmployeePhoto } from "../lib/id-card/photo";
 import { createZipArchive } from "../lib/exports/zip-archive";
 import { PassThrough } from "node:stream";
 import { getSettings } from "../lib/settings";
@@ -19,6 +28,8 @@ import { formatDate } from "../lib/format";
 import { calculateExactExperience } from "../lib/experience";
 import { composeAddress, readAddress } from "../lib/address";
 import { decryptSecret, maskAccount } from "../lib/crypto";
+import { sectionAccess, redactEmployee, type SectionAccess } from "../lib/sections";
+import { compareEmployeeCodeAsc, compareNaturalAsc, sortByNaturalAsc } from "../lib/sort";
 import type { SessionUser } from "../lib/auth";
 
 type Report =
@@ -147,29 +158,257 @@ async function generateEmployeeQrMap(
   return qrData;
 }
 
+const FULL_EMPLOYEE_INCLUDE = {
+  department: true,
+  section: true,
+  subsection: true,
+  designation: true,
+  location: true,
+  floor: true,
+  status: true,
+  employmentType: true,
+  reportingManager: true,
+  user: { include: { team: true } },
+  registration: { select: { referenceNo: true } },
+  pfDetail: { include: { verifiedBy: true } },
+  esiDetail: { include: { verifiedBy: true } },
+  bankDetail: { include: { verifiedBy: true } },
+  qrTokens: { where: { isActive: true }, take: 1 },
+  documents: { where: { isCurrent: true }, include: { category: true } },
+};
+
 export async function loadFullEmployees(user: SessionUser, p: URLSearchParams) {
-  return db.employee.findMany({
+  const rows = await db.employee.findMany({
     where: buildEmployeeWhere(user, p),
     orderBy: { employeeCode: "asc" },
     take: MAX_ROWS,
-    include: {
-      department: true,
-      section: true,
-      subsection: true,
-      designation: true,
-      location: true,
-      floor: true,
-      status: true,
-      employmentType: true,
-      reportingManager: true,
-      user: { include: { team: true } },
-      pfDetail: { include: { verifiedBy: true } },
-      esiDetail: { include: { verifiedBy: true } },
-      bankDetail: { include: { verifiedBy: true } },
-      qrTokens: { where: { isActive: true }, take: 1 },
-      documents: { where: { isCurrent: true }, include: { category: true } },
-    },
+    include: FULL_EMPLOYEE_INCLUDE,
   });
+  return sortByNaturalAsc(rows, (r) => r.employeeCode);
+}
+
+type FullEmployeeRow = Awaited<ReturnType<typeof loadFullEmployees>>[number];
+
+function buildEmployeeDossier(
+  rawEmployee: FullEmployeeRow,
+  photo: Uint8Array | Buffer | null,
+  access: SectionAccess,
+): EmployeeDossierInput {
+  const r = redactEmployee(rawEmployee, access);
+  const activeQr = r.qrTokens?.[0];
+  const qrUrl = access.view.has("qr") && activeQr ? qrVerifyUrl(activeQr.token) : null;
+  const sections: EmployeeDossierSection[] = [];
+
+  if (access.view.has("personal") || access.view.has("family")) {
+    const fields: EmployeeDossierSection["fields"] = [];
+    if (access.view.has("personal")) {
+      fields.push({ label: "Full Name", value: r.fullName || "—" });
+    }
+    if (access.view.has("family")) {
+      fields.push({
+        label: r.guardianRelation === "HUSBAND" ? "Husband Name" : "Father Name",
+        value: r.fatherName || "—",
+      });
+    }
+    if (access.view.has("personal")) {
+      fields.push(
+        { label: "Date of Birth", value: r.dateOfBirth ? formatDate(r.dateOfBirth) : "—" },
+        { label: "Gender", value: r.gender ?? "—" },
+        { label: "Blood Group", value: r.bloodGroup ?? "—" },
+        { label: "Marital Status", value: r.maritalStatus ?? "—" },
+        { label: "Registration Ref", value: rawEmployee.registration?.referenceNo ?? "Direct HR Entry" },
+        { label: "Record Updated", value: formatDate(r.updatedAt) },
+      );
+    }
+    if (fields.length > 0) sections.push({ title: "1. Personal & Family Information", fields });
+  }
+
+  if (access.view.has("contact") || access.view.has("address")) {
+    const fields: EmployeeDossierSection["fields"] = [];
+    if (access.view.has("contact")) {
+      fields.push(
+        { label: "Primary Mobile", value: r.mobile || "—" },
+        { label: "Alternate Mobile", value: r.altMobile ?? "—" },
+        { label: "Email Address", value: r.email ?? "—" },
+        {
+          label: "Emergency Contact",
+          value: [r.emergencyContactName, r.emergencyContactRelation, r.emergencyContactPhone].filter(Boolean).join(" · ") || "—",
+        },
+      );
+    }
+    if (access.view.has("address")) {
+      const permanentAddr =
+        composeAddress(readAddress(r as unknown as Record<string, unknown>, "permanent")) ||
+        r.permanentAddress ||
+        NOT_AVAILABLE;
+      const presentAddr =
+        composeAddress(readAddress(r as unknown as Record<string, unknown>, "present")) ||
+        r.currentAddress ||
+        NOT_AVAILABLE;
+      const permGeo = [r.district, r.state, r.pincode].filter(Boolean).join(", ");
+      fields.push(
+        {
+          label: "Permanent Address",
+          value: permGeo && !permanentAddr.includes(permGeo) ? `${permanentAddr} (${permGeo})` : permanentAddr,
+          fullWidth: true,
+        },
+        { label: "Present Address", value: presentAddr, fullWidth: true },
+      );
+    }
+    if (fields.length > 0) sections.push({ title: "2. Contact & Address Information", fields });
+  }
+
+  if (access.view.has("employment") || access.view.has("department")) {
+    const fields: EmployeeDossierSection["fields"] = [
+      { label: "Employee ID", value: r.employeeCode },
+      { label: "Employment Status", value: rawEmployee.status?.name ?? r.statusCode },
+    ];
+    if (access.view.has("department")) {
+      fields.push(
+        { label: "Location (Showroom)", value: r.location ? `${r.location.name}${r.location.code ? ` (${r.location.code})` : ""}` : "—" },
+        { label: "Department", value: r.department?.name ?? "—" },
+        { label: "Section", value: r.section?.name ?? "—" },
+        { label: "Subsection", value: r.subsection?.name ?? "—" },
+        { label: "Floor / Assigned", value: r.floor?.name || r.assignedFloor || "—" },
+        { label: "Team", value: rawEmployee.user?.team?.name ?? "—" },
+      );
+    }
+    if (access.view.has("employment")) {
+      fields.push(
+        { label: "Designation", value: r.designation?.name ?? "—" },
+        { label: "Employment Type", value: r.employmentType?.name ?? "Permanent Staff" },
+        { label: "Joining Date", value: r.joiningDate ? formatDate(r.joiningDate) : "—" },
+        { label: "Work Experience", value: calculateExactExperience(r.joiningDate).formatted },
+        { label: "Reporting Manager", value: r.reportingManager?.name ?? "—" },
+      );
+    }
+    sections.push({ title: "3. Employment & Organisation Details", fields });
+  }
+
+  if (access.view.has("additional") || access.view.has("employment")) {
+    const fields: EmployeeDossierSection["fields"] = [];
+    if (access.view.has("additional")) {
+      fields.push({ label: "Highest Qualification", value: r.highestQualification ?? "—" });
+    }
+    if (access.view.has("employment")) {
+      fields.push(
+        { label: "Total Experience", value: r.totalExperience ?? "—" },
+        { label: "Previous Company", value: r.previousCompany ?? "—" },
+        { label: "Previous Experience", value: r.previousExperience ?? "—" },
+      );
+    }
+    if (access.view.has("additional")) {
+      fields.push(
+        { label: "Education Details", value: r.educationDetails ?? "—", fullWidth: true },
+        { label: "Skills", value: r.skills ?? "—", fullWidth: true },
+      );
+      if (r.certifications) fields.push({ label: "Certifications", value: r.certifications, fullWidth: true });
+      if (r.otherInformation) fields.push({ label: "Other Information", value: r.otherInformation, fullWidth: true });
+    }
+    if (fields.length > 0) sections.push({ title: "4. Qualifications, Experience & Skills", fields });
+  }
+
+  if (access.view.has("salary")) {
+    sections.push({
+      title: "5. Statutory PF & ESI Details",
+      fields: [
+        { label: "PF UAN Number", value: r.uanNumber || r.pfDetail?.uanNumber || "—" },
+        { label: "PF Member ID", value: r.pfMemberId || r.pfDetail?.pfMemberId || "—" },
+        { label: "PF Status", value: r.pfDetail?.verificationStatus ?? (r.uanNumber ? "RECORDED" : "—") },
+        {
+          label: "PF Nominee",
+          value: r.pfDetail?.nomineeName
+            ? `${r.pfDetail.nomineeName}${r.pfDetail.nomineeRelation ? ` (${r.pfDetail.nomineeRelation})` : ""}`
+            : "—",
+        },
+        { label: "ESIC Number", value: r.esicNumber || r.esiDetail?.esicNumber || "—" },
+        {
+          label: "ESI Status",
+          value: `${r.esiDetail?.isEligible !== false ? "Eligible" : "Not Applicable"} · ${r.esiDetail?.verificationStatus ?? (r.esicNumber ? "RECORDED" : "—")}`,
+        },
+      ],
+    });
+
+    sections.push({
+      title: "6. Bank Account Details",
+      fields: [
+        { label: "Bank Name", value: r.bankName || r.bankDetail?.bankName || "—" },
+        { label: "Account Holder", value: r.accountHolderName || r.bankDetail?.accountHolderName || "—" },
+        {
+          label: "Account Number",
+          value: r.bankDetail?.accountNumberMasked || maskAccount(decryptSecret(r.accountNumberEnc)) || "—",
+        },
+        { label: "IFSC Code", value: r.ifscCode || r.bankDetail?.ifscCode || "—" },
+        { label: "Branch Name", value: r.branch || r.bankDetail?.branchName || "—" },
+        {
+          label: "Verification",
+          value: [
+            r.bankDetail?.verificationStatus ?? (r.bankName ? "RECORDED" : "PENDING"),
+            r.bankDetail?.verifiedBy?.name ? `by ${r.bankDetail.verifiedBy.name}` : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        },
+      ],
+    });
+  }
+
+  if (access.view.has("documents") || access.view.has("qr")) {
+    const fields: EmployeeDossierSection["fields"] = [];
+    if (access.view.has("documents")) {
+      const docs = sortByNaturalAsc(r.documents ?? [], (d: any) => `${d.category?.name ?? ""} ${d.title ?? ""}`);
+      const verifiedCount = docs.filter((d: any) => d.verificationStatus === "VERIFIED").length;
+      const pendingCount = docs.filter((d: any) => d.verificationStatus === "PENDING").length;
+      const rejectedCount = docs.filter((d: any) => d.verificationStatus === "REJECTED").length;
+      fields.push({
+        label: "Document Status",
+        value: `Total: ${docs.length}  |  Verified: ${verifiedCount}  |  Pending: ${pendingCount}  |  Rejected: ${rejectedCount}`,
+      });
+      if (access.view.has("qr")) {
+        fields.push({
+          label: "QR / ID Card",
+          value: activeQr ? `Active (${activeQr.token})` : "Not Issued",
+        });
+      }
+      if (docs.length > 0) {
+        const docSummary = docs
+          .map((d: any) => `${d.category?.name ?? d.title} [${d.verificationStatus}]`)
+          .join(", ");
+        fields.push({ label: "Uploaded Files", value: docSummary, fullWidth: true });
+      }
+    } else if (access.view.has("qr")) {
+      fields.push({ label: "QR / ID Card", value: activeQr ? `Active (${activeQr.token})` : "Not Issued" });
+      if (qrUrl) fields.push({ label: "QR Verify URL", value: qrUrl });
+    }
+    if (fields.length > 0) sections.push({ title: "7. Documents & ID Card Summary", fields });
+  }
+
+  return {
+    employeeCode: r.employeeCode,
+    fullName: r.fullName,
+    status: rawEmployee.status?.name ?? r.statusCode,
+    designation: access.view.has("employment") ? (r.designation?.name ?? null) : null,
+    department: access.view.has("department") ? (r.department?.name ?? null) : null,
+    section: access.view.has("department") ? (r.section?.name ?? null) : null,
+    subsection: access.view.has("department") ? (r.subsection?.name ?? null) : null,
+    location: access.view.has("department") ? (r.location?.name ?? null) : null,
+    photo: access.view.has("photo") ? photo : null,
+    qrUrl,
+    sections,
+  };
+}
+
+async function loadPhotosForPdf(employees: Array<{ id: number; photoPath: string | null }>): Promise<Map<number, Buffer>> {
+  const map = new Map<number, Buffer>();
+  for (const e of employees) {
+    try {
+      const buf = await readEmployeePhoto(e.id, e.photoPath);
+      if (buf && buf.length > 0) map.set(e.id, buf);
+    } catch {
+      // Skip unreadable photos
+    }
+  }
+  return map;
 }
 
 function tablePdfResponse(
@@ -265,15 +504,7 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
     if (!employeeId) throw new HttpError(422, "Select an employee");
     const employee = await db.employee.findUnique({
       where: { id: employeeId },
-      include: {
-        department: true,
-        section: true,
-        designation: true,
-        location: true,
-        status: true,
-        employmentType: true,
-        documents: { where: { isCurrent: true }, include: { category: true } },
-      },
+      include: FULL_EMPLOYEE_INCLUDE,
     });
     if (!employee) throw new HttpError(404, "Employee not found");
     await assertEmployeeIdInScope(user, employee.id);
@@ -313,7 +544,7 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
       );
     }
 
-    const token = await db.employeeQrToken.findFirst({ where: { employeeId, isActive: true } });
+    const token = employee.qrTokens?.[0] ?? (await db.employeeQrToken.findFirst({ where: { employeeId, isActive: true } }));
     const qrUrl = token ? qrVerifyUrl(token.token) : null;
 
     if (report === "id-card") {
@@ -331,41 +562,19 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
       });
     }
 
-    const [photo, qr] = await Promise.all([tryReadLocal(employee.photoPath), qrUrl ? generateQrPng(qrUrl, 300) : null]);
-    const pdf = await createProfilePdf({
+    const access = sectionAccess(user);
+    const photo = access.view.has("photo") ? await readEmployeePhoto(employee.id, employee.photoPath) : null;
+    const pdf = await createEmployeeDossiersPdf({
       company: settings.companyName,
       companyAddress: settings.companyAddress,
-      title: report === "registration-form" ? "Employee Registration Form" : "Employee Profile Record",
-      employee: {
-        employeeCode: employee.employeeCode,
-        fullName: employee.fullName,
-        guardianRelation: employee.guardianRelation ?? "FATHER",
-        fatherName: employee.fatherName,
-        mobile: employee.mobile,
-        email: employee.email,
-        department: employee.department?.name ?? null,
-        section: employee.section?.name ?? null,
-        designation: employee.designation?.name ?? null,
-        location: employee.location?.name ?? null,
-        status: employee.status.name,
-        joiningDate: employee.joiningDate ? formatDate(employee.joiningDate) : null,
-        bloodGroup: employee.bloodGroup,
-        gender: employee.gender,
-        dateOfBirth: employee.dateOfBirth ? formatDate(employee.dateOfBirth) : null,
-        currentAddress: employee.currentAddress,
-        highestQualification: employee.highestQualification,
-        totalExperience: employee.totalExperience,
-        emergencyContactName: employee.emergencyContactName,
-        emergencyContactPhone: employee.emergencyContactPhone,
-      },
-      photo,
-      qrUrl,
+      title: report === "registration-form" ? "Employee Registration Form — Complete Record" : "Employee Profile Record — All Sections",
+      employees: [buildEmployeeDossier(employee as unknown as FullEmployeeRow, photo, access)],
     });
-    void qr;
+    const disposition = p.get("download") === "1" ? "attachment" : "inline";
     return new Response(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${employee.employeeCode}-${report === "registration-form" ? "registration-form" : "profile"}.pdf"`,
+        "Content-Disposition": `${disposition}; filename="${employee.employeeCode}-${report === "registration-form" ? "registration-form" : "profile"}.pdf"`,
         "Cache-Control": "no-store",
       },
     });
@@ -595,7 +804,7 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
     baseFilename = "BSC_Employee_ID_Card_Details";
   } else if (report === "departments") {
     // 4. Department-Wise Report
-    const departments = await db.department.findMany({
+    const departmentsRaw = await db.department.findMany({
       orderBy: { name: "asc" },
       include: {
         store: true,
@@ -603,6 +812,7 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
         employees: { select: { statusCode: true } },
       },
     });
+    const departments = sortByNaturalAsc(departmentsRaw, (d) => d.name);
     table = {
       columns: [
         { header: "Department Name", key: "name", width: 160 },
@@ -624,14 +834,18 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
     title = "BSC Textiles — Department-Wise Employee Report";
     baseFilename = "BSC_Department_Wise_Report";
   } else if (report === "sections") {
-    // 5. Section-Wise Report
-    const sections = await db.employeeSection.findMany({
+    // 5. Section-Wise Report (sorted ascending by Department -> Section)
+    const sectionsRaw = await db.employeeSection.findMany({
       orderBy: [{ name: "asc" }],
       include: {
         department: true,
         _count: { select: { employees: true } },
         employees: { select: { statusCode: true } },
       },
+    });
+    const sections = [...sectionsRaw].sort((a, b) => {
+      const deptCmp = compareNaturalAsc(a.department?.name ?? "Unassigned", b.department?.name ?? "Unassigned");
+      return deptCmp !== 0 ? deptCmp : compareNaturalAsc(a.name, b.name);
     });
     table = {
       columns: [
@@ -651,13 +865,14 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
     baseFilename = "BSC_Section_Wise_Report";
   } else if (report === "locations") {
     // 6. Location-Wise Report
-    const locations = await db.location.findMany({
+    const locationsRaw = await db.location.findMany({
       orderBy: { code: "asc" },
       include: {
         _count: { select: { employees: true, departments: true } },
         employees: { select: { statusCode: true } },
       },
     });
+    const locations = sortByNaturalAsc(locationsRaw, (l) => l.code || l.name);
     table = {
       columns: [
         { header: "Showroom / Location", key: "name", width: 140 },
@@ -722,7 +937,7 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
     }
     const rows = await db.employeeRegistration.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: "asc" },
       take: MAX_ROWS,
       include: { status: true, department: true, location: true, reviewedBy: true, approvedEmployee: true },
     });
@@ -785,7 +1000,7 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
 
     const rows = await db.employeeRegistration.findMany({
       where,
-      orderBy: { reviewedAt: "desc" },
+      orderBy: { reviewedAt: "asc" },
       take: MAX_ROWS,
       include: { department: true, location: true, section: true, reviewedBy: true },
     });
@@ -1429,6 +1644,162 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${baseFilename}_${dateStamp}_Complete_Export.zip"`,
         "Content-Length": String(zipBuffer.length),
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  if (report === "master" || report === "employees") {
+    const rows = await loadFullEmployees(user, p);
+    const access = sectionAccess(user);
+    const photosById = access.view.has("photo") ? await loadPhotosForPdf(rows) : new Map<number, Buffer>();
+    noteAudit({ recordCount: rows.length });
+    const pdf = await createEmployeeDossiersPdf({
+      company: settings.companyName,
+      companyAddress: settings.companyAddress,
+      title: "Employee Master Directory — Complete Profile Dossiers (Ascending Order)",
+      subtitle: `${rows.length} employee(s) · ${dateStamp}`,
+      employees: rows.map((r) => buildEmployeeDossier(r, photosById.get(r.id) ?? null, access)),
+    });
+    return new Response(new Uint8Array(pdf), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${baseFilename}_${dateStamp}.pdf"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  if (report === "idcard" || report === "id-card-details") {
+    const rows = await loadFullEmployees(user, p);
+    const access = sectionAccess(user);
+    const photosById = access.view.has("photo") ? await loadPhotosForPdf(rows) : new Map<number, Buffer>();
+    noteAudit({ recordCount: rows.length });
+    const pdf = await createIdCardDetailsPdf({
+      company: settings.companyName,
+      title: "Employee ID Card Details Report (Ascending Order)",
+      subtitle: `${rows.length} employee(s) · ${dateStamp}`,
+      rows: rows.map((r, idx) => {
+        const activeQr = access.view.has("qr") ? r.qrTokens[0] : undefined;
+        const qrUrl = activeQr ? qrVerifyUrl(activeQr.token) : null;
+        return {
+          serialNumber: idx + 1,
+          employeeCode: r.employeeCode,
+          fullName: r.fullName,
+          fatherName: access.view.has("family") ? r.fatherName : "—",
+          guardianRelation: r.guardianRelation,
+          department: access.view.has("department") ? (r.department?.name ?? "—") : "—",
+          section: access.view.has("department") ? (r.section?.name ?? "—") : "—",
+          designation: access.view.has("employment") ? (r.designation?.name ?? "—") : "—",
+          location: access.view.has("department") ? (r.location?.name ?? "—") : "—",
+          joiningDate: access.view.has("employment") ? formatDate(r.joiningDate) : "—",
+          mobile: access.view.has("contact") ? r.mobile : "—",
+          bloodGroup: access.view.has("personal") ? (r.bloodGroup ?? "—") : "—",
+          status: r.status.name,
+          qrStatus: activeQr ? "Active" : "Not Issued",
+          qrToken: activeQr ? activeQr.token : "Not Generated",
+          qrUrl,
+          photo: photosById.get(r.id) ?? null,
+        };
+      }),
+    });
+    return new Response(new Uint8Array(pdf), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${baseFilename}_${dateStamp}.pdf"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  if (report === "sections") {
+    const employees = await loadFullEmployees(user, p);
+    const access = sectionAccess(user);
+    const photosById = access.view.has("photo") ? await loadPhotosForPdf(employees) : new Map<number, Buffer>();
+    const sectionsRaw = await db.employeeSection.findMany({
+      orderBy: [{ name: "asc" }],
+      include: {
+        department: true,
+        _count: { select: { employees: true } },
+        employees: { select: { statusCode: true } },
+      },
+    });
+
+    const empBySectionKey = new Map<string, FullEmployeeRow[]>();
+    for (const emp of employees) {
+      const deptName = emp.department?.name ?? "Unassigned";
+      const secName = emp.section?.name ?? "Unassigned";
+      const key = `${deptName}\u0000${secName}`;
+      const list = empBySectionKey.get(key) ?? [];
+      list.push(emp);
+      empBySectionKey.set(key, list);
+    }
+
+    const groups = [...sectionsRaw]
+      .sort((a, b) => {
+        const d = compareNaturalAsc(a.department?.name ?? "Unassigned", b.department?.name ?? "Unassigned");
+        return d !== 0 ? d : compareNaturalAsc(a.name, b.name);
+      })
+      .map((s) => {
+        const deptName = s.department?.name ?? "Unassigned";
+        const secName = s.name;
+        const secEmployees = sortByNaturalAsc(
+          empBySectionKey.get(`${deptName}\u0000${secName}`) ?? [],
+          (e) => e.employeeCode,
+        );
+        return {
+          department: deptName,
+          section: secName,
+          totalHeadcount: s._count.employees,
+          activeStaff: s.employees.filter((e: any) => e.statusCode === "ACTIVE").length,
+          employees: secEmployees.map((e) => ({
+            employeeCode: e.employeeCode,
+            fullName: e.fullName,
+            designation: access.view.has("employment") ? (e.designation?.name ?? "—") : "—",
+            location: access.view.has("department") ? (e.location?.name ?? "—") : "—",
+            mobile: access.view.has("contact") ? e.mobile : "—",
+            joiningDate: access.view.has("employment") ? formatDate(e.joiningDate) : "—",
+            status: e.status.name,
+            photo: photosById.get(e.id) ?? null,
+          })),
+        };
+      });
+
+    // Include any employees without an assigned section under Unassigned at the end
+    for (const [key, list] of empBySectionKey.entries()) {
+      const [deptName, secName] = key.split("\u0000");
+      const exists = groups.some((g) => g.department === deptName && g.section === secName);
+      if (!exists && list.length > 0) {
+        const sorted = sortByNaturalAsc(list, (e) => e.employeeCode);
+        groups.push({
+          department: deptName,
+          section: secName,
+          totalHeadcount: sorted.length,
+          activeStaff: sorted.filter((e) => e.statusCode === "ACTIVE").length,
+          employees: sorted.map((e) => ({
+            employeeCode: e.employeeCode,
+            fullName: e.fullName,
+            designation: access.view.has("employment") ? (e.designation?.name ?? "—") : "—",
+            location: access.view.has("department") ? (e.location?.name ?? "—") : "—",
+            mobile: access.view.has("contact") ? e.mobile : "—",
+            joiningDate: access.view.has("employment") ? formatDate(e.joiningDate) : "—",
+            status: e.status.name,
+            photo: photosById.get(e.id) ?? null,
+          })),
+        });
+      }
+    }
+
+    const pdf = await createSectionsReportPdf({
+      company: settings.companyName,
+      title: "Section-Wise Employee Report (Ascending Order)",
+      subtitle: `${groups.length} section(s) · ${employees.length} employee(s)`,
+      groups,
+    });
+    return new Response(new Uint8Array(pdf), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${baseFilename}_${dateStamp}.pdf"`,
         "Cache-Control": "no-store",
       },
     });

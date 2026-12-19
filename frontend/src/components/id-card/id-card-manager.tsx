@@ -120,7 +120,7 @@ export function IdCardManager({
     }
   }
 
-  const exportHref = (format: "csv" | "xlsx") => {
+  const exportHref = (format: "csv" | "xlsx" | "pdf") => {
     const params = new URLSearchParams({ format });
     if (selected.size > 0) params.set("ids", [...selected].join(","));
     else for (const k of ["q", "locationId", "statusCode", "qr"]) if (filters[k]) params.set(k, filters[k]);
@@ -199,6 +199,14 @@ export function IdCardManager({
             </a>
             <a href={exportHref("xlsx")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
               <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
+            </a>
+            <a
+              href={exportHref("pdf")}
+              download
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+              title="Download ID card records PDF with photos, QR codes, Employee IDs and sections in ascending order"
+            >
+              <FileText className="h-3.5 w-3.5 text-rose-600" /> PDF
             </a>
           </>
         ) : null}

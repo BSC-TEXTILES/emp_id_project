@@ -5,6 +5,7 @@ import { db } from "../lib/db";
 import { handler, json, requireApiUser } from "../lib/http";
 import { employeeWhereFor, locationWhereFor, narrow } from "../lib/scope";
 import { calculateWorkExperience } from "../lib/work-experience";
+import { sortByNaturalAsc } from "../lib/sort";
 
 export const GET = handler(async (req: NextRequest) => {
   const user = await requireApiUser("employees.view");
@@ -37,31 +38,41 @@ export const GET = handler(async (req: NextRequest) => {
   }
   if (q) where.OR = employeeSearchOr(q, access);
 
-  const [rows, total] = await Promise.all([
+  const [allMatching, total] = await Promise.all([
     db.employee.findMany({
       where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      select: {
-        id: true,
-        employeeCode: true,
-        fullName: true,
-        guardianRelation: true,
-        fatherName: true,
-        mobile: true,
-        photoPath: true,
-        joiningDate: true,
-        dateOfBirth: true,
-        statusCode: true,
-        department: { select: { name: true } },
-        section: { select: { name: true } },
-        designation: { select: { name: true } },
-        location: { select: { name: true } },
-      },
+      orderBy: { employeeCode: "asc" },
+      select: { id: true, employeeCode: true },
     }),
     db.employee.count({ where }),
   ]);
+
+  const sortedIds = sortByNaturalAsc(allMatching, (r) => r.employeeCode)
+    .slice((page - 1) * pageSize, page * pageSize)
+    .map((r) => r.id);
+
+  const pageRows = sortedIds.length
+    ? await db.employee.findMany({
+        where: { ...where, id: { in: sortedIds } },
+        select: {
+          id: true,
+          employeeCode: true,
+          fullName: true,
+          guardianRelation: true,
+          fatherName: true,
+          mobile: true,
+          photoPath: true,
+          joiningDate: true,
+          dateOfBirth: true,
+          statusCode: true,
+          department: { select: { name: true } },
+          section: { select: { name: true } },
+          designation: { select: { name: true } },
+          location: { select: { name: true } },
+        },
+      })
+    : [];
+  const rows = sortByNaturalAsc(pageRows, (r) => r.employeeCode);
 
   // Add work experience to each employee
   const rowsWithExperience = redactRows(rows, access).map((employee) => ({

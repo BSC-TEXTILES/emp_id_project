@@ -6,6 +6,7 @@ import { cardActionLinksFromConfig, displayWebsite, getIdCardConfig, type IdCard
 import { profileUrl } from "./tokens";
 import { fullStoreAddress } from "./stores";
 import type { PdfCard } from "./render-pdf";
+import { sortByNaturalAsc } from "../sort";
 
 /**
  * Loads everything one ID card needs from MySQL (employee, designation, store,
@@ -109,12 +110,13 @@ export function toPdfCards(cards: PreparedCard[]): PdfCard[] {
 }
 
 export async function findCardEmployees(where: Record<string, unknown>, take = 500): Promise<CardEmployeeRow[]> {
-  return (await db.employee.findMany({
+  const rows = (await db.employee.findMany({
     where,
     include: CARD_EMPLOYEE_INCLUDE,
     orderBy: { employeeCode: "asc" },
     take,
   })) as CardEmployeeRow[];
+  return sortByNaturalAsc(rows, (r) => r.employeeCode);
 }
 
 export function safeFileName(value: string): string {

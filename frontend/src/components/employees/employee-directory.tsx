@@ -184,14 +184,32 @@ export function EmployeeDirectory({
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-green-700" /> Excel
               </a>
+              <a
+                href={`/api/exports?report=master&format=pdf${Object.entries(filters).filter(([, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
+                download
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 shadow-sm"
+                title="Download complete PDF with all employee sections, details, photos, Employee IDs and sections in ascending order"
+              >
+                <FileText className="h-3.5 w-3.5 text-rose-600" /> PDF
+              </a>
               {selectedIds.length > 0 ? (
-                <a
-                  href={`/api/exports?report=master&format=xlsx&ids=${selectedIds.join(",")}`}
-                  className="inline-flex items-center gap-1 rounded-lg border border-green-300 bg-green-50 px-2.5 py-2 text-xs font-semibold text-green-800 hover:bg-green-100 shadow-sm"
-                  title="Download Excel workbook with photos and QR codes for selected employees"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-green-700" /> Selected ({selectedIds.length})
-                </a>
+                <>
+                  <a
+                    href={`/api/exports?report=master&format=xlsx&ids=${selectedIds.join(",")}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-green-300 bg-green-50 px-2.5 py-2 text-xs font-semibold text-green-800 hover:bg-green-100 shadow-sm"
+                    title="Download Excel workbook with photos and QR codes for selected employees"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-green-700" /> Selected ({selectedIds.length})
+                  </a>
+                  <a
+                    href={`/api/exports?report=master&format=pdf&ids=${selectedIds.join(",")}`}
+                    download
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 shadow-sm"
+                    title="Download complete PDF with photos and all sections for selected employees"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-rose-600" /> Selected PDF ({selectedIds.length})
+                  </a>
+                </>
               ) : null}
               <a
                 href={`/api/exports?report=master&format=zip${Object.entries(filters).filter(([, v]) => Boolean(v)).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("")}`}
@@ -454,6 +472,15 @@ export function EmployeeDirectory({
           {rows.map((row) => (
             <Card key={row.id} className="p-4">
               <div className="flex items-start gap-3">
+                {permissions.export ? (
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${row.fullName.toUpperCase()}`}
+                    checked={selectedIds.includes(row.id)}
+                    onChange={() => toggleSelect(row.id)}
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-700"
+                  />
+                ) : null}
                 <Link href={`/dashboard/employees/${row.id}`} aria-label={`Open ${row.fullName.toUpperCase()}`}>
                   <PhotoThumb row={row} large />
                 </Link>
@@ -463,7 +490,7 @@ export function EmployeeDirectory({
                   </Link>
                   <p className="font-mono text-xs text-brand-700">{row.employeeCode}</p>
                   <p className="mt-1 truncate text-xs text-slate-500">
-                    {row.designation?.name ?? "—"} · {row.department?.name ?? "—"}
+                    {row.designation?.name ?? "—"} · {row.department?.name ?? "—"}{row.section?.name ? ` / ${row.section.name}` : ""}
                   </p>
                   <p className="truncate text-xs text-slate-500">{row.location?.name ?? "—"}</p>
                 </div>
@@ -506,10 +533,10 @@ export function EmployeeDirectory({
                 ) : null}
                 {permissions.export ? (
                   <a
-                    href={`/api/exports?report=profile&format=pdf&employeeId=${row.id}`}
-                    target="_blank"
-                    rel="noreferrer"
+                    href={`/api/exports?report=profile&format=pdf&employeeId=${row.id}&download=1`}
+                    download
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    title="Download complete employee PDF with photo and all sections"
                   >
                     <FileDown className="h-3.5 w-3.5" /> PDF
                   </a>
