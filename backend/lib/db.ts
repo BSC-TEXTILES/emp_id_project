@@ -589,6 +589,26 @@ async function syncDatabase(): Promise<void> {
         PRIMARY KEY (\`id\`)
       ) ${CHARSET}`);
     await db.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS \`org_master_imports\` (
+        \`id\` INTEGER NOT NULL AUTO_INCREMENT,
+        \`importCode\` VARCHAR(40) NOT NULL,
+        \`fileName\` VARCHAR(255) NOT NULL,
+        \`fileType\` VARCHAR(20) NOT NULL,
+        \`category\` VARCHAR(60) NOT NULL,
+        \`status\` VARCHAR(20) NOT NULL DEFAULT 'COMMITTED',
+        \`totalRows\` INTEGER NOT NULL DEFAULT 0,
+        \`createdCount\` INTEGER NOT NULL DEFAULT 0,
+        \`updatedCount\` INTEGER NOT NULL DEFAULT 0,
+        \`skippedCount\` INTEGER NOT NULL DEFAULT 0,
+        \`failedCount\` INTEGER NOT NULL DEFAULT 0,
+        \`errorsJson\` TEXT NULL,
+        \`uploadedById\` INTEGER NULL,
+        \`uploadedByName\` VARCHAR(120) NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        INDEX \`org_master_imports_createdAt_idx\`(\`createdAt\`),
+        PRIMARY KEY (\`id\`)
+      ) ${CHARSET}`);
+    await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`universal_images\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,
         \`imageCode\` VARCHAR(64) NOT NULL,

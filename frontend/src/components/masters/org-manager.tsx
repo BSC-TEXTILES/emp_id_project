@@ -7,12 +7,16 @@ import {
   ArrowRightLeft,
   Building2,
   ChevronRight,
+  Download,
+  FileSpreadsheet,
+  History,
   Layers,
   Network,
   Pencil,
   Plus,
   Search,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -24,6 +28,7 @@ import { ComboSelect } from "@/components/ui/combo-select";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { localizedName } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils";
+import { OrgImportHistoryDialog, OrgImportWizard } from "./org-import-wizard";
 
 type Subsection = { id: number; name: string; nameKn: string | null; sectionId: number; isActive: boolean; employeeCount: number };
 type Section = {
@@ -159,6 +164,8 @@ export function OrgManager({
   const [searchingEmployees, setSearchingEmployees] = useState(false);
   const [transferTarget, setTransferTarget] = useState({ storeId: "", floorId: "", departmentId: "", sectionId: "", subsectionId: "", reason: "" });
   const [transferring, setTransferring] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/org/hierarchy?includeInactive=1", { cache: "no-store" }).catch(() => null);
@@ -331,6 +338,21 @@ export function OrgManager({
           </Select>
           {canManage ? (
             <>
+              <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+                <Upload className="h-4 w-4" /> Import CSV / Excel
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => window.location.assign("/api/org/import?export=xlsx")}>
+                <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => window.location.assign("/api/org/import?export=csv")}>
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => window.location.assign("/api/org/import?template=1")}>
+                <Download className="h-3.5 w-3.5" /> Template
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
+                <History className="h-4 w-4" /> Import History
+              </Button>
               <Button size="sm" variant="outline" onClick={() => setEditor(emptyEditor("floors", { locationId: storeFilter }))}>
                 <Layers className="h-4 w-4" /> {t("org.addFloor")}
               </Button>
@@ -819,6 +841,9 @@ export function OrgManager({
           </div>
         </DialogContent>
       </Dialog>
+
+      <OrgImportWizard open={importOpen} onOpenChange={setImportOpen} onCommitted={refresh} />
+      <OrgImportHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
     </div>
   );
 }

@@ -176,25 +176,44 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
 });
 
 /** Records that still point at a master item; deleting it would silently clear them (SetNull). */
-async function masterUsage(type: string, id: string): Promise<number> {
+async function masterUsageSummary(type: string, id: string): Promise<string | null> {
   const n = Number(id);
   const byId = Number.isInteger(n) && n > 0;
+  if (!byId) return null;
+
+  const parts: string[] = [];
+  const add = (count: number, label: string) => {
+    if (count > 0) parts.push(`${count} ${label}${count === 1 ? "" : "s"}`);
+  };
+
   switch (type) {
     case "departments":
-      return byId ? (await db.employee.count({ where: { departmentId: n } })) + (await db.employeeRegistration.count({ where: { departmentId: n } })) : 0;
+      add(await db.employee.count({ where: { departmentId: n } }), "employee");
+      add(await db.employeeRegistration.count({ where: { departmentId: n } }), "registration");
+      break;
     case "sections":
-      return byId ? (await db.employee.count({ where: { sectionId: n } })) + (await db.employeeRegistration.count({ where: { sectionId: n } })) : 0;
+      add(await db.employee.count({ where: { sectionId: n } }), "employee");
+      add(await db.employeeRegistration.count({ where: { sectionId: n } }), "registration");
+      break;
     case "designations":
-      return byId ? (await db.employee.count({ where: { designationId: n } })) + (await db.employeeRegistration.count({ where: { designationId: n } })) : 0;
+      add(await db.employee.count({ where: { designationId: n } }), "employee");
+      add(await db.employeeRegistration.count({ where: { designationId: n } }), "registration");
+      break;
     case "locations":
-      return byId ? (await db.employee.count({ where: { locationId: n } })) + (await db.employeeRegistration.count({ where: { locationId: n } })) + (await db.user.count({ where: { locationId: n } })) : 0;
+      add(await db.employee.count({ where: { locationId: n } }), "employee");
+      add(await db.employeeRegistration.count({ where: { locationId: n } }), "registration");
+      add(await db.user.count({ where: { locationId: n } }), "user account");
+      break;
     case "employment-types":
-      return byId ? (await db.employee.count({ where: { employmentTypeId: n } })) + (await db.employeeRegistration.count({ where: { employmentTypeId: n } })) : 0;
+      add(await db.employee.count({ where: { employmentTypeId: n } }), "employee");
+      add(await db.employeeRegistration.count({ where: { employmentTypeId: n } }), "registration");
+      break;
     case "reporting-managers":
-      return byId ? (await db.employee.count({ where: { reportingManagerId: n } })) + (await db.employeeRegistration.count({ where: { reportingManagerId: n } })) : 0;
-    default:
-      return 0;
+      add(await db.employee.count({ where: { reportingManagerId: n } }), "employee");
+      add(await db.employeeRegistration.count({ where: { reportingManagerId: n } }), "registration");
+      break;
   }
+  return parts.length ? parts.join(", ") : null;
 }
 
 export const DELETE = handler(async (req: NextRequest, ctx) => {
@@ -204,8 +223,10 @@ export const DELETE = handler(async (req: NextRequest, ctx) => {
   if (!id || id.length > 60) throw new HttpError(422, "Missing record id");
   const user = await requireDeleteUser(req, "masters.delete", { entity: masterType, entityId: id });
 
-  const used = await masterUsage(masterType, id);
-  if (used) throw new HttpError(409, `This item is used by ${used} record(s) and cannot be deleted. Reassign them or deactivate it instead.`);
+  const usage = await masterUsageSummary(masterType, id);
+  if (usage) {
+    throw new HttpError(409, `This item is used by ${usage} and cannot be deleted. Reassign them or deactivate it instead.`);
+  }
 
   await withDeleteLock(`master:${masterType}:${id}`, async () => {
   try {
