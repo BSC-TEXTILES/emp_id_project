@@ -5,6 +5,7 @@ import {
   buildOrgMasterTemplate,
   commitOrgMasterImport,
   exportOrgMasterWorkbook,
+  importBuiltInEmployeePositions,
   listOrgMasterImports,
   ORG_IMPORT_CATEGORIES,
   parseMasterUpload,
@@ -108,6 +109,10 @@ export const POST = handler(async (req: NextRequest) => {
   }
 
   const body = await req.json().catch(() => null);
+  if (body?.action === "seedPositions") {
+    const result = await importBuiltInEmployeePositions(user, clientIp(req));
+    return json(result, { status: 201 });
+  }
   if (!body || body.action !== "commit" || !Array.isArray(body.rows) || typeof body.fileName !== "string") {
     throw new HttpError(422, "Invalid import confirmation payload");
   }

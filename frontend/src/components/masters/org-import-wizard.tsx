@@ -163,6 +163,30 @@ export function OrgImportWizard({
     }
   }
 
+  async function seedBuiltIn() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/org/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-requested-with": "bsc-hrms" },
+        body: JSON.stringify({ action: "seedPositions" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data?.error ?? "Could not import Employee Positions");
+        return;
+      }
+      setResult(data);
+      setStep(4);
+      toast.success(`Imported ${data.createdCount} Employee Positions (${data.skippedCount} already existed)`);
+      await onCommitted();
+    } catch {
+      toast.error("Failed to import Employee Positions");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function downloadErrors() {
     if (!result?.errors?.length) return;
     const csv = ["Row,Message", ...result.errors.map((e) => `${e.rowNumber},"${e.message.replace(/"/g, '""')}"`)].join("\n");
@@ -264,14 +288,19 @@ export function OrgImportWizard({
               {busy ? <p className="mt-3 text-xs text-brand-700">Reading and validating file…</p> : null}
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-              <button
-                type="button"
-                onClick={() => window.location.assign("/api/org/import?template=1")}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 hover:underline"
-              >
-                <Download className="h-3.5 w-3.5" /> Download Excel Import Template
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => window.location.assign("/api/org/import?template=1")}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 hover:underline"
+                >
+                  <Download className="h-3.5 w-3.5" /> Download Excel Import Template
+                </button>
+                <Button variant="outline" size="sm" loading={busy} onClick={() => void seedBuiltIn()}>
+                  Import All 166 Employee Positions Now
+                </Button>
+              </div>
               <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                 Close
               </Button>

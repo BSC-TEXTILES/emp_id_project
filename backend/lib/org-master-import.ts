@@ -4,6 +4,7 @@ import { writeAudit } from "./audit";
 import type { SessionUser } from "./auth";
 import { todayIst } from "./date";
 import { cleanMasterDisplayName, normalizeMasterName } from "./dynamic-masters-shared";
+import { EMPLOYEE_POSITIONS_MASTER } from "./employee-positions-data";
 import { HttpError } from "./http";
 import { readXls } from "./loans/recovery/xls-reader";
 import { broadcast } from "./realtime";
@@ -100,35 +101,42 @@ function cellText(v: unknown): string {
   return String(v).trim();
 }
 
+function findHeaderRowIndex(matrix: string[][]): number {
+  for (let i = 0; i < Math.min(matrix.length, 6); i++) {
+    const lower = matrix[i].map((c) => c.trim().toLowerCase());
+    const hasName = lower.some((c) => /^(employee\s*position|position|name|title|department|section)$/.test(c));
+    const hasCatOrSl = lower.some((c) => /^(category|sl\s*no\.?|is\s*active)$/.test(c));
+    if (hasName && (hasCatOrSl || lower.filter(Boolean).length >= 2)) return i;
+  }
+  return 0;
+}
+
+function matrixToSheet(name: string, matrix: string[][]): ParsedSheet {
+  const hdrIdx = findHeaderRowIndex(matrix);
+  const headers = (matrix[hdrIdx] ?? []).map((h, i) => h || `Column ${i + 1}`);
+  const rows = matrix.slice(hdrIdx + 1).map((r) => {
+    const obj: Record<string, string> = {};
+    headers.forEach((h, i) => {
+      obj[h] = r[i] ?? "";
+    });
+    return obj;
+  });
+  return { name, headers, rows };
+}
+
 export async function parseMasterUpload(buffer: Buffer, fileName: string): Promise<ParsedSheet[]> {
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
   if (ext === "csv") {
     const matrix = parseCsvLines(buffer.toString("utf8"));
     if (matrix.length < 2) throw new HttpError(422, "CSV file must contain a header row and at least one data row");
-    const headers = matrix[0].map((h, i) => h || `Column ${i + 1}`);
-    const rows = matrix.slice(1).map((r) => {
-      const obj: Record<string, string> = {};
-      headers.forEach((h, i) => {
-        obj[h] = r[i] ?? "";
-      });
-      return obj;
-    });
-    return [{ name: "Sheet1", headers, rows }];
+    return [matrixToSheet("Sheet1", matrix)];
   }
 
   if (ext === "xls") {
     const sheets = readXls(buffer);
     return sheets.map((s) => {
       const matrix = s.rows.map((r) => r.map((c) => cellText(c)));
-      const headers = (matrix[0] ?? []).map((h, i) => h || `Column ${i + 1}`);
-      const rows = matrix.slice(1).map((r) => {
-        const obj: Record<string, string> = {};
-        headers.forEach((h, i) => {
-          obj[h] = r[i] ?? "";
-        });
-        return obj;
-      });
-      return { name: s.name, headers, rows };
+      return matrixToSheet(s.name, matrix);
     });
   }
 
@@ -146,15 +154,7 @@ export async function parseMasterUpload(buffer: Buffer, fileName: string): Promi
         if (vals.some((v) => v !== "")) matrix.push(vals);
       });
       if (matrix.length >= 2) {
-        const headers = matrix[0].map((h, i) => h || `Column ${i + 1}`);
-        const rows = matrix.slice(1).map((r) => {
-          const obj: Record<string, string> = {};
-          headers.forEach((h, i) => {
-            obj[h] = r[i] ?? "";
-          });
-          return obj;
-        });
-        sheets.push({ name: ws.name, headers, rows });
+        sheets.push(matrixToSheet(ws.name, matrix));
       }
     });
     if (!sheets.length) throw new HttpError(422, "Excel workbook contains no readable data sheets");
@@ -226,10 +226,13 @@ export async function previewOrgMasterImport(
   const seenInFile = new Set<string>();
 
   const out: PreviewRow[] = [];
+  let carriedRawCategory = "";
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     const rowNumber = i + 2;
-    const rawCat = mapping.category ? r[mapping.category] ?? "" : "";
+    const cellCategory = (mapping.category ? r[mapping.category] ?? "" : "").trim();
+    if (cellCategory) carriedRawCategory = cellCategory;
+    const rawCat = cellCategory || carriedRawCategory;
     const resolvedCat = normalizeCategoryLabel(rawCat, category);
     const name = cleanMasterDisplayName(mapping.name ? r[mapping.name] ?? "" : "");
     const code = (mapping.code ? r[mapping.code] ?? "" : "").trim().toUpperCase();
@@ -240,7 +243,19 @@ export async function previewOrgMasterImport(
     const section = (mapping.section ? r[mapping.section] ?? "" : "").trim();
 
     if (!name) {
-      out.push({ rowNumber, category: resolvedCat || rawCat, name: "", code, isActive, location, floor, department, section, action: "ERROR", message: "Missing name / position value" });
+      out.push({
+        rowNumber,
+        category: resolvedCat || rawCat,
+        name: "",
+        code,
+        isActive,
+        location,
+        floor,
+        department,
+        section,
+        action: cellCategory ? "SKIP" : "ERROR",
+        message: cellCategory ? "Category header row (blank position)" : "Missing name / position value",
+      });
       continue;
     }
     if (!resolvedCat) {
@@ -446,6 +461,54 @@ export async function listOrgMasterImports() {
        FROM org_master_imports
       ORDER BY createdAt DESC LIMIT 50`,
   );
+}
+
+/** Seeds all 166 Employee Positions master entries directly into MySQL (idempotent). */
+export async function importBuiltInEmployeePositions(user: SessionUser, ip: string) {
+  const rows: PreviewRow[] = [];
+  let rowNumber = 1;
+  const pushAll = (category: string, items: readonly string[]) => {
+    for (const name of items) {
+      rows.push({
+        rowNumber: rowNumber++,
+        category,
+        name,
+        code: "",
+        isActive: true,
+        location: "",
+        floor: "",
+        department: "",
+        section: "",
+        action: "CREATE",
+        message: "Built-in Employee Positions",
+      });
+    }
+  };
+  pushAll("cost_centers", EMPLOYEE_POSITIONS_MASTER.costCenters);
+  pushAll("departments", EMPLOYEE_POSITIONS_MASTER.departments);
+  pushAll("designations", EMPLOYEE_POSITIONS_MASTER.designations);
+  pushAll("divisions", EMPLOYEE_POSITIONS_MASTER.divisions);
+  pushAll("floors", EMPLOYEE_POSITIONS_MASTER.floors);
+  pushAll("geo_tracking", EMPLOYEE_POSITIONS_MASTER.geoTracking);
+  for (const loc of EMPLOYEE_POSITIONS_MASTER.locations) {
+    rows.push({
+      rowNumber: rowNumber++,
+      category: "locations",
+      name: loc.name,
+      code: loc.code,
+      isActive: true,
+      location: "",
+      floor: "",
+      department: "",
+      section: "",
+      action: "CREATE",
+      message: "Built-in Employee Positions",
+    });
+  }
+  pushAll("sections", EMPLOYEE_POSITIONS_MASTER.sections);
+  pushAll("shifts", EMPLOYEE_POSITIONS_MASTER.shifts);
+
+  return commitOrgMasterImport(user, "Employee Positions (Built-in Master).xlsx", "all", rows, ip);
 }
 
 export function sanitizeCsvCell(val: unknown): string {
