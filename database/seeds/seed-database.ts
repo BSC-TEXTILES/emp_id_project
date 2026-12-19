@@ -61,6 +61,16 @@ const ROLE_TEMPLATES: Record<string, { name: string; description: string; grants
     description: "Views employees, documents and reports for their department.",
     grants: [...v("dashboard", "analytics", "employee_directory", "employee_profile", "employee_documents", "reports", "notifications")],
   },
+  SECTION_MANAGER: {
+    name: "Section Manager",
+    description: "Manages employees, documents and reports for their assigned sections.",
+    grants: [...v("dashboard", "analytics", "employee_directory", "employee_profile", "employee_documents", "reports", "notifications")],
+  },
+  SUPERVISOR: {
+    name: "Supervisor",
+    description: "Supervises assigned section employees and daily operations.",
+    grants: [...v("dashboard", "employee_directory", "employee_profile", "notifications")],
+  },
   TEAM_MANAGER: {
     name: "Team Manager",
     description: "Views team information and employee records.",

@@ -14,6 +14,11 @@ export const DYNAMIC_MASTER_CATEGORIES = [
   { key: "collection", label: "Collection", codePrefix: "COL", plural: "Collections" },
   { key: "vendor", label: "Vendor", codePrefix: "VND", plural: "Vendors" },
   { key: "unit", label: "Unit of Measurement", codePrefix: "UOM", plural: "Units" },
+  { key: "cost_center", label: "Cost Center", codePrefix: "CST", plural: "Cost Centers" },
+  { key: "division", label: "Division", codePrefix: "DIV", plural: "Divisions" },
+  { key: "floor", label: "Floor", codePrefix: "FLR", plural: "Floors" },
+  { key: "geo_tracking", label: "Geo Tracking", codePrefix: "GEO", plural: "Geo Tracking" },
+  { key: "shift", label: "Shift", codePrefix: "SHF", plural: "Shifts" },
 ] as const;
 
 export type DynamicMasterCategory = (typeof DYNAMIC_MASTER_CATEGORIES)[number]["key"];
