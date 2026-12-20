@@ -75,8 +75,8 @@ const DEFAULT_CONFIG: Required<SecurityHeadersConfig> = {
   referrerPolicy: "strict-origin-when-cross-origin",
   permissionsPolicy: {
     accelerometer: [],
-    camera: [],
-    geolocation: [],
+    camera: ["self"],
+    geolocation: ["self"],
     gyroscope: [],
     magnetometer: [],
     microphone: [],
@@ -336,7 +336,7 @@ export const PUBLIC_CSP_CONFIG: SecurityHeadersConfig = {
   permissionsPolicy: {
     accelerometer: [],
     camera: [],
-    geolocation: [],
+    geolocation: ["self"],
     gyroscope: [],
     magnetometer: [],
     microphone: [],

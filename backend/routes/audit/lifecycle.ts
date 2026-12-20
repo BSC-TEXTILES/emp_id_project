@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
-import crypto from "node:crypto";
 import { z } from "zod";
+import type { DbTypes } from "../../database/types";
 import { db, query } from "../../lib/db";
 import { can } from "../../lib/auth";
+import { createQrToken } from "../../lib/qr";
 import { handler, json, parseJson, requireApiUser, HttpError, clientIp } from "../../lib/http";
 import { assertEmployeeIdInScope } from "../../lib/scope";
 import { HR_ROLES, notifyRoles, writeAudit } from "../../lib/audit";
@@ -126,10 +127,7 @@ export const POST = handler(async (req: NextRequest) => {
 
     if (body.action === "MANAGEMENT_APPROVE") {
       if (!activeQr) {
-        const token = `QR_${employee.employeeCode}_${crypto.randomBytes(16).toString("hex")}`;
-        await tx.employeeQrToken.create({
-          data: { employeeId: employee.id, token, isActive: true, createdById: user.id },
-        });
+        await createQrToken(employee.id, user.id, tx as unknown as DbTypes.TransactionClient);
         await recordAuditEvent(
           {
             ...baseSubject,

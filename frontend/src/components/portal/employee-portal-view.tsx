@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { 
   User, 
   FileText, 
@@ -320,6 +321,14 @@ export function EmployeePortalView() {
           <QrCode className="w-4 h-4" />
           Digital ID Card & QR
         </button>
+
+        <Link
+          href="/dashboard/attendance/me"
+          className="pb-3 flex items-center gap-2 border-b-2 border-transparent hover:text-slate-800 transition-all"
+        >
+          <Clock className="w-4 h-4" />
+          My Attendance &amp; Status
+        </Link>
       </div>
 
       {/* Tab 1: Documents & Upload */}

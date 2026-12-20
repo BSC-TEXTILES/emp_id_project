@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "../../lib/db";
+import { findExactEmployees } from "../../lib/exact-search";
 import { requireApiUser, handler, json, HttpError, clientIp } from "../../lib/http";
 import { employeeWhereFor } from "../../lib/scope";
 import { createQrToken } from "../../lib/qr";
@@ -18,12 +19,16 @@ export const POST = handler(async (req: NextRequest, ctx) => {
   if (locationId) where.locationId = Number(locationId);
   if (statusCode) where.statusCode = statusCode;
   if (q) {
-    where.OR = [
-      { employeeCode: { contains: q } },
-      { fullName: { contains: q } },
-      { fatherName: { contains: q } },
-      { mobile: { contains: q } },
-    ];
+    const exact = await findExactEmployees(user, q, {
+      departmentId: departmentId ? Number(departmentId) : null,
+      locationId: locationId ? Number(locationId) : null,
+      statusCode: statusCode || null,
+    });
+    const ids = exact.employees.map((e) => e.id);
+    if (ids.length === 0) {
+      throw new HttpError(404, exact.message ?? "No Employee Found");
+    }
+    where.id = { in: ids };
   }
 
   const employees = await db.employee.findMany({

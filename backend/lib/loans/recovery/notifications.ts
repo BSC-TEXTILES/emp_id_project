@@ -61,8 +61,11 @@ export async function loadEmployeeInfo(ids: number[], conn?: Executor): Promise<
 
 type Recipient = { id: number; scope: ScopeHolder };
 
-/** Active users whose effective access includes loan notifications, with their data scope. */
-export async function loadRecipients(conn?: Executor): Promise<Recipient[]> {
+/**
+ * Active users whose effective access includes `permission` (loan
+ * notifications by default), with their data scope.
+ */
+export async function loadRecipients(conn?: Executor, permission: string = NOTIFICATION_PERMISSION): Promise<Recipient[]> {
   const users = await query<{ id: number; roleId: number; roleCode: string; teamId: number | null; teamActive: number | null; locationId: number | null; dataScope: string | null; employeeId: number | null }[]>(
     `SELECT u.id, u.roleId, r.code AS roleCode, u.teamId, t.isActive AS teamActive, u.locationId, u.dataScope, u.employeeId
        FROM users u JOIN roles r ON r.id = u.roleId LEFT JOIN teams t ON t.id = u.teamId
@@ -87,7 +90,7 @@ export async function loadRecipients(conn?: Executor): Promise<Recipient[]> {
       userGrants: userGrants.filter((g) => g.userId === u.id && g.effect === "GRANT").map((g) => g.grant),
       userDenies: userGrants.filter((g) => g.userId === u.id && g.effect === "DENY").map((g) => g.grant),
     });
-    if (!isSuperAdmin && !grantsToPermissionKeys(grants).includes(NOTIFICATION_PERMISSION)) continue;
+    if (!isSuperAdmin && !grantsToPermissionKeys(grants).includes(permission)) continue;
     const scope = resolveDataScope({ isSuperAdmin, locationId: u.locationId, dataScope: u.dataScope, rows: scopes.filter((s) => s.userId === u.id) });
     out.push({ id: u.id, scope: { ...scope, employeeId: u.employeeId } });
   }

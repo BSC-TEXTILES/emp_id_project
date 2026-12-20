@@ -1,7 +1,8 @@
 import type { DbTypes } from "@bsc/backend/database/types";
 import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { db } from "@bsc/backend/lib/db";
-import { redactRows, sectionAccess, allowedFilters, employeeSearchOr } from "@bsc/backend/lib/sections";
+import { redactRows, sectionAccess, allowedFilters } from "@bsc/backend/lib/sections";
+import { findExactEmployees } from "@bsc/backend/lib/exact-search";
 import { employeeWhereFor, locationWhereFor, narrow } from "@bsc/backend/lib/scope";
 import { sortByNaturalAsc } from "@bsc/backend/lib/sort";
 import { EmployeeDirectory } from "@/components/employees/employee-directory";
@@ -52,15 +53,39 @@ export default async function EmployeesPage({
       ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
     };
   }
-  if (q) where.OR = employeeSearchOr(q, access);
+  let searchMeta: { matchedBy: string; ambiguous: boolean; message: string | null } = {
+    matchedBy: "NONE",
+    ambiguous: false,
+    message: null,
+  };
+  let emptyExactSearch = false;
+  if (q) {
+    const exact = await findExactEmployees(user, q, {
+      departmentId: departmentId ? Number(departmentId) : null,
+      sectionId: sectionId ? Number(sectionId) : null,
+      locationId: locationId ? Number(locationId) : null,
+      designationId: designationId ? Number(designationId) : null,
+      employmentTypeId: employmentTypeId ? Number(employmentTypeId) : null,
+      teamId: teamId ? Number(teamId) : null,
+      statusCode: statusCode || null,
+      from: from || null,
+      to: to || null,
+    });
+    searchMeta = { matchedBy: exact.matchedBy, ambiguous: exact.ambiguous, message: exact.message };
+    const matchedIds = exact.employees.map((e) => e.id);
+    if (matchedIds.length === 0) emptyExactSearch = true;
+    where.id = { in: matchedIds };
+  }
 
   const [allMatching, total, departmentsRaw, sectionsRaw, designationsRaw, locationsRaw, teamsRaw, statuses] = await Promise.all([
-    db.employee.findMany({
-      where,
-      orderBy: { employeeCode: "asc" },
-      select: { id: true, employeeCode: true },
-    }),
-    db.employee.count({ where }),
+    emptyExactSearch
+      ? Promise.resolve([])
+      : db.employee.findMany({
+          where,
+          orderBy: { employeeCode: "asc" },
+          select: { id: true, employeeCode: true },
+        }),
+    emptyExactSearch ? Promise.resolve(0) : db.employee.count({ where }),
     db.department.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.employeeSection.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, departmentId: true } }),
     db.designation.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -122,6 +147,7 @@ export default async function EmployeesPage({
         teams={teams}
         statuses={statuses}
         filters={{ q, departmentId, sectionId, designationId, employmentTypeId, locationId, teamId, statusCode, from, to, pageSize: get("pageSize") }}
+        searchMeta={searchMeta}
         total={total}
         page={page}
         pageSize={pageSize}

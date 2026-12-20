@@ -24,6 +24,8 @@ const PHOTO_PERMISSIONS = [
   "pf_esi.view",
   "salary_docs.view",
   "lunch.view",
+  "attendance.view",
+  "attendance.scan",
 ];
 
 /** Initials avatar served when no photograph file is available. */

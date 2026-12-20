@@ -4,6 +4,7 @@ import { requirePageUser, can } from "@bsc/backend/lib/auth";
 import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor } from "@bsc/backend/lib/scope";
 import { idCardFilterWhere } from "@bsc/backend/lib/id-card/filters";
+import { findExactEmployees } from "@bsc/backend/lib/exact-search";
 import { sortByNaturalAsc } from "@bsc/backend/lib/sort";
 import { IdCardManager, type IdCardRow } from "@/components/id-card/id-card-manager";
 
@@ -35,15 +36,29 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
   }
   const page = Math.max(1, Math.floor(Number(params.page) || 1));
   // Scope first, filters second: a filter can never widen what the user may see.
-  const where = { AND: [employeeWhereFor(user), idCardFilterWhere(params)] };
+  const paramsWithoutQ = { ...params, q: undefined };
+  const baseWhere = { AND: [employeeWhereFor(user), idCardFilterWhere(paramsWithoutQ)] };
+  let where: Record<string, unknown> = baseWhere;
+  let emptyExact = false;
+  if (params.q) {
+    const exact = await findExactEmployees(user, params.q, {
+      locationId: params.locationId ? Number(params.locationId) : null,
+      statusCode: params.statusCode || null,
+    });
+    const ids = exact.employees.map((e) => e.id);
+    if (ids.length === 0) emptyExact = true;
+    else where = { AND: [baseWhere, { id: { in: ids } }] };
+  }
 
   const [allMatching, total, locationsRaw, statuses] = await Promise.all([
-    db.employee.findMany({
-      where,
-      orderBy: { employeeCode: "asc" },
-      select: { id: true, employeeCode: true },
-    }) as Promise<Array<{ id: number; employeeCode: string }>>,
-    db.employee.count({ where }),
+    emptyExact
+      ? Promise.resolve([])
+      : (db.employee.findMany({
+          where,
+          orderBy: { employeeCode: "asc" },
+          select: { id: true, employeeCode: true },
+        }) as Promise<Array<{ id: number; employeeCode: string }>>),
+    emptyExact ? Promise.resolve(0) : db.employee.count({ where }),
     db.location.findMany({ where: locationWhereFor(user), orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }) as Promise<Array<{ id: number; name: string; code: string }>>,
     db.employeeStatus.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { code: true, name: true } }).catch(() => []) as Promise<Array<{ code: string; name: string }>>,
   ]);

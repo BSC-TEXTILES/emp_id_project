@@ -44,6 +44,7 @@ export function CommandPalette({ open, onOpenChange, pages, canSearchEmployees }
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [employees, setEmployees] = useState<EmployeeHit[]>([]);
+  const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
@@ -53,6 +54,7 @@ export function CommandPalette({ open, onOpenChange, pages, canSearchEmployees }
     if (!open) {
       setQuery("");
       setEmployees([]);
+      setSearchMessage(null);
       setError(null);
     }
   }, [open]);
@@ -60,6 +62,7 @@ export function CommandPalette({ open, onOpenChange, pages, canSearchEmployees }
   useEffect(() => {
     if (!trimmed || !canSearchEmployees) {
       setEmployees([]);
+      setSearchMessage(null);
       setLoading(false);
       setError(null);
       return;
@@ -71,11 +74,13 @@ export function CommandPalette({ open, onOpenChange, pages, canSearchEmployees }
         const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: ctrl.signal, headers: { "x-requested-with": "bsc-hrms" }, cache: "no-store" });
         if (!res.ok) {
           setEmployees([]);
+          setSearchMessage(null);
           setError(res.status === 429 ? "Too many searches. Wait a moment and try again." : res.status === 403 ? null : "Employee search is unavailable right now.");
           return;
         }
-        const data = (await res.json()) as { employees?: EmployeeHit[] };
+        const data = (await res.json()) as { employees?: EmployeeHit[]; message?: string | null };
         setEmployees(Array.isArray(data.employees) ? data.employees.slice(0, 8) : []);
+        setSearchMessage(data.message ?? null);
         setError(null);
       } catch {
         if (!ctrl.signal.aborted) setError("Employee search is unavailable right now.");
@@ -204,6 +209,11 @@ export function CommandPalette({ open, onOpenChange, pages, canSearchEmployees }
           </div>
           <div id="command-palette-list" ref={listRef} role="listbox" className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain p-2">
             {error ? <p className="px-3 py-2 text-xs text-red-600">{error}</p> : null}
+            {!loading && !error && trimmed && canSearchEmployees && employees.length === 0 && searchMessage ? (
+              <div className="mx-2 mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <span className="font-semibold">Exact employee lookup:</span> {searchMessage}
+              </div>
+            ) : null}
             {employeeEntries.length ? (
               <div className="pb-1">
                 <p className="eyebrow px-2.5 pb-1 pt-1.5">Employees</p>

@@ -59,18 +59,25 @@ export function titleCase(value: string): string {
     .join(" ");
 }
 
-export function statusTone(status: string): "green" | "amber" | "red" | "blue" | "slate" {
-  switch (status) {
+export function statusTone(status: string): "green" | "yellow" | "orange" | "amber" | "red" | "blue" | "slate" {
+  switch ((status ?? "").toUpperCase()) {
     case "ACTIVE":
+    case "WORKING":
     case "APPROVED":
     case "VERIFIED":
       return "green";
-    case "PENDING":
     case "ON_LEAVE":
+      return "yellow";
+    case "PENDING":
+    case "PENDING_VERIFICATION":
     case "CORRECTION_REQUESTED":
+      return "orange";
+    case "TRANSFERRED":
       return "amber";
     case "REJECTED":
+    case "SUSPENDED":
     case "TERMINATED":
+    case "DISABLED":
       return "red";
     case "RESIGNED":
     case "INACTIVE":

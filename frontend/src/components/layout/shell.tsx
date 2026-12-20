@@ -20,6 +20,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ClipboardList,
+  DoorOpen,
   Download,
   FileBarChart,
   FileInput,
@@ -75,7 +76,7 @@ import { useI18n } from "@/components/i18n/i18n-provider";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { RealtimeListener } from "@/components/realtime/realtime-listener";
 
-type NavGroup = "people" | "loans" | "lunch" | "documents" | "operations" | "organization" | "admin";
+type NavGroup = "people" | "security" | "loans" | "lunch" | "documents" | "operations" | "organization" | "admin";
 type NavItem = {
   labelKey: string;
   href: string;
@@ -87,11 +88,12 @@ type NavItem = {
   group?: NavGroup;
 };
 
-const GROUP_ORDER: NavGroup[] = ["people", "loans", "lunch", "documents", "operations", "organization", "admin"];
+const GROUP_ORDER: NavGroup[] = ["people", "security", "loans", "lunch", "documents", "operations", "organization", "admin"];
 
 /** Open/closed state per section is remembered (existing keys kept so preferences carry over). */
 const GROUP_STORAGE_KEYS: Record<NavGroup, string> = {
   people: "bsc_nav_idcard_open",
+  security: "bsc_nav_security_open",
   loans: "bsc_nav_loans_open",
   lunch: "bsc_nav_lunch_open",
   documents: "bsc_nav_documents_open",
@@ -102,6 +104,7 @@ const GROUP_STORAGE_KEYS: Record<NavGroup, string> = {
 
 const GROUP_ICON: Record<NavGroup, React.ElementType> = {
   people: IdCard,
+  security: ShieldCheck,
   loans: Wallet,
   lunch: Utensils,
   documents: FolderArchive,
@@ -112,6 +115,7 @@ const GROUP_ICON: Record<NavGroup, React.ElementType> = {
 
 const GROUP_LABEL_KEY: Record<NavGroup, string> = {
   people: "nav.groupPeople",
+  security: "nav.groupSecurity",
   loans: "nav.loanManagement",
   lunch: "nav.lunchManagement",
   documents: "nav.groupDocuments",
@@ -123,15 +127,23 @@ const GROUP_LABEL_KEY: Record<NavGroup, string> = {
 
 const NAV: NavItem[] = [
   { labelKey: "nav.dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
+  { labelKey: "nav.employees", href: "/dashboard/employees", icon: Users, permission: "employees.view", group: "people" },
+  { labelKey: "nav.qrCards", href: "/dashboard/qr-cards", icon: IdCard, permission: "qr.view", group: "people" },
+  { labelKey: "nav.attendanceDashboard", href: "/dashboard/attendance", icon: ClipboardList, permission: "attendance.view", group: "people" },
+  { labelKey: "nav.employeeStatusManagement", href: "/dashboard/attendance/status", icon: UserCheck, permission: "attendance.status", alternatePermission: "employees.status", group: "people" },
   { labelKey: "nav.registration", href: "/dashboard/registrations/new", icon: UserPlus, permission: "registrations.create", group: "people" },
   { labelKey: "nav.pendingRegistrations", href: "/dashboard/registrations", icon: ClipboardList, permission: "registrations.view", group: "people" },
   { labelKey: "nav.rejectedRecords", href: "/dashboard/rejected-records", icon: UserX, permission: "registrations.view", group: "people" },
-  { labelKey: "nav.employees", href: "/dashboard/employees", icon: Users, permission: "employees.view", group: "people" },
-  { labelKey: "nav.qrCards", href: "/dashboard/qr-cards", icon: QrCode, permission: "qr.view", group: "people" },
-  { labelKey: "nav.idCardSettings", href: "/dashboard/settings/id-card", icon: IdCard, permission: "settings.manage", alternatePermission: "masters.manage", group: "people" },
+  { labelKey: "nav.myAttendance", href: "/dashboard/attendance/me", icon: CalendarClock, permission: "employee.self_service", group: "people" },
+  { labelKey: "nav.idCardSettings", href: "/dashboard/settings/id-card", icon: Settings, permission: "settings.manage", alternatePermission: "masters.manage", group: "people" },
   { labelKey: "nav.lifecycle", href: "/dashboard/lifecycle", icon: Workflow, permission: "lifecycle.view", group: "people" },
   { labelKey: "nav.myCardStatus", href: "/dashboard/lifecycle/me", icon: Workflow, permission: "employee.self_service", group: "people" },
   { labelKey: "nav.employeePortal", href: "/employee/portal", icon: UserCheck, permission: "employee.self_service", group: "people" },
+  { labelKey: "nav.attendanceScan", href: "/dashboard/attendance/scan", icon: QrCode, permission: "attendance.scan", alternatePermission: "security.scan", group: "security" },
+  { labelKey: "nav.securityDashboard", href: "/dashboard/security", icon: ShieldCheck, permission: "security.view", alternatePermission: "attendance.view", group: "security" },
+  { labelKey: "nav.employeeVerification", href: "/dashboard/security/verify", icon: ScanLine, permission: "security.view", alternatePermission: "security.scan", group: "security" },
+  { labelKey: "nav.entryExitTracking", href: "/dashboard/security/entry-exit", icon: DoorOpen, permission: "security.view", alternatePermission: "attendance.view", group: "security" },
+  { labelKey: "nav.scanHistory", href: "/dashboard/security/history", icon: History, permission: "security.view", alternatePermission: "attendance.view", group: "security" },
   { labelKey: "nav.loanDashboard", href: "/dashboard/loan-management", icon: Gauge, permission: "loan_recovery.view", group: "loans" },
   { labelKey: "nav.loanRecords", href: "/dashboard/loans", icon: Landmark, permission: "loans.view", alternatePermission: "employee.self_service", group: "loans" },
   { labelKey: "nav.loanRecovery", href: "/dashboard/loan-management/recovery", icon: HandCoins, permission: "loan_recovery.view", group: "loans" },
@@ -162,7 +174,6 @@ const NAV: NavItem[] = [
   { labelKey: "nav.salaryDocumentation", href: "/dashboard/salary-documentation", icon: Receipt, permission: "salary_docs.view", alternatePermission: "employee.self_service", group: "documents" },
   { labelKey: "nav.masterImport", href: "/dashboard/master-import", icon: FileInput, permission: "master_import.view", group: "operations" },
   { labelKey: "nav.jobApplications", href: "/dashboard/job-applications", icon: Briefcase, permission: "job_applications.view", group: "operations" },
-  { labelKey: "nav.scan", href: "/dashboard/scan", icon: ScanLine, permission: "scan.use", group: "operations" },
   { labelKey: "nav.reports", href: "/dashboard/reports", icon: FileSpreadsheet, permission: "exports.view", group: "operations" },
   { labelKey: "nav.notifications", href: "/dashboard/notifications", icon: Bell, permission: "notifications.view", group: "operations" },
   { labelKey: "nav.org", href: "/dashboard/departments", icon: Network, permission: "masters.manage", group: "organization" },

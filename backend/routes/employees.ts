@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
-import { allowedFilters, employeeSearchOr, redactRows, sectionAccess } from "../lib/sections";
+import { allowedFilters, redactRows, sectionAccess } from "../lib/sections";
+import { findExactEmployees } from "../lib/exact-search";
 import type { DbTypes } from "../database/types";
 import { db } from "../lib/db";
 import { handler, json, requireApiUser } from "../lib/http";
-import { employeeWhereFor, locationWhereFor, narrow } from "../lib/scope";
+import { employeeWhereFor, narrow } from "../lib/scope";
 import { calculateWorkExperience } from "../lib/work-experience";
 import { sortByNaturalAsc } from "../lib/sort";
 
@@ -36,7 +37,27 @@ export const GET = handler(async (req: NextRequest) => {
       ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
     };
   }
-  if (q) where.OR = employeeSearchOr(q, access);
+
+  let searchMeta: { matchedBy: string; ambiguous: boolean; message: string | null } = {
+    matchedBy: "NONE",
+    ambiguous: false,
+    message: null,
+  };
+  if (q) {
+    const exact = await findExactEmployees(user, q, {
+      departmentId: departmentId && departmentId !== "none" ? Number(departmentId) : null,
+      locationId: locationId ? Number(locationId) : null,
+      statusCode: statusCode || null,
+      from: from || null,
+      to: to || null,
+    });
+    searchMeta = { matchedBy: exact.matchedBy, ambiguous: exact.ambiguous, message: exact.message };
+    const matchedIds = exact.employees.map((e) => e.id);
+    if (matchedIds.length === 0) {
+      return json({ rows: [], total: 0, page, pageSize, searchMeta });
+    }
+    where.id = { in: matchedIds };
+  }
 
   const [allMatching, total] = await Promise.all([
     db.employee.findMany({
@@ -74,11 +95,10 @@ export const GET = handler(async (req: NextRequest) => {
     : [];
   const rows = sortByNaturalAsc(pageRows, (r) => r.employeeCode);
 
-  // Add work experience to each employee
   const rowsWithExperience = redactRows(rows, access).map((employee) => ({
     ...employee,
     workExperience: calculateWorkExperience(employee.joiningDate),
   }));
 
-  return json({ rows: rowsWithExperience, total, page, pageSize });
+  return json({ rows: rowsWithExperience, total, page, pageSize, searchMeta });
 });

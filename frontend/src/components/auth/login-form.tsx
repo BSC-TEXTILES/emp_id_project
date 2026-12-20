@@ -171,10 +171,10 @@ export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] 
             id="email"
             type="text"
             autoComplete="username"
-            inputMode={search.get("source") === "id_card" ? "tel" : "text"}
+            inputMode="text"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder={search.get("source") === "id_card" ? "e.g. 9876543210 or BSC0004" : "Mobile number, Employee ID, or email"}
+            placeholder={search.get("source") === "id_card" ? "e.g. 9876543210 or BSC0004" : "Email, Mobile Number, or Employee ID"}
             className="pl-9"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

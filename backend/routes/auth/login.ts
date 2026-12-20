@@ -11,6 +11,7 @@ import { isWellFormedToken } from "../../lib/id-card/tokens";
 import { rateLimit, rateLimitKey, rateLimitRefund } from "../../lib/rate-limit";
 import { writeAudit } from "../../lib/audit";
 import { LOCALE_COOKIE, isLocale } from "../../lib/i18n/config";
+import { findLoginCandidates, type LoginCandidateUser } from "../../lib/auth-login";
 
 export const POST = handler(async (req: NextRequest) => {
   const ip = clientIp(req);
@@ -20,12 +21,13 @@ export const POST = handler(async (req: NextRequest) => {
     if (text) {
       body = JSON.parse(text);
     }
-  } catch (e) {
+  } catch {
     // Invalid JSON body - validation will catch this
   }
-  const parsed = loginSchema.safeParse(body);
+  const rawIdentifier = body.email ?? body.identifier ?? body.username;
+  const parsed = loginSchema.safeParse({ ...body, email: rawIdentifier });
   if (!parsed.success) {
-    throw new HttpError(422, "Enter a valid mobile number, Employee ID, or email and password");
+    throw new HttpError(422, "Enter a valid Email, Mobile Number, or Employee ID and password");
   }
   const { email, password } = parsed.data;
   const qrToken = typeof body.qrToken === "string" ? body.qrToken.trim() : "";
@@ -58,44 +60,12 @@ async function authenticate(
   req: NextRequest,
   { email, password, identifier, ip, qrToken }: { email: string; password: string; identifier: string; ip: string; qrToken?: string },
 ) {
-  const digits = identifier.replace(/\D/g, "");
-  const phoneCandidates =
-    digits.length >= 10
-      ? Array.from(
-          new Set([
-            identifier,
-            digits,
-            digits.slice(-10),
-            `+91${digits.slice(-10)}`,
-            `+91 ${digits.slice(-10)}`,
-            `91${digits.slice(-10)}`,
-            `0${digits.slice(-10)}`,
-          ]),
-        )
-      : [];
-
-  const user = await db.user.findFirst({
-    where: {
-      OR: [
-        { email: identifier },
-        { email: `${identifier}@bsctextiles.com` },
-        { employee: { employeeCode: identifier.toUpperCase() } },
-        ...(phoneCandidates.length > 0
-          ? [
-              ...phoneCandidates.map((p) => ({ phone: p })),
-              ...phoneCandidates.map((p) => ({ employee: { mobile: p } })),
-            ]
-          : []),
-      ],
-    },
-    include: { role: { select: { code: true } } },
-  });
-
+  const { candidates, matchedEmployees } = await findLoginCandidates(email);
   const userAgent = req.headers.get("user-agent")?.slice(0, 250) ?? null;
 
-  if (!user) {
+  if (candidates.length === 0) {
     await db.loginActivity.create({
-      data: { email: email.toLowerCase(), success: false, ip, userAgent },
+      data: { email: email.trim().toLowerCase().slice(0, 190), success: false, ip, userAgent },
     });
     await writeAudit({
       action: "LOGIN_FAILED",
@@ -105,48 +75,58 @@ async function authenticate(
       userAgent,
       result: "FAILED",
     });
-    throw new HttpError(401, "Invalid mobile number, email, or password");
+    throw new HttpError(401, "Invalid Email, Mobile Number, Employee ID, or password");
   }
 
-  // A thrown verifier error means the stored hash is unusable (truncated or a
-  // foreign format). Log it so the server log explains the 401 instead of it
-  // looking like a wrong password.
-  let valid = false;
-  let hashUsable = true;
-  try {
-    valid = await verify(user.passwordHash, password);
-  } catch (error) {
-    hashUsable = false;
-    console.error(
-      `[auth/login] password verification failed for user ${user.id}: ${error instanceof Error ? error.message : String(error)}`,
-    );
+  let matchedUser: LoginCandidateUser | null = null;
+  let sawUnusableHash = false;
+
+  for (const candidate of candidates) {
+    if (!candidate.passwordHash || typeof candidate.passwordHash !== "string" || !candidate.passwordHash.trim()) {
+      sawUnusableHash = true;
+      continue;
+    }
+    try {
+      const ok = await verify(candidate.passwordHash, password);
+      if (ok) {
+        matchedUser = candidate;
+        break;
+      }
+    } catch (error) {
+      sawUnusableHash = true;
+      console.error(
+        `[auth/login] password verification failed for user ${candidate.id}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
-  // An unreadable hash is a server/database problem, not a wrong password: say so
-  // instead of hiding it behind a 401 that makes every attempt look identical.
-  if (!hashUsable) {
+
+  if (!matchedUser && sawUnusableHash) {
     throw new HttpError(
       503,
       "Sign-in is unavailable: the stored password for this account cannot be verified. Ask the administrator to reset it; the server log has the details.",
     );
   }
-  if (!valid) {
+
+  const primaryCandidate = candidates[0];
+  if (!matchedUser) {
     await db.loginActivity.create({
-      data: { userId: user.id, email: user.email, success: false, ip, userAgent },
+      data: { userId: primaryCandidate.id, email: primaryCandidate.email, success: false, ip, userAgent },
     });
     await writeAudit({
-      actorId: user.id,
-      actorName: user.name,
+      actorId: primaryCandidate.id,
+      actorName: primaryCandidate.name,
       action: "LOGIN_FAILED",
       entity: "user",
-      entityId: user.id,
+      entityId: primaryCandidate.id,
       details: "Invalid password supplied",
       ip,
       userAgent,
       result: "FAILED",
     });
-    throw new HttpError(401, "Invalid mobile number, email, or password");
+    throw new HttpError(401, "Invalid Email, Mobile Number, Employee ID, or password");
   }
 
+  const user = matchedUser;
   if (user.status !== "ACTIVE") {
     await db.loginActivity.create({
       data: { userId: user.id, email: user.email, success: false, ip, userAgent },
@@ -170,8 +150,26 @@ async function authenticate(
     });
   }
 
+  // If an employee account logged in via Employee ID / mobile / email and hasn't been linked yet, link it safely.
+  let linkedEmployeeId = user.employeeId ?? null;
+  if (linkedEmployeeId == null && user.roleCode === "EMPLOYEE" && matchedEmployees.length === 1) {
+    const candidateEmpId = matchedEmployees[0].id;
+    const existingOwner = await db.user
+      .findFirst({ where: { employeeId: candidateEmpId }, select: { id: true } })
+      .catch(() => null);
+    if (!existingOwner) {
+      linkedEmployeeId = candidateEmpId;
+    }
+  }
+
   await db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await tx.user.update({
+      where: { id: user.id },
+      data: {
+        lastLoginAt: new Date(),
+        ...(linkedEmployeeId !== null && user.employeeId == null ? { employeeId: linkedEmployeeId } : {}),
+      },
+    });
     await tx.loginActivity.create({
       data: { userId: user.id, email: user.email, success: true, ip, userAgent },
     });
@@ -190,42 +188,48 @@ async function authenticate(
   const permissions = access?.permissions ?? [];
 
   let qrEmployeePath: string | null = null;
-  if (qrToken && isWellFormedToken(qrToken) && permissions.includes("employees.view") && access) {
-    const [qrRow, scopeRows] = await Promise.all([
-      db.employeeQrToken
-        .findUnique({
-          where: { token: qrToken },
-          select: { isActive: true, employee: { select: { id: true, locationId: true, departmentId: true } } },
-        })
-        .catch(() => null),
-      db.userDataScope
-        .findMany({ where: { userId: user.id }, select: { kind: true, refId: true } })
-        .catch(() => []),
-    ]);
-    if (qrRow?.isActive && qrRow.employee) {
-      const scope = resolveDataScope({
-        isSuperAdmin: user.role.code === "SUPER_ADMIN",
-        locationId: user.locationId ?? null,
-        dataScope: user.dataScope,
-        rows: scopeRows,
-      });
-      const holder = {
-        ...scope,
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        roleId: user.roleId,
-        roleCode: user.role.code,
-        roleName: user.role.code,
-        employeeId: user.employeeId ?? null,
-        locationId: user.locationId ?? null,
-        teamId: user.teamId ?? null,
-        permissions,
-        grants: access.grants,
-        sessionId: "",
-      };
-      if (can(holder, "employees.view") && employeeInScope(holder, qrRow.employee)) {
-        qrEmployeePath = `/dashboard/employees/${qrRow.employee.id}?scanned=1`;
+  if (qrToken && isWellFormedToken(qrToken) && access) {
+    const canVerifyScan = permissions.includes("security.scan") || permissions.includes("attendance.scan") || permissions.includes("scan.use");
+    const canViewDir = permissions.includes("employees.view");
+    if (canViewDir || canVerifyScan) {
+      const [qrRow, scopeRows] = await Promise.all([
+        db.employeeQrToken
+          .findUnique({
+            where: { token: qrToken },
+            select: { isActive: true, employee: { select: { id: true, locationId: true, departmentId: true } } },
+          })
+          .catch(() => null),
+        db.userDataScope
+          .findMany({ where: { userId: user.id }, select: { kind: true, refId: true } })
+          .catch(() => []),
+      ]);
+      if (qrRow?.isActive && qrRow.employee) {
+        const scope = resolveDataScope({
+          isSuperAdmin: user.roleCode === "SUPER_ADMIN",
+          locationId: user.locationId ?? null,
+          dataScope: user.dataScope,
+          rows: scopeRows,
+        });
+        const holder = {
+          ...scope,
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          roleId: user.roleId,
+          roleCode: user.roleCode,
+          roleName: user.roleCode,
+          employeeId: linkedEmployeeId,
+          locationId: user.locationId ?? null,
+          teamId: user.teamId ?? null,
+          permissions,
+          grants: access.grants,
+          sessionId: "",
+        };
+        if (canVerifyScan && !canViewDir) {
+          qrEmployeePath = `/dashboard/security/verify?token=${encodeURIComponent(qrToken)}`;
+        } else if (canViewDir && employeeInScope(holder, qrRow.employee)) {
+          qrEmployeePath = `/dashboard/employees/${qrRow.employee.id}?scanned=1`;
+        }
       }
     }
   }
@@ -234,7 +238,7 @@ async function authenticate(
     user: {
       id: user.id,
       name: user.name,
-      role: user.role.code,
+      role: user.roleCode,
       language: user.language,
       permissions,
     },

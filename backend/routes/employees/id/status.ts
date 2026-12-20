@@ -4,6 +4,7 @@ import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from ".
 import { changeStatusSchema } from "../../../lib/validation";
 import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { logActivity, writeAudit } from "../../../lib/audit";
+import { afterEmployeeStatusChange } from "../../../lib/attendance/service";
 
 export const PATCH = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.status");
@@ -14,6 +15,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
   const employee = await db.employee.findUnique({ where: { id: Number(id) } });
   if (!employee) throw new HttpError(404, "Employee not found");
   await assertEmployeeIdInScope(user, employee.id);
+  if (user.employeeId === employee.id) throw new HttpError(403, "You cannot change your own employment status");
 
   const status = await db.employeeStatus.findUnique({ where: { code: data.statusCode } });
   if (!status) throw new HttpError(422, "Invalid employee status");
@@ -36,6 +38,16 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       ip: clientIp(req),
     }),
   ]);
+  if (employee.statusCode !== data.statusCode) {
+    // Status history, closing an open check-in and HR/Admin alerts (attendance module).
+    await afterEmployeeStatusChange({
+      user,
+      employeeId: employee.id,
+      fromStatus: employee.statusCode,
+      toStatus: data.statusCode,
+      reason: data.remarks ?? null,
+    }).catch((error) => console.error("[attendance] status follow-up failed", error));
+  }
 
   return json({ statusCode: data.statusCode });
 });

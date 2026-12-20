@@ -110,10 +110,12 @@ export async function hashPassword(password: string, options: PasswordHashOption
 /** Resolves false (never throws) for a malformed hash or wrong password. */
 export async function verifyPassword(hashed: string, password: string): Promise<boolean> {
   if (!hashed || typeof hashed !== "string") return false;
+  const cleanHash = hashed.trim();
+  if (!cleanHash) return false;
   const native = await loadNative();
   try {
-    if (native) return await native.verify(hashed, password);
-    return await builtinVerify(hashed, password);
+    if (native) return await native.verify(cleanHash, password);
+    return await builtinVerify(cleanHash, password);
   } catch {
     return false;
   }

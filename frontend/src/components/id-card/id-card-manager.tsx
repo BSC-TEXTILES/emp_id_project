@@ -141,7 +141,7 @@ export function IdCardManager({
       <div className="card grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_180px_170px_170px_auto]">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <Input className="pl-9" placeholder="Search employee ID or name" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search employees" />
+          <Input className="pl-9" placeholder="Exact Employee ID, full name, or mobile" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search employees" />
         </div>
         <Select value={filters.locationId ?? ""} onChange={(e) => apply({ locationId: e.target.value })} aria-label="Filter by location">
           <option value="">All locations</option>
@@ -217,7 +217,15 @@ export function IdCardManager({
 
       {rows.length === 0 ? (
         <Card>
-          <EmptyState icon={<IdCard className="h-10 w-10" />} title="No employees found" description="Change the filters, or approve an employee registration to issue an ID card." />
+          <EmptyState
+            icon={<IdCard className="h-10 w-10" />}
+            title={filters.q ? "No Employee Found" : "No employees found"}
+            description={
+              filters.q
+                ? `No exact employee record matches "${filters.q}". Enter the exact Employee ID, full name, or registered mobile number.`
+                : "Change the filters, or approve an employee registration to issue an ID card."
+            }
+          />
         </Card>
       ) : (
         <div className="card overflow-hidden">

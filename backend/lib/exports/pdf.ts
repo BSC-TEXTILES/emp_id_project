@@ -149,6 +149,11 @@ export async function createTablePdf(options: {
   columns: PdfColumn[];
   rows: string[][];
   landscape?: boolean;
+  /**
+   * Optional photograph per row (same order as rows). When given, the first
+   * column is drawn as a photo cell and rows are taller.
+   */
+  photos?: (Uint8Array | null | undefined)[];
 }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -161,7 +166,8 @@ export async function createTablePdf(options: {
   const scale = Math.min(1, (pageWidth - margin * 2) / tableWidth);
   const widths = options.columns.map((c) => c.width * scale);
   const fontSize = 7.5;
-  const rowHeight = 18;
+  const withPhotos = Array.isArray(options.photos);
+  const rowHeight = withPhotos ? 34 : 18;
 
   let page = doc.addPage([pageWidth, pageHeight]);
   let y = pageHeight - margin;
@@ -241,6 +247,7 @@ export async function createTablePdf(options: {
   drawHeader();
   drawTableHeader();
 
+  let rowIndex = -1;
   for (const row of options.rows) {
     if (y - rowHeight < 50) {
       drawFooter();
@@ -251,7 +258,23 @@ export async function createTablePdf(options: {
     }
     page.drawLine({ start: { x: margin, y: y + 2 }, end: { x: pageWidth - margin, y: y + 2 }, thickness: 0.4, color: BORDER });
     let x = margin + 5;
+    rowIndex += 1;
+    const photo = withPhotos ? options.photos?.[rowIndex] : null;
+    if (photo && photo.length) {
+      try {
+        const image = await embedCompactPhoto(doc, photo, 60, 72);
+        const h = rowHeight - 6;
+        page.drawImage(image, { x: margin + 4, y: y - h + 1, width: h * (60 / 72), height: h });
+      } catch {
+        // Unreadable photo: leave the cell empty.
+      }
+    }
     options.columns.forEach((_, i) => {
+      if (withPhotos && i === 0) {
+        if (!photo?.length) page.drawText("-", { x, y: y - 8, size: fontSize, font, color: MUTED });
+        x += widths[i];
+        return;
+      }
       const value = row[i] ?? "";
       page.drawText(truncate(value, font, fontSize, widths[i] - 8), {
         x,

@@ -56,6 +56,7 @@ export function EmployeeDirectory({
   teams = [],
   statuses,
   filters,
+  searchMeta,
   total,
   page,
   pageSize,
@@ -69,6 +70,7 @@ export function EmployeeDirectory({
   teams?: { id: number; name: string }[];
   statuses: { code: string; name: string }[];
   filters: Record<string, string>;
+  searchMeta?: { matchedBy: string; ambiguous: boolean; message: string | null };
   total: number;
   page: number;
   pageSize: number;
@@ -152,7 +154,7 @@ export function EmployeeDirectory({
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               className="pl-9"
-              placeholder="Search by employee ID, name, father / husband name or mobile"
+              placeholder="Exact Employee ID, full name, mobile number, or QR token"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && apply({ q: search })}
@@ -302,12 +304,29 @@ export function EmployeeDirectory({
         <Card>
           <EmptyState
             icon={<Users className="h-10 w-10" />}
-            title="No employees found"
-            description="Approved registrations appear here. Adjust your search or filters, or approve a pending registration."
+            title={filters.q ? (searchMeta?.ambiguous ? "Additional Identification Required" : "No Employee Found") : "No employees found"}
+            description={
+              filters.q
+                ? searchMeta?.message ?? `No exact employee record matches "${filters.q}". Enter the exact Employee ID, registered mobile number, or full name.`
+                : "Approved registrations appear here. Adjust your search or filters, or approve a pending registration."
+            }
             action={
-              <Link href="/dashboard/registrations" className="text-sm font-medium text-brand-700 hover:underline">
-                Go to pending registrations
-              </Link>
+              filters.q ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    apply({ q: "" });
+                  }}
+                  className="text-sm font-medium text-brand-700 hover:underline"
+                >
+                  Clear search
+                </button>
+              ) : (
+                <Link href="/dashboard/registrations" className="text-sm font-medium text-brand-700 hover:underline">
+                  Go to pending registrations
+                </Link>
+              )
             }
           />
         </Card>
@@ -631,7 +650,7 @@ export function EmployeeDirectory({
         recordId={deleteTarget?.employeeCode ?? ""}
         endpoint={`/api/employees/${deleteTarget?.id ?? 0}`}
         typedConfirmation={deleteTarget?.employeeCode ?? ""}
-        consequences={["Profile, photographs, documents, QR codes and registration data are removed.","Loan, payroll and PF/ESI records are kept as legally required; if any exist the employee is anonymised instead."]}
+        consequences={["Profile, photographs, documents, QR codes and registration data are removed.", "Loan, payroll and PF/ESI records are kept as legally required; if any exist the employee is anonymised instead."]}
         onDeleted={() => {
           setDeleteTarget(null);
           router.refresh();
@@ -676,7 +695,7 @@ function PhotoThumb({ row, large }: { row: Row; large?: boolean }) {
     );
   }
   return (
-     
+
     <img
       ref={imgRef}
       src={`/api/employees/${row.id}/photo?size=${large ? 112 : 72}${cacheBuster ? `&t=${cacheBuster}` : ""}`}

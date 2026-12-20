@@ -202,6 +202,33 @@ export const MODULES: ModuleDef[] = [
     actions: { view: ["job_applications.view"], approve: ["job_applications.manage"] },
   },
   { key: "self_service", label: "Self-Service Portal", group: "Employee Management", description: "Employee's own portal", actions: { view: ["employee.self_service"] } },
+  {
+    key: "attendance",
+    label: "Employee Scan & Attendance",
+    group: "Employee Management",
+    description: "Employee Scan & Check-In screen, live working status, daily counts, store-wise tracking, alerts and attendance reports (store users see only their own store)",
+    actions: {
+      view: ["attendance.view"],
+      // Operate the Employee Scan & Check-In screen.
+      create: ["attendance.scan"],
+      // Change an employee's working / employment status, close an open check-in.
+      edit: ["attendance.status"],
+      export: ["attendance.export"],
+      manage: ["attendance.settings"],
+    },
+  },
+  {
+    key: "security_guard",
+    label: "Security Guard & Entry/Exit Tracking",
+    group: "Employee Management",
+    description: "Security Guard dashboard, QR employee verification, entry/exit gate monitoring, and complete scan audit history",
+    actions: {
+      view: ["security.view"],
+      create: ["security.scan"],
+      export: ["security.export"],
+      manage: ["security.manage"],
+    },
+  },
   { key: "qr_scanner", label: "QR Code Scanner", group: "Employee Management", description: "Scan employee QR codes", actions: { view: ["scan.use"] } },
   {
     key: "qr_cards",

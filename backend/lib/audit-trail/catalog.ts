@@ -185,6 +185,13 @@ export const EVENT_TYPES: Record<string, EventDef> = {
   LUNCH_RECORD_DELETED: { category: "OTHER", label: "Lunch amount record deleted", sensitive: true },
   LUNCH_SETTINGS_UPDATED: { category: "ADMIN", label: "Lunch amount settings changed", sensitive: true },
   LUNCH_REPORT_EXPORTED: { category: "EXPORT", label: "Lunch amount report exported", sensitive: true },
+  ATTENDANCE_CHECK_IN: { category: "EMPLOYEE", label: "Employee checked in (ID card scan)" },
+  ATTENDANCE_CHECK_OUT: { category: "EMPLOYEE", label: "Employee checked out (ID card scan)" },
+  ATTENDANCE_SCAN_REFUSED: { category: "SECURITY", label: "Employee scan refused" },
+  ATTENDANCE_ADMIN_CHECK_OUT: { category: "EMPLOYEE", label: "Open check-in closed by administrator", sensitive: true },
+  ATTENDANCE_STATUS_CHANGED: { category: "EMPLOYEE", label: "Employee working status changed", sensitive: true },
+  ATTENDANCE_SETTINGS_UPDATED: { category: "ADMIN", label: "Attendance settings changed", sensitive: true },
+  ATTENDANCE_REPORT_EXPORTED: { category: "EXPORT", label: "Attendance report exported", sensitive: true },
 
   // Search / filter
   SEARCH_PERFORMED: { category: "SEARCH", label: "Search" },

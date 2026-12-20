@@ -1,6 +1,6 @@
 import { employeeWhereFor } from "../../lib/scope";
 import { NextRequest } from "next/server";
-import crypto from "node:crypto";
+import { createQrToken } from "../../lib/qr";
 import { db } from "../../lib/db";
 import { handler, json, requireApiUser, clientIp } from "../../lib/http";
 import { writeAudit, logActivity } from "../../lib/audit";
@@ -18,15 +18,7 @@ export const POST = handler(async (req: NextRequest) => {
 
   let count = 0;
   for (const emp of employeesWithoutQr) {
-    const token = `QR_${emp.employeeCode}_${crypto.randomBytes(16).toString("hex")}`;
-    await db.employeeQrToken.create({
-      data: {
-        employeeId: emp.id,
-        token,
-        isActive: true,
-        createdById: user.id,
-      },
-    });
+    await createQrToken(emp.id, user.id);
     await writeAudit({
       actorId: user.id,
       actorName: user.name,

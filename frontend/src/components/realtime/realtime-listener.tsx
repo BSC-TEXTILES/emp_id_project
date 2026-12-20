@@ -97,6 +97,9 @@ export function RealtimeListener() {
               case "LOAN_STATUS_CHANGED":
                 toast.info(`Loan status updated: ${data.payload?.referenceNo || ""}`);
                 break;
+              case "ATTENDANCE_ALERT":
+                toast.warning(data.payload?.title || "New attendance alert");
+                break;
             }
           } catch {
             // Ignore non-json chunks

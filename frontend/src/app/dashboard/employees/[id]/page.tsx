@@ -23,7 +23,7 @@ import { decryptSecret, maskAccount, maskAadhaar, maskPan } from "@bsc/backend/l
 import { formatDate, formatDateTime, titleCase } from "@bsc/backend/lib/format";
 import { calculateExactExperience } from "@bsc/backend/lib/experience";
 import { Badge } from "@/components/ui/badge";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { EmploymentStatusChip } from "@/components/employees/employment-status-chip";
 import { UniversalImageManager } from "@/components/images/universal-image-manager";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmployeeActions } from "@/components/employees/employee-actions";
@@ -216,7 +216,7 @@ export default async function EmployeeProfilePage({
               <div className="pb-1">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h1 className="text-2xl font-bold text-slate-900">{employee.fullName}</h1>
-                  <StatusBadge status={employee.statusCode} label={employee.status.name} />
+                  <EmploymentStatusChip statusCode={employee.statusCode} prominent />
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-mono font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded border border-brand-200">
@@ -237,6 +237,14 @@ export default async function EmployeeProfilePage({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pb-1">
+              {can(user, "attendance.view") ? (
+                <Link
+                  href={`/dashboard/attendance/employees/${employee.id}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Attendance &amp; Live Status
+                </Link>
+              ) : null}
               {can(user, "lifecycle.view") || can(user, "audit_trail.view") ? (
                 <Link
                   href={`/dashboard/lifecycle/e-${employee.id}`}

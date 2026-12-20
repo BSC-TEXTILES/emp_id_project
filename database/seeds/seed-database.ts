@@ -39,22 +39,28 @@ const ROLE_TEMPLATES: Record<string, { name: string; description: string; grants
       "secure_documents:view", "secure_documents:upload", "secure_documents:create", "secure_documents:delete",
       "secure_documents:download", "secure_documents:print", "master_import:view", "master_import:upload",
       "master_import:approve", "email_center:view",
+      "attendance:view", "attendance:create", "attendance:edit", "attendance:export", "attendance:manage",
+      "security_guard:view", "security_guard:create", "security_guard:export", "security_guard:manage",
     ],
   },
   HR_EXECUTIVE: {
     name: "HR Executive",
     description: "Registers employees, updates details, uploads documents and scans QR codes.",
     grants: [
-      ...v("dashboard", "analytics", "activity", "pending_registrations", "employee_directory", "employee_profile", "employee_documents", "qr_cards", "qr_scanner", "notifications"),
+      ...v("dashboard", "analytics", "activity", "pending_registrations", "employee_directory", "employee_profile", "employee_documents", "qr_cards", "qr_scanner", "notifications", "attendance", "security_guard"),
       "registration:create",
       "employee_profile:edit",
       "employee_documents:upload",
+      "attendance:create",
+      "attendance:export",
+      "security_guard:create",
+      "security_guard:export",
     ],
   },
   LOCATION_MANAGER: {
     name: "Location Manager",
     description: "Read-only access to employees and documents of the assigned location.",
-    grants: v("dashboard", "employee_directory", "employee_profile", "employee_documents", "qr_cards", "notifications"),
+    grants: [...v("dashboard", "employee_directory", "employee_profile", "employee_documents", "qr_cards", "notifications", "attendance", "security_guard"), "attendance:create", "attendance:export", "security_guard:create", "security_guard:export"],
   },
   DEPARTMENT_MANAGER: {
     name: "Department Manager",
@@ -90,8 +96,19 @@ const ROLE_TEMPLATES: Record<string, { name: string; description: string; grants
     name: "Store Manager",
     description: "Employees, documents and loan recovery for the assigned store.",
     grants: [
-      ...v("dashboard", "activity", "employee_directory", "employee_profile", "employee_documents", "loan_recovery", "qr_cards", "qr_scanner", "secure_documents", "notifications"),
+      ...v("dashboard", "activity", "employee_directory", "employee_profile", "employee_documents", "loan_recovery", "qr_cards", "qr_scanner", "secure_documents", "notifications", "attendance", "security_guard"),
       "secure_documents:upload", "secure_documents:create",
+      "attendance:create", "attendance:export",
+      "security_guard:create", "security_guard:export",
+    ],
+  },
+  SECURITY_GUARD: {
+    name: "Security Guard",
+    description: "Scans employee QR ID cards, verifies employment status, and logs entry/exit transactions.",
+    grants: [
+      ...v("security_guard", "qr_scanner", "attendance", "qr_cards", "profile_photo", "profile_qr", "profile_department", "profile_employment"),
+      "security_guard:create",
+      "attendance:create",
     ],
   },
   FLOOR_MANAGER: {
@@ -423,6 +440,10 @@ export async function seedDatabase() {
     { code: "ON_LEAVE", name: "On Leave", sortOrder: 3 },
     { code: "RESIGNED", name: "Resigned", sortOrder: 4 },
     { code: "TERMINATED", name: "Terminated", sortOrder: 5 },
+    { code: "TRANSFERRED", name: "Transferred", sortOrder: 6 },
+    { code: "DISABLED", name: "Disabled", sortOrder: 7 },
+    { code: "SUSPENDED", name: "Suspended", sortOrder: 8 },
+    { code: "PENDING", name: "Pending Verification", sortOrder: 9 },
   ];
   for (const s of statuses) {
     await db.employeeStatus.upsert({ where: { code: s.code }, update: { name: s.name }, create: s });

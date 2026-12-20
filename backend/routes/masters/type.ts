@@ -4,6 +4,7 @@ import { requireApiUser, handler, json, parseJson, HttpError, clientIp } from ".
 import { requireDeleteUser, withDeleteLock } from "../../lib/deletion";
 import { masterItemSchema } from "../../lib/validation";
 import { writeAudit } from "../../lib/audit";
+import { afterStoreStatusChange } from "../../lib/attendance/service";
 
 const TYPES = [
   "departments",
@@ -136,7 +137,8 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
     case "designations":
       await db.designation.update({ where: { id: Number(id) }, data: { name: data.name, isActive: data.isActive } });
       break;
-    case "locations":
+    case "locations": {
+      const existingLoc = await db.location.findUnique({ where: { id: Number(id) }, select: { isActive: true } });
       await db.location.update({
         where: { id: Number(id) },
         data: {
@@ -146,7 +148,11 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
           isActive: data.isActive,
         },
       });
+      if (existingLoc && existingLoc.isActive !== data.isActive) {
+        await afterStoreStatusChange({ user, locationId: Number(id), isActive: data.isActive });
+      }
       break;
+    }
     case "employment-types":
       await db.employmentType.update({ where: { id: Number(id) }, data: { name: data.name, isActive: data.isActive } });
       break;

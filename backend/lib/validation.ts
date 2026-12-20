@@ -209,7 +209,7 @@ export const changeStatusSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string().trim().min(1, "Email or username is required"),
+  email: z.string().trim().min(1, "Email, mobile number, or Employee ID is required"),
   password: z.string().min(1, "Password is required").max(200),
 });
 

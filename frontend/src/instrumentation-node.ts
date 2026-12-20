@@ -50,4 +50,25 @@ if (!mailState.__bscEmailTimer && process.env.EMAIL_WORKER !== "off") {
   mailState.__bscEmailTimer.unref?.();
 }
 
+/**
+ * Attendance: after the configured check-in deadline, raises one "missed
+ * check-in" alert per store and day (idempotent). ATTENDANCE_SWEEP=off disables it.
+ */
+const ATT_INTERVAL_MS = 10 * 60 * 1000;
+const attState = globalThis as typeof globalThis & { __bscAttendanceTimer?: ReturnType<typeof setInterval> };
+
+async function attendanceSweep() {
+  try {
+    const { runMissedCheckInSweep } = await import("@bsc/backend/lib/attendance/service");
+    await runMissedCheckInSweep({ force: true });
+  } catch (error) {
+    console.error("[attendance] scheduled missed check-in sweep failed", error);
+  }
+}
+
+if (!attState.__bscAttendanceTimer && process.env.ATTENDANCE_SWEEP !== "off") {
+  attState.__bscAttendanceTimer = setInterval(() => void attendanceSweep(), ATT_INTERVAL_MS);
+  attState.__bscAttendanceTimer.unref?.();
+}
+
 export {};

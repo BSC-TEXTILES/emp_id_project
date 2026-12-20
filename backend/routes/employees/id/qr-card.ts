@@ -38,6 +38,10 @@ async function requireCardViewerOrSelf(employeeId: number) {
     await assertEmployeeIdInScope(user, employeeId);
     return user;
   }
+  if (can(user, "security.scan") || can(user, "security.view") || can(user, "attendance.scan") || can(user, "scan.use")) {
+    await assertEmployeeIdInScope(user, employeeId);
+    return user;
+  }
   if (can(user, "employee.self_service") && user.employeeId === employeeId) {
     return user;
   }

@@ -6,6 +6,7 @@ import {assertEmployeeIdInScope} from "../../../lib/scope";
 import { assignmentPathLabel, resolveAssignmentPath, resolveOrgAssignment } from "../../../lib/org";
 import { notifyRoles, HR_ROLES } from "../../../lib/audit";
 import { recordAuditEvent } from "../../../lib/audit-trail/ledger";
+import { afterEmployeeStoreTransfer } from "../../../lib/attendance/service";
 
 const optionalId = z.preprocess(
   (value) => (value === "" || value === null || value === undefined ? undefined : Number(value)),
@@ -247,6 +248,17 @@ export const POST = handler(async (req: NextRequest, ctx) => {
 
     return { employeeId: updated.id, employeeCode: updated.employeeCode, historyId: history.id };
   });
+
+  if (resolved.storeId !== employee.locationId) {
+    // Store change: status history, closing an open check-in and store alerts (attendance module).
+    await afterEmployeeStoreTransfer({
+      user,
+      employeeId,
+      fromLocationId: employee.locationId,
+      toLocationId: resolved.storeId,
+      reason: data.reason ?? null,
+    });
+  }
 
   await notifyRoles(
     HR_ROLES,

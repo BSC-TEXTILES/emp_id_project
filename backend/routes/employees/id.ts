@@ -11,6 +11,7 @@ import { broadcast } from "../../lib/realtime";
 import { deleteEmployeeCompletely, parseId, requireDeleteUser } from "../../lib/deletion";
 import { keepLocked, redactEmployee, sectionAccess } from "../../lib/sections";
 import { calculateWorkExperience } from "../../lib/work-experience";
+import { afterEmployeeStoreTransfer } from "../../lib/attendance/service";
 
 export const GET = handler(async (_req: NextRequest, ctx) => {
   const user = await requireApiUser("employees.view");
@@ -275,6 +276,16 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       ip: clientIp(req),
     }),
   ]);
+
+  if (updated.locationId !== existing.locationId) {
+    await afterEmployeeStoreTransfer({
+      user,
+      employeeId,
+      fromLocationId: existing.locationId,
+      toLocationId: updated.locationId,
+      reason: "Updated from employee profile",
+    });
+  }
 
   broadcast("EMPLOYEE_UPDATED", {
     id: updated.id,

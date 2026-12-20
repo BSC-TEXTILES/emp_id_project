@@ -1,19 +1,27 @@
-import { requirePageUser } from "@bsc/backend/lib/auth";
+import { redirect } from "next/navigation";
+import { can, requirePageUser } from "@bsc/backend/lib/auth";
+import { ATT_PERM } from "@bsc/backend/lib/attendance/constants";
+import { landingPathFor } from "@bsc/backend/lib/landing";
 import { QrScanner } from "@/components/scan/qr-scanner";
+import { ScanStation } from "@/components/attendance/scan-station";
 
 export const dynamic = "force-dynamic";
 
 export default async function ScanPage() {
-  await requirePageUser("scan.use");
+  const user = await requirePageUser();
+  const hasFullScanner = can(user, ATT_PERM.scan) || can(user, "security.scan");
+  if (!hasFullScanner && !can(user, "scan.use")) {
+    redirect(`${landingPathFor(user)}?denied=1`);
+  }
   return (
     <div>
       <div className="mb-5">
-        <h1 className="page-title">Scan Employee QR</h1>
+        <h1 className="page-title">QR Code Scanner</h1>
         <p className="page-subtitle">
-          Scan an employee identity card to open their profile and documents, or search manually by employee ID.
+          Scan an employee identity card QR code to open their digital ID card, check live employment status, and record entry or exit.
         </p>
       </div>
-      <QrScanner />
+      {hasFullScanner ? <ScanStation /> : <QrScanner />}
     </div>
   );
 }

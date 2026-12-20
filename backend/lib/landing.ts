@@ -10,6 +10,8 @@ const allowed = (user: SessionUser, permission: string) => user.roleCode === "SU
  */
 const LANDING_PAGES: ReadonlyArray<readonly [path: string, permissions: readonly string[]]> = [
   ["/dashboard", ["dashboard.view"]],
+  ["/dashboard/security", ["security.view"]],
+  ["/dashboard/attendance/scan", ["attendance.scan", "security.scan"]],
   ["/employee/portal", ["employee.self_service"]],
   ["/dashboard/employees", ["employees.view"]],
   ["/dashboard/registrations", ["registrations.view"]],
@@ -23,6 +25,8 @@ const LANDING_PAGES: ReadonlyArray<readonly [path: string, permissions: readonly
   ["/dashboard/bank-details", ["bank.view"]],
   ["/dashboard/salary-documentation", ["salary_docs.view"]],
   ["/dashboard/job-applications", ["job_applications.view"]],
+  ["/dashboard/attendance", ["attendance.view"]],
+  ["/dashboard/attendance/scan", ["attendance.scan"]],
   ["/dashboard/scan", ["scan.use"]],
   ["/dashboard/reports", ["exports.view"]],
   ["/dashboard/teams", ["teams.view"]],
