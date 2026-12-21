@@ -11,6 +11,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CardSidePreview, fileNameFromResponse, triggerDownload } from "./card-preview";
+import { SectionIdCardExportButton } from "@/components/masters/section-id-card-export";
 import { QrStatusBadge, QrStatusPanel } from "./qr-status-panel";
 
 export type IdCardRow = {
@@ -194,6 +195,7 @@ export function IdCardManager({
         ) : null}
         {canExport ? (
           <>
+            <SectionIdCardExportButton size="sm" variant="outline" />
             <a href={exportHref("csv")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
               <FileSpreadsheet className="h-3.5 w-3.5" /> CSV
             </a>

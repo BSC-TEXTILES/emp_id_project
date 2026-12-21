@@ -28,6 +28,7 @@ import { ComboSelect } from "@/components/ui/combo-select";
 import { useI18n } from "@/components/i18n/i18n-provider";
 import { localizedName } from "@/lib/i18n/dictionary";
 import { cn } from "@/lib/utils";
+import { SectionIdCardExportButton } from "./section-id-card-export";
 import { OrgImportHistoryDialog, OrgImportWizard } from "./org-import-wizard";
 
 type Subsection = { id: number; name: string; nameKn: string | null; sectionId: number; isActive: boolean; employeeCount: number };
@@ -350,6 +351,7 @@ export function OrgManager({
               <Button size="sm" variant="outline" onClick={() => window.location.assign("/api/org/import?template=1")}>
                 <Download className="h-3.5 w-3.5" /> Template
               </Button>
+              <SectionIdCardExportButton size="sm" variant="outline" />
               <Button size="sm" variant="outline" onClick={() => setHistoryOpen(true)}>
                 <History className="h-4 w-4" /> Import History
               </Button>
@@ -463,6 +465,12 @@ export function OrgManager({
                               <Button size="sm" variant="ghost" onClick={() => setEditor(emptyEditor("subsections", { sectionId: String(section.id), departmentId: String(selected.id) }))}>
                                 <Plus className="h-3.5 w-3.5" /> {t("org.addSubsection")}
                               </Button>
+                              <SectionIdCardExportButton
+                                size="sm"
+                                variant="ghost"
+                                label="ID Card Details"
+                                preselectedSectionId={section.id}
+                              />
                               <Button size="sm" variant="ghost" onClick={() => setEditor(recordToEditor("sections", section as unknown as Record<string, unknown>))}>
                                 <Pencil className="h-3.5 w-3.5" />
                               </Button>

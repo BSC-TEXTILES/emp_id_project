@@ -30,6 +30,7 @@ import { Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { ConfirmDialog, Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { AnimatedNumber } from "@/components/ui/animated-metrics";
+import { SectionIdCardExportButton } from "@/components/masters/section-id-card-export";
 import { api, fileNameFrom, formatDateTime, qs, saveBlob } from "@/lib/api-client";
 
 type Change = { field: string; label: string; current: string; next: string; requiresApproval: boolean };
@@ -139,7 +140,10 @@ export function MasterImportCenter(perms: Perms) {
           <h1 className="page-title">Employee Master Data Import</h1>
           <p className="page-subtitle">Upload employee, bank, PF, ESI and salary details. Every row is matched by Employee ID and compared with the database before anything changes.</p>
         </div>
-        <Button variant="outline" onClick={() => void downloadTemplate()}><Download className="h-4 w-4" /> Excel template</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <SectionIdCardExportButton size="md" variant="outline" />
+          <Button variant="outline" onClick={() => void downloadTemplate()}><Download className="h-4 w-4" /> Excel template</Button>
+        </div>
       </div>
 
       {current ? (

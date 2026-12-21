@@ -10,6 +10,8 @@ export function idCardFilterWhere(params: URLSearchParams | Record<string, strin
   if (q) where.OR = [{ employeeCode: { contains: q } }, { fullName: { contains: q } }];
   const locationId = Number(get("locationId"));
   if (Number.isInteger(locationId) && locationId > 0) where.locationId = locationId;
+  const sectionId = Number(get("sectionId"));
+  if (Number.isInteger(sectionId) && sectionId > 0) where.sectionId = sectionId;
   const status = get("statusCode").trim();
   if (/^[A-Z_]{2,30}$/.test(status)) where.statusCode = status;
   const qr = get("qr");
