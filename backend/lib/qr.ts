@@ -91,11 +91,11 @@ export async function generateQrDataUrl(text: string, size = 320): Promise<strin
 }
 
 export async function resolveQrToken(token: string) {
-  const record = await db.employeeQrToken.findUnique({
+  const record = (await db.employeeQrToken.findUnique({
     where: { token },
     include: { employee: true },
-  });
-  if (!record || !record.isActive) {
+  })) as { isActive?: boolean; cardDesignVersion?: string | null; employee?: unknown } | null;
+  if (!record || !record.isActive || record.cardDesignVersion === "v1-legacy") {
     throw new HttpError(404, "This QR code is invalid or has been revoked");
   }
   return record;

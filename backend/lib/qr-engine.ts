@@ -311,8 +311,8 @@ export async function executeQrScan(
       });
       throw new HttpError(404, "Invalid QR code");
     }
-    const qrRows = await query<{ id: number; employeeId: number; isActive: number }[]>(
-      "SELECT id, employeeId, isActive FROM employee_qr_tokens WHERE token = ? LIMIT 1",
+    const qrRows = await query<{ id: number; employeeId: number; isActive: number; cardDesignVersion?: string | null }[]>(
+      "SELECT id, employeeId, isActive, cardDesignVersion FROM employee_qr_tokens WHERE token = ? LIMIT 1",
       [token],
     );
     const qr = qrRows[0];
@@ -333,10 +333,10 @@ export async function executeQrScan(
       throw new HttpError(404, "Invalid or unregistered QR code");
     }
     qrTokenId = qr.id;
-    qrActive = Boolean(num(qr.isActive));
+    qrActive = Boolean(num(qr.isActive)) && qr.cardDesignVersion !== "v1-legacy";
     empId = qr.employeeId;
     if (!qrActive) {
-      // Do not expose employee PII when using a revoked QR
+      // Do not expose employee PII when using a revoked or legacy QR
       await logUnauthorizedOrFailedScan({
         user,
         module: mod,
@@ -346,13 +346,21 @@ export async function executeQrScan(
         employeeId: empId,
         qrTokenId,
         result: "INVALID_QR",
-        message: "Revoked QR code scanned",
-        failureReason: "This QR code has been revoked or replaced by an administrator",
+        message: qr.cardDesignVersion === "v1-legacy" ? "Legacy v1 QR code scanned" : "Revoked QR code scanned",
+        failureReason:
+          qr.cardDesignVersion === "v1-legacy"
+            ? "This QR code belongs to the retired legacy ID card design and has been replaced"
+            : "This QR code has been revoked or replaced by an administrator",
         geo,
         locationStatus,
         meta,
       });
-      throw new HttpError(403, "This QR code has been revoked or replaced by HR.");
+      throw new HttpError(
+        403,
+        qr.cardDesignVersion === "v1-legacy"
+          ? "This QR code belongs to the retired ID card design. Issue or scan the updated ID card."
+          : "This QR code has been revoked or replaced by HR.",
+      );
     }
     await execute("UPDATE employee_qr_tokens SET lastScannedAt = ?, scanCount = scanCount + 1 WHERE id = ?", [now, qrTokenId]).catch(() => undefined);
   } else if (input.code || input.q) {

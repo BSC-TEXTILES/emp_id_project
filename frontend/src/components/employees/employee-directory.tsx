@@ -543,12 +543,23 @@ export function EmployeeDirectory({
                   Documents
                 </Link>
                 {permissions.qr ? (
-                  <a
-                    href={`/api/employees/${row.id}/qr?download=1`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    <Download className="h-3.5 w-3.5" /> QR
-                  </a>
+                  <>
+                    <a
+                      href={`/api/employees/${row.id}/qr?download=1`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <Download className="h-3.5 w-3.5" /> QR
+                    </a>
+                    <a
+                      href={`/api/employees/${row.id}/qr-card`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50/70 px-2.5 py-1.5 text-xs font-semibold text-brand-800 hover:bg-brand-100"
+                      title="Open new BSC ID Card (PDF)"
+                    >
+                      <IdCard className="h-3.5 w-3.5" /> ID Card
+                    </a>
+                  </>
                 ) : null}
                 {permissions.export ? (
                   <a

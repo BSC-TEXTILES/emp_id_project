@@ -94,12 +94,24 @@ export async function getQrStatus(employeeId: number): Promise<QrStatus> {
   };
 }
 
-/** Returns the active token, creating one only when allowed. */
+/** Returns the active v2 token, upgrading a legacy token or creating a new one when allowed. */
 export async function ensureActiveToken(employeeId: number, actorId: number | null, allowCreate: boolean): Promise<{ token: string; created: boolean }> {
   const active = (await db.employeeQrToken.findFirst({ where: { employeeId, isActive: true }, orderBy: { createdAt: "desc" } })) as TokenRow | null;
-  if (active) return { token: active.token, created: false };
-  if (!allowCreate) throw new HttpError(409, "This employee has no active QR code. An administrator with QR management access must generate one first.");
-  const created = await createQrToken(employeeId, actorId);
+  if (active && active.cardDesignVersion !== LEGACY_CARD_DESIGN_VERSION) {
+    return { token: active.token, created: false };
+  }
+  if (!allowCreate) {
+    throw new HttpError(
+      409,
+      active
+        ? "This employee has a legacy QR code that must be upgraded. An administrator with QR management access must migrate it first."
+        : "This employee has no active QR code. An administrator with QR management access must generate one first.",
+    );
+  }
+  const created = await createQrToken(employeeId, actorId, db, {
+    revokeReason: active ? "MIGRATED_NEW_ID_CARD" : "REPLACED",
+    cardDesignVersion: CURRENT_CARD_DESIGN_VERSION,
+  });
   return { token: created.token, created: true };
 }
 

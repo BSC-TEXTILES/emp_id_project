@@ -657,14 +657,23 @@ export function EmployeePortalView() {
                 <h3 className="text-base font-bold text-slate-900">Your Official BSC Digital ID Card</h3>
                 <p className="text-xs text-slate-500">Scan the QR code on the back of the card to open your verified digital profile.</p>
               </div>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Print Card View
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={`/api/employees/${employee.id}/qr-card?side=both&layout=card&download=1`}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download ID Card PDF
+                </a>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Print Card View
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
               <div className="flex min-w-max flex-wrap items-start justify-center gap-8">

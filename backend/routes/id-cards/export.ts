@@ -32,6 +32,8 @@ type Row = {
   mobile: string;
   bloodGroup: string | null;
   joiningDate: Date | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
   photoPath: string | null;
   statusCode: string;
   currentAddress: string;
@@ -102,6 +104,8 @@ async function exportImpl(req: NextRequest): Promise<Response> {
       mobile: true,
       bloodGroup: true,
       joiningDate: true,
+      emergencyContactName: true,
+      emergencyContactPhone: true,
       photoPath: true,
       statusCode: true,
       currentAddress: true,
@@ -188,7 +192,9 @@ async function exportImpl(req: NextRequest): Promise<Response> {
       "Section",
       "Location",
       "Mobile Number",
+      "Emergency Contact",
       "Blood Group",
+      "Joining Date",
       "Address",
       "Employee Status",
       "ID Card Design",
@@ -204,6 +210,7 @@ async function exportImpl(req: NextRequest): Promise<Response> {
       const design = t?.cardDesignVersion === CURRENT_CARD_DESIGN_VERSION ? "BSC Approved v2" : t?.cardDesignVersion ?? "Pending Migration";
       const verifyUrl = t?.isActive ? profileUrl(t.token) : "";
       const qrImgUrl = t?.isActive ? `${baseUrl}/api/employees/${r.id}/qr` : "";
+      const emergency = [r.emergencyContactName, r.emergencyContactPhone].filter(Boolean).join(" · ");
       return [
         r.employeeCode,
         r.fullName,
@@ -212,7 +219,9 @@ async function exportImpl(req: NextRequest): Promise<Response> {
         r.section?.name ?? "",
         r.location ? `${r.location.name} (${r.location.code})` : "",
         r.mobile,
+        emergency,
         r.bloodGroup ?? "",
+        formatDate(r.joiningDate),
         employeeAddressText(r),
         r.statusCode,
         design,
@@ -266,7 +275,9 @@ async function exportImpl(req: NextRequest): Promise<Response> {
         section: r.section?.name ?? "",
         location: r.location ? `${r.location.name} (${r.location.code})` : "",
         mobile: r.mobile,
+        emergencyContact: [r.emergencyContactName, r.emergencyContactPhone].filter(Boolean).join(" · "),
         bloodGroup: r.bloodGroup ?? "",
+        joiningDate: formatDate(r.joiningDate),
         address: employeeAddressText(r),
         statusCode: r.statusCode,
         cardDesign: design,
@@ -289,7 +300,9 @@ async function exportImpl(req: NextRequest): Promise<Response> {
     { header: "Section", key: "section", width: 20 },
     { header: "Location", key: "location", width: 22 },
     { header: "Mobile Number", key: "mobile", width: 16, numFmt: "@" },
+    { header: "Emergency Contact", key: "emergencyContact", width: 24 },
     { header: "Blood Group", key: "bloodGroup", width: 14 },
+    { header: "Joining Date", key: "joiningDate", width: 16 },
     { header: "Address", key: "address", width: 38 },
     { header: "Employee Status", key: "statusCode", width: 16 },
     { header: "ID Card Design", key: "cardDesign", width: 18 },

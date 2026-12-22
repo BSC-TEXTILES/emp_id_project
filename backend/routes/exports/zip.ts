@@ -77,6 +77,8 @@ async function zipImpl(req: NextRequest): Promise<Response> {
     "Branch",
     "Bank Verification",
     "Active QR Code",
+    "QR Code Image",
+    "QR Verification URL",
     "Documents Count",
     "Created Date",
     "Updated Date",
@@ -84,6 +86,7 @@ async function zipImpl(req: NextRequest): Promise<Response> {
 
   const csvData = rows.map((r) => {
     const ext = r.photoPath ? r.photoPath.split(".").pop() || "jpg" : "jpg";
+    const activeToken = r.qrTokens[0];
     return [
       r.employeeCode,
       r.photoPath ? `photos/${r.employeeCode}.${ext}` : "Not Available",
@@ -135,7 +138,9 @@ async function zipImpl(req: NextRequest): Promise<Response> {
       r.ifscCode || r.bankDetail?.ifscCode || "",
       r.branch || r.bankDetail?.branchName || "",
       r.bankDetail?.verificationStatus ?? (r.bankName ? "RECORDED" : "—"),
-      r.qrTokens.length ? "Active" : "Not Issued",
+      activeToken ? "Active (v2)" : "Not Issued",
+      "",
+      activeToken ? qrVerifyUrl(activeToken.token) : "—",
       String(r.documents.length),
       formatDate(r.createdAt),
       formatDate(r.updatedAt),
@@ -190,7 +195,7 @@ async function zipImpl(req: NextRequest): Promise<Response> {
         columns: columns.map((colName) => ({
           header: colName,
           key: colName.toLowerCase().replace(/[^a-z0-9]/g, "_"),
-          width: colName === "Photograph" ? 16 : 22,
+          width: colName === "Photograph" || colName === "QR Code Image" ? 16 : colName === "QR Verification URL" ? 44 : 22,
         })),
         rows: csvData.map((rowArr) => {
           const rowObj: Record<string, any> = {};
@@ -201,6 +206,8 @@ async function zipImpl(req: NextRequest): Promise<Response> {
         }),
         photoColumnKey: "photograph",
         photoData,
+        qrColumnKey: "qr_code_image",
+        qrData,
         rowHeight: 65,
         freezeCols: 3,
       },

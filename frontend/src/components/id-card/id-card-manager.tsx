@@ -39,6 +39,7 @@ export function IdCardManager({
   pageSize,
   filters,
   locations,
+  sections,
   statuses,
   canPrint,
   canManageQr,
@@ -50,6 +51,7 @@ export function IdCardManager({
   pageSize: number;
   filters: Record<string, string>;
   locations: { id: number; name: string; code: string }[];
+  sections: { id: number; name: string }[];
   statuses: { code: string; name: string }[];
   canPrint: boolean;
   canManageQr: boolean;
@@ -124,8 +126,14 @@ export function IdCardManager({
   const exportHref = (format: "csv" | "xlsx" | "pdf") => {
     const params = new URLSearchParams({ format });
     if (selected.size > 0) params.set("ids", [...selected].join(","));
-    else for (const k of ["q", "locationId", "statusCode", "qr"]) if (filters[k]) params.set(k, filters[k]);
+    else for (const k of ["q", "locationId", "sectionId", "statusCode", "qr"]) if (filters[k]) params.set(k, filters[k]);
     return `/api/id-cards/export?${params}`;
+  };
+
+  const filteredPrintHref = (format: "pdf" | "zip", layout: "sheet" | "press" = "sheet") => {
+    const params = new URLSearchParams({ format, layout, side: "both" });
+    for (const k of ["q", "locationId", "sectionId", "statusCode"]) if (filters[k]) params.set(k, filters[k]);
+    return `/api/employees/bulk-id-cards?${params}`;
   };
 
   const counts = useMemo(() => ({ selected: selected.size }), [selected]);
@@ -139,7 +147,7 @@ export function IdCardManager({
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="card grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_180px_170px_170px_auto]">
+      <div className="card grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_165px_165px_155px_155px_auto]">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input className="pl-9" placeholder="Exact Employee ID, full name, or mobile" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search employees" />
@@ -149,6 +157,14 @@ export function IdCardManager({
           {locations.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name} ({l.code})
+            </option>
+          ))}
+        </Select>
+        <Select value={filters.sectionId ?? ""} onChange={(e) => apply({ sectionId: e.target.value })} aria-label="Filter by section">
+          <option value="">All sections</option>
+          {sections.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
             </option>
           ))}
         </Select>
@@ -191,6 +207,15 @@ export function IdCardManager({
             <Button size="sm" variant="outline" onClick={() => bulk("zip")} disabled={!counts.selected || bulkBusy !== null} loading={bulkBusy === "zip"}>
               <Download className="h-3.5 w-3.5" /> ZIP (one PDF each)
             </Button>
+            {!counts.selected && total > 0 && (filters.locationId || filters.sectionId || filters.statusCode || filters.q) ? (
+              <a
+                href={filteredPrintHref("pdf", "sheet")}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-3 text-xs font-semibold text-brand-800 hover:bg-brand-100"
+                title="Generate A4 print sheets of the approved ID card for all matching employees"
+              >
+                <Layers className="h-3.5 w-3.5" /> Print Filtered ({total})
+              </a>
+            ) : null}
           </>
         ) : null}
         {canExport ? (

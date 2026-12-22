@@ -111,10 +111,14 @@ async function cardImpl(req: NextRequest, routeCtx: { params: Promise<Record<str
   if (sp.get("format") === "svg") return svgPreview(req, employeeId);
   if (sp.get("format") === "actions") return cardActionsPreview(req, employeeId);
 
-  const user = await requireApiUser("qr.view");
-  requireSection(user, "qr");
-  if (!can(user, "qr.print")) throw new HttpError(403, "You do not have permission to print ID cards");
-  await assertEmployeeIdInScope(user, employeeId);
+  const user = await requireApiUser();
+  const isSelf = can(user, "employee.self_service") && user.employeeId === employeeId;
+  if (!isSelf) {
+    if (!can(user, "qr.view")) throw new HttpError(403, "Forbidden");
+    requireSection(user, "qr");
+    if (!can(user, "qr.print")) throw new HttpError(403, "You do not have permission to print ID cards");
+    await assertEmployeeIdInScope(user, employeeId);
+  }
   assertPrintableBaseUrl();
 
   let employee = await loadEmployee(employeeId);

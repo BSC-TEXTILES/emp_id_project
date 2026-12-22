@@ -90,7 +90,7 @@ type ExportEmployeeRow = {
   employmentType: { name: string } | null;
   location: { code: string; name: string } | null;
   status: { name: string } | null;
-  qrTokens: Array<{ id: number; token: string; isActive: boolean }>;
+  qrTokens: Array<{ id: number; token: string; isActive: boolean; cardDesignVersion?: string | null }>;
 };
 
 export function assertCanExportSectionIdCards(user: SessionUser): void {
@@ -220,8 +220,9 @@ export async function buildSectionIdCardExport(
   const stamp = new Date().toISOString().slice(0, 10);
   const fileBase = `BSC_ID_Card_Details_${safeSlug(section.name)}_${stamp}`;
 
-  // Reuse each employee's single permanent QR token; create only if the employee has none yet.
+  // Reuse each employee's single permanent v2 QR token; create or upgrade only if absent or v1-legacy.
   const tokenByEmpId = new Map<number, string>();
+  const designByEmpId = new Map<number, string>();
   const missingCounts = new Map<string, number>();
   let missingPhotoCount = 0;
   let activeQrCount = 0;
@@ -231,18 +232,33 @@ export async function buildSectionIdCardExport(
   };
 
   for (const emp of rows) {
-    const existingToken = emp.qrTokens[0]?.token ?? null;
-    if (existingToken) {
+    const first = emp.qrTokens[0];
+    const existingToken = first?.token ?? null;
+    const isLegacy = Boolean(first && first.cardDesignVersion === "v1-legacy");
+    if (existingToken && !isLegacy) {
       tokenByEmpId.set(emp.id, existingToken);
+      designByEmpId.set(emp.id, "BSC Approved v2");
       activeQrCount++;
-    } else {
+    } else if (!existingToken || can(user, "qr.manage")) {
       try {
-        const created = await createQrToken(emp.id, user.id);
+        const created = await createQrToken(emp.id, user.id, db, {
+          revokeReason: isLegacy ? "MIGRATED_NEW_ID_CARD" : "REPLACED",
+          cardDesignVersion: "v2-bsc-2026",
+        });
         tokenByEmpId.set(emp.id, created.token);
+        designByEmpId.set(emp.id, "BSC Approved v2");
         activeQrCount++;
       } catch {
-        // Leave unavailable if QR creation fails; never drop employee
+        if (existingToken) {
+          tokenByEmpId.set(emp.id, existingToken);
+          designByEmpId.set(emp.id, "Legacy QR");
+        } else {
+          designByEmpId.set(emp.id, "Not Issued");
+        }
       }
+    } else {
+      tokenByEmpId.set(emp.id, existingToken);
+      designByEmpId.set(emp.id, "Legacy QR");
     }
   }
 
@@ -370,6 +386,7 @@ export async function buildSectionIdCardExport(
       qrPayloadUrl: payloadUrl || "Unavailable",
       qrImageEndpoint: qrImageEndpoint || "Unavailable",
       missingFields: missing.length > 0 ? missing.join(", ") : "Complete",
+      cardDesign: designByEmpId.get(rawEmp.id) ?? (tok ? "BSC Approved v2" : "Not Issued"),
     };
   });
 
@@ -411,6 +428,7 @@ export async function buildSectionIdCardExport(
       "QR Verification Payload URL",
       "QR Code Image URL",
       "Missing Information",
+      "ID Card Design",
     ];
     const csvRows = exportRecords.map((r, idx) => [
       idx + 1,
@@ -437,6 +455,7 @@ export async function buildSectionIdCardExport(
       r.qrPayloadUrl,
       r.qrImageEndpoint,
       r.missingFields,
+      r.cardDesign,
     ]);
     return {
       response: csvResponse(createCsv(headers, csvRows), `${fileBase}.csv`),
@@ -470,6 +489,7 @@ export async function buildSectionIdCardExport(
     { header: "QR Verification Payload", key: "qrPayloadUrl", width: 42 },
     { header: "Photo Reference URL", key: "photoRef", width: 36 },
     { header: "Missing Information", key: "missingFields", width: 28 },
+    { header: "ID Card Design", key: "cardDesign", width: 18 },
   ];
 
   const excelRows = exportRecords.map((r, idx) => ({

@@ -347,19 +347,27 @@ export async function processScan(user: SessionUser, input: ScanInput, meta: Sca
       link: "/dashboard/attendance?tab=scans&result=rejected",
     };
     if (!TOKEN_PATTERN.test(token)) return refuse("INVALID_QR", null, MESSAGE.INVALID_QR!, invalidAlert);
-    const rows = await query<{ id: number; employeeId: number; isActive: number }[]>(
-      "SELECT id, employeeId, isActive FROM employee_qr_tokens WHERE token = ? LIMIT 1",
+    const rows = await query<{ id: number; employeeId: number; isActive: number; cardDesignVersion?: string | null }[]>(
+      "SELECT id, employeeId, isActive, cardDesignVersion FROM employee_qr_tokens WHERE token = ? LIMIT 1",
       [token],
     );
     const qr = rows[0];
     if (!qr) return refuse("INVALID_QR", null, MESSAGE.INVALID_QR!, invalidAlert);
-    if (!num(qr.isActive)) {
+    if (!num(qr.isActive) || qr.cardDesignVersion === "v1-legacy") {
       const revokedEmployee = await loadScanEmployee({ id: qr.employeeId });
+      const isLegacy = qr.cardDesignVersion === "v1-legacy";
       return refuse(
         "INVALID_QR",
         revokedEmployee,
-        "This ID card's QR code has been revoked or replaced. Ask HR for a new card.",
-        { ...invalidAlert, description: "A revoked or replaced ID card QR code was scanned", employee: revokedEmployee ? alertEmployee(revokedEmployee) : null, dedupeKey: `att:revokedqr:${qr.id}:${today}` },
+        isLegacy
+          ? "This ID card's QR code is from the previous card design and has been replaced. Use the updated ID card."
+          : "This ID card's QR code has been revoked or replaced. Ask HR for a new card.",
+        {
+          ...invalidAlert,
+          description: isLegacy ? "A retired legacy ID card QR code was scanned" : "A revoked or replaced ID card QR code was scanned",
+          employee: revokedEmployee ? alertEmployee(revokedEmployee) : null,
+          dedupeKey: `att:revokedqr:${qr.id}:${today}`,
+        },
         { qrTokenId: qr.id, showEmployee: false },
       );
     }

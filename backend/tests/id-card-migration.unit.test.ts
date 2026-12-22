@@ -632,9 +632,59 @@ describe("ID Card v2 Design & Unified QR Migration", () => {
     expect(csvRes.status).toBe(200);
     const csvText = await csvRes.text();
     expect(csvText).toContain("BSC Approved v2");
+    expect(csvText).toContain("Emergency Contact");
+    expect(csvText).toContain("9880001991");
     for (const url of migratedUrls.values()) {
       expect(csvText).toContain(url);
     }
     expect(csvText).not.toContain("legacy_token_bel_001");
+  });
+
+  it("rejects v1-legacy tokens even if marked active and allows employees to download their own v2 ID card PDF", async () => {
+    const { qrTokens } = setupHarness();
+    const { resolveQrLanding } = await import("../lib/id-card/public-profile");
+    const { resolveQrToken } = await import("../lib/qr");
+    const { migrateExistingIdCardsAndQrCodes } = await import("../lib/id-card/migration");
+
+    // Unmigrated v1-legacy token must be rejected everywhere
+    await expect(resolveQrLanding("legacy_token_bel_001_aaaaaaaaaa", { countScan: false })).resolves.toEqual({ state: "invalid" });
+    await expect(resolveQrToken("legacy_token_bel_001_aaaaaaaaaa")).rejects.toThrow(/invalid or has been revoked/i);
+
+    // Migrate employee records to v2
+    const admin = makeAdmin();
+    await migrateExistingIdCardsAndQrCodes({
+      actor: { id: admin.id, name: admin.name, roleCode: admin.roleCode },
+      scopeUser: admin,
+    });
+    expect(qrTokens.some((t) => t.employeeId === 11 && t.isActive && t.cardDesignVersion === "v2-bsc-2026")).toBe(true);
+
+    // Employee self-service user can download their own new v2 ID card PDF, but not someone else's
+    const selfEmployeeUser = makeAdmin({
+      id: 99,
+      roleCode: "EMPLOYEE",
+      roleName: "Employee",
+      employeeId: 11,
+      permissions: ["employee.self_service"],
+    });
+    vi.doMock("../lib/http", async () => {
+      const actual = await vi.importActual<typeof import("../lib/http")>("../lib/http");
+      return { ...actual, requireApiUser: vi.fn(async () => selfEmployeeUser) };
+    });
+
+    const { GET: getQrCard } = await import("../routes/employees/id/qr-card");
+    const ownCardRes = await getQrCard(
+      new NextRequest("http://localhost:3000/api/employees/11/qr-card?side=both&layout=card&download=1"),
+      { params: Promise.resolve({ id: "11" }) },
+    );
+    expect(ownCardRes.status).toBe(200);
+    expect(ownCardRes.headers.get("content-type")).toBe("application/pdf");
+    const ownPdfDoc = await PDFDocument.load(new Uint8Array(await ownCardRes.arrayBuffer()));
+    expect(ownPdfDoc.getPageCount()).toBe(2);
+
+    const otherCardRes = await getQrCard(
+      new NextRequest("http://localhost:3000/api/employees/12/qr-card?side=both&layout=card&download=1"),
+      { params: Promise.resolve({ id: "12" }) },
+    );
+    expect(otherCardRes.status).toBe(403);
   });
 });

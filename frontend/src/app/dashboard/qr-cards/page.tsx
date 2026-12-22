@@ -32,7 +32,7 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
   if (!sectionAccess(user).view.has("qr")) redirect("/dashboard?denied=1");
   const raw = await searchParams;
   const params: Record<string, string> = {};
-  for (const key of ["q", "locationId", "statusCode", "qr", "page"]) {
+  for (const key of ["q", "locationId", "sectionId", "statusCode", "qr", "page"]) {
     const v = raw[key];
     if (typeof v === "string" && v) params[key] = v.slice(0, 80);
   }
@@ -52,7 +52,7 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
     else where = { AND: [baseWhere, { id: { in: ids } }] };
   }
 
-  const [allMatching, total, locationsRaw, statuses, migrationStatus] = await Promise.all([
+  const [allMatching, total, locationsRaw, sectionsRaw, statuses, migrationStatus] = await Promise.all([
     emptyExact
       ? Promise.resolve([])
       : (db.employee.findMany({
@@ -62,6 +62,7 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
         }) as Promise<Array<{ id: number; employeeCode: string }>>),
     emptyExact ? Promise.resolve(0) : db.employee.count({ where }),
     db.location.findMany({ where: locationWhereFor(user), orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }) as Promise<Array<{ id: number; name: string; code: string }>>,
+    db.employeeSection.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }).catch(() => []) as Promise<Array<{ id: number; name: string }>>,
     db.employeeStatus.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { code: true, name: true } }).catch(() => []) as Promise<Array<{ code: string; name: string }>>,
     getIdCardMigrationStatus(user),
   ]);
@@ -89,6 +90,7 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
     : [];
   const rows = sortByNaturalAsc(pageRows, (r) => r.employeeCode);
   const locations = sortByNaturalAsc(locationsRaw, (l) => l.name);
+  const sections = sortByNaturalAsc(sectionsRaw, (s) => s.name);
 
   const items: IdCardRow[] = rows.map((r) => {
     const t = r.qrTokens[0];
@@ -125,6 +127,7 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
         pageSize={PAGE_SIZE}
         filters={params}
         locations={locations}
+        sections={sections}
         statuses={statuses}
         canPrint={can(user, "qr.print")}
         canManageQr={can(user, "qr.manage")}

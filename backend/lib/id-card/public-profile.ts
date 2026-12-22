@@ -2,7 +2,7 @@ import { db } from "../db";
 import { getIdCardConfig, type CardSocialActionsConfig, type PublicProfileFields } from "./config";
 import { listSocialLinks, type SocialLink } from "./social";
 import { storeInfo, type StoreInfo } from "./stores";
-import { isWellFormedToken } from "./tokens";
+import { isWellFormedToken, LEGACY_CARD_DESIGN_VERSION } from "./tokens";
 
 /**
  * Public digital employee profile opened by scanning the ID card QR code.
@@ -57,6 +57,7 @@ export type PublicProfile =
 type TokenWithEmployee = {
   id: number;
   isActive: boolean;
+  cardDesignVersion?: string | null;
   employeeId: number;
   employee: {
     id: number;
@@ -91,6 +92,7 @@ export async function findActiveToken(token: string): Promise<TokenWithEmployee 
     select: {
       id: true,
       isActive: true,
+      cardDesignVersion: true,
       employeeId: true,
       employee: {
         select: {
@@ -112,7 +114,7 @@ export async function findActiveToken(token: string): Promise<TokenWithEmployee 
       },
     },
   })) as TokenWithEmployee | null;
-  if (!row || !row.isActive || !row.employee) return null;
+  if (!row || !row.isActive || row.cardDesignVersion === LEGACY_CARD_DESIGN_VERSION || !row.employee) return null;
   return row;
 }
 
