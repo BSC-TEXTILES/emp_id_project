@@ -777,11 +777,12 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
       { header: "Mobile Number", key: "mobile", width: 90 },
       { header: "Blood Group", key: "bloodGroup", width: 60 },
       { header: "Status", key: "status", width: 70 },
+      { header: "ID Card Design", key: "cardDesign", width: 90 },
       { header: "QR Code Token", key: "qrToken", width: 110 },
       { header: "QR Verification URL", key: "qrVerifyUrl", width: 160 },
     ];
     const data = rows.map((r) => {
-      const activeQr = r.qrTokens[0];
+      const activeQr = r.qrTokens[0] as { token: string; cardDesignVersion?: string | null } | undefined;
       return {
         employeeCode: r.employeeCode,
         photoStatus: r.photoPath ? "Available" : "Missing",
@@ -795,6 +796,7 @@ async function exportsImpl(req: NextRequest): Promise<Response> {
         mobile: r.mobile,
         bloodGroup: r.bloodGroup ?? "",
         status: r.status.name,
+        cardDesign: activeQr?.cardDesignVersion === "v2-bsc-2026" ? "BSC Approved v2" : activeQr ? "Legacy QR" : "Not Issued",
         qrToken: activeQr ? activeQr.token : "Not Generated",
         qrVerifyUrl: activeQr ? qrVerifyUrl(activeQr.token) : "—",
       };

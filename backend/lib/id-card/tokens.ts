@@ -10,6 +10,13 @@ import { appUrl, createQrToken } from "../qr";
  */
 
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,64}$/;
+export const CURRENT_CARD_DESIGN_VERSION = "v2-bsc-2026";
+export const LEGACY_CARD_DESIGN_VERSION = "v1-legacy";
+export const NON_REACTIVATABLE_REVOKE_REASONS = new Set([
+  "REPLACED",
+  "MIGRATED_NEW_ID_CARD",
+  "LEGACY_QR_REPLACED",
+]);
 
 export function isWellFormedToken(token: string): boolean {
   return TOKEN_PATTERN.test(token);
@@ -31,6 +38,7 @@ export function assertPrintableBaseUrl(): void {
 export type QrStatus = {
   status: "ACTIVE" | "REVOKED" | "NONE";
   url: string | null;
+  cardDesignVersion: string | null;
   createdAt: Date | null;
   lastScannedAt: Date | null;
   scanCount: number;
@@ -43,6 +51,7 @@ type TokenRow = {
   id: number;
   token: string;
   isActive: boolean;
+  cardDesignVersion?: string | null;
   createdAt: Date;
   lastScannedAt: Date | null;
   scanCount: number;
@@ -56,17 +65,32 @@ export async function getQrStatus(employeeId: number): Promise<QrStatus> {
     orderBy: [{ isActive: "desc" }, { createdAt: "desc" }, { id: "desc" }],
   })) as TokenRow | null;
   if (!latest) {
-    return { status: "NONE", url: null, createdAt: null, lastScannedAt: null, scanCount: 0, revokedAt: null, revokeReason: null, canReactivate: false };
+    return {
+      status: "NONE",
+      url: null,
+      cardDesignVersion: null,
+      createdAt: null,
+      lastScannedAt: null,
+      scanCount: 0,
+      revokedAt: null,
+      revokeReason: null,
+      canReactivate: false,
+    };
   }
+  const canReactivate =
+    !latest.isActive &&
+    !NON_REACTIVATABLE_REVOKE_REASONS.has(latest.revokeReason ?? "") &&
+    latest.cardDesignVersion !== LEGACY_CARD_DESIGN_VERSION;
   return {
     status: latest.isActive ? "ACTIVE" : "REVOKED",
     url: latest.isActive ? profileUrl(latest.token) : null,
+    cardDesignVersion: latest.cardDesignVersion ?? CURRENT_CARD_DESIGN_VERSION,
     createdAt: latest.createdAt,
     lastScannedAt: latest.lastScannedAt,
     scanCount: latest.scanCount ?? 0,
     revokedAt: latest.revokedAt,
     revokeReason: latest.revokeReason ?? null,
-    canReactivate: !latest.isActive && latest.revokeReason !== "REPLACED",
+    canReactivate,
   };
 }
 
@@ -96,8 +120,8 @@ export async function reactivateQr(employeeId: number): Promise<{ token: string 
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   })) as TokenRow | null;
   if (!latest) throw new HttpError(404, "No QR code has been issued for this employee yet. Generate one instead.");
-  if (latest.revokeReason === "REPLACED") {
-    throw new HttpError(409, "The last QR code was replaced by a newer one and cannot be reactivated. Generate a new QR code instead.");
+  if (NON_REACTIVATABLE_REVOKE_REASONS.has(latest.revokeReason ?? "") || latest.cardDesignVersion === LEGACY_CARD_DESIGN_VERSION) {
+    throw new HttpError(409, "Legacy or replaced QR codes cannot be reactivated. Issue a new QR code instead.");
   }
   await db.employeeQrToken.update({
     where: { id: latest.id },

@@ -10,52 +10,68 @@ import { createQrToken } from "../../../lib/qr";
 import { filtersFromQuery, trackDownload } from "../../../lib/audit-trail/tracker";
 import { findCardEmployees, prepareCards, safeFileName, toPdfCards, type CardEmployeeRow } from "../../../lib/id-card/data";
 import { renderCardsPdf, type PdfLayout } from "../../../lib/id-card/render-pdf";
-import { assertPrintableBaseUrl } from "../../../lib/id-card/tokens";
+import { CURRENT_CARD_DESIGN_VERSION, LEGACY_CARD_DESIGN_VERSION, assertPrintableBaseUrl } from "../../../lib/id-card/tokens";
 import { createZipArchive } from "../../../lib/exports/zip-archive";
 import type { SessionUser } from "../../../lib/auth";
 
 /**
  * Bulk ID card generation.
- *  GET  ?q&locationId&departmentId&statusCode&format=pdf|zip&layout=sheet|press|card&side
- *  POST { ids: number[], format, layout, side }  (selected employees)
+ *  GET  ?q&locationId&departmentId&sectionId&statusCode&format=pdf|zip&layout=sheet|press|card&side&regenerateQr=1
+ *  POST { ids: number[], format, layout, side, regenerateQr? }  (selected employees)
  * PDF output is one combined print file; zip contains one press-ready PDF per employee.
  */
 
-const MAX_CARDS = 300;
+const MAX_CARDS = 1000;
 
 const optionsSchema = z.object({
   format: z.enum(["pdf", "zip"]).default("pdf"),
   layout: z.enum(["sheet", "press", "card"]).default("sheet"),
   side: z.enum(["both", "front", "back"]).default("both"),
+  regenerateQr: z.boolean().default(false),
 });
 
 const postSchema = optionsSchema.extend({
   ids: z.array(z.coerce.number().int().positive()).min(1, "Select at least one employee").max(MAX_CARDS, `Select at most ${MAX_CARDS} employees at a time`),
 });
 
-/** Issues missing QR codes (QR managers only); employees still without one are skipped. */
-async function withTokens(employees: CardEmployeeRow[], user: SessionUser, req: NextRequest) {
+/**
+ * Issues missing QR codes or replaces legacy/outdated QRs (when regenerateQr=true, QR managers only);
+ * employees still without an active QR are skipped.
+ */
+async function withTokens(employees: CardEmployeeRow[], user: SessionUser, req: NextRequest, regenerateQr: boolean) {
   const ready: CardEmployeeRow[] = [];
   const skipped: string[] = [];
   let created = 0;
+  let rotated = 0;
+  const canManage = can(user, "qr.manage");
+
   for (const e of employees) {
-    if (e.qrTokens.length > 0) {
+    const existing = e.qrTokens[0] as { token: string; cardDesignVersion?: string | null } | undefined;
+    const isLegacy = existing && (existing.cardDesignVersion ?? LEGACY_CARD_DESIGN_VERSION) !== CURRENT_CARD_DESIGN_VERSION;
+
+    if (existing && !regenerateQr && !isLegacy) {
       ready.push(e);
-    } else if (can(user, "qr.manage")) {
-      const token = await createQrToken(e.id, user.id);
-      created++;
+    } else if (canManage) {
+      const token = await createQrToken(e.id, user.id, db, {
+        revokeReason: existing ? "MIGRATED_NEW_ID_CARD" : "REPLACED",
+        cardDesignVersion: CURRENT_CARD_DESIGN_VERSION,
+      });
+      if (existing) rotated++;
+      else created++;
       ready.push({ ...e, qrTokens: [{ token: token.token }] });
+    } else if (existing) {
+      ready.push(e);
     } else {
       skipped.push(e.employeeCode);
     }
   }
-  if (created > 0) {
+  if (created > 0 || rotated > 0) {
     await writeAudit({
       actorId: user.id,
       actorName: user.name,
-      action: "QR_BULK_GENERATED",
+      action: rotated > 0 ? "ID_CARD_QR_MIGRATED_BULK" : "QR_BULK_GENERATED",
       entity: "employee",
-      details: `${created} QR code(s) generated during bulk ID card generation`,
+      details: `${created} new QR code(s) generated and ${rotated} legacy/existing QR code(s) replaced during bulk ID card generation`,
       permission: "qr.manage",
       ip: clientIp(req),
     });
@@ -66,7 +82,7 @@ async function withTokens(employees: CardEmployeeRow[], user: SessionUser, req: 
 async function generate(req: NextRequest, user: SessionUser, employees: CardEmployeeRow[], opts: z.infer<typeof optionsSchema>): Promise<Response> {
   if (employees.length === 0) throw new HttpError(404, "No employees found matching the criteria");
   assertPrintableBaseUrl();
-  const { ready, skipped } = await withTokens(employees, user, req);
+  const { ready, skipped } = await withTokens(employees, user, req, opts.regenerateQr);
   if (ready.length === 0) {
     throw new HttpError(409, "None of the selected employees has an active QR code. Ask an administrator with QR management access to generate them.");
   }
@@ -124,11 +140,13 @@ async function bulkByFilters(req: NextRequest): Promise<Response> {
     format: p.get("format") ?? undefined,
     layout: p.get("layout") ?? undefined,
     side: p.get("side") ?? undefined,
+    regenerateQr: p.get("regenerateQr") === "1" || p.get("regenerateQr") === "true",
   });
   // Scope and filters are separate AND branches so a filter can never widen the user's data scope.
   const filters: Record<string, unknown> = {};
   const q = p.get("q")?.trim();
   if (p.get("departmentId")) filters.departmentId = Number(p.get("departmentId"));
+  if (p.get("sectionId")) filters.sectionId = Number(p.get("sectionId"));
   if (p.get("locationId")) filters.locationId = Number(p.get("locationId"));
   if (p.get("statusCode")) filters.statusCode = p.get("statusCode");
   if (q) filters.OR = [{ employeeCode: { contains: q } }, { fullName: { contains: q } }];

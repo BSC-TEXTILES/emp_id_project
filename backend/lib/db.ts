@@ -827,8 +827,8 @@ async function syncDatabase(): Promise<void> {
       }
     }
 
-    // ID card digital profile (migration 021): store map links, QR revocation
-    // details and official social media accounts.
+    // ID card digital profile (migration 021 & 030): store map links, QR revocation
+    // details, design versioning and official social media accounts.
     await addColumn("locations", "pincode", "VARCHAR(10) NULL");
     await addColumn("locations", "mapUrl", "VARCHAR(500) NULL");
     await addColumn("locations", "latitude", "DOUBLE NULL");
@@ -836,6 +836,9 @@ async function syncDatabase(): Promise<void> {
     await addColumn("employee_qr_tokens", "revokedById", "INTEGER NULL");
     await addColumn("employee_qr_tokens", "revokeReason", "VARCHAR(255) NULL");
     await addColumn("employee_qr_tokens", "reactivatedAt", "DATETIME(3) NULL");
+    await addColumn("employee_qr_tokens", "cardDesignVersion", "VARCHAR(40) NOT NULL DEFAULT 'v2-bsc-2026'");
+    await addColumn("employee_qr_tokens", "replacedByTokenId", "INTEGER NULL");
+    await addColumn("employee_qr_tokens", "migrationBatchId", "VARCHAR(64) NULL");
     await db.$executeRawUnsafe(`
       CREATE TABLE IF NOT EXISTS \`company_social_links\` (
         \`id\` INTEGER NOT NULL AUTO_INCREMENT,
@@ -879,6 +882,28 @@ async function syncDatabase(): Promise<void> {
         console.error(
           "[db] Set SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_HR_EMAIL and SEED_HR_PASSWORD (12+ characters in production), then restart the app.",
         );
+      }
+    }
+
+    // One-time system-wide migration of existing employee ID cards & legacy QR tokens
+    // to the approved v2 design and unified QR token system (never deletes or alters
+    // employee records; idempotent via system_settings marker).
+    if (process.env.SKIP_DB_SETUP !== "true") {
+      const migDone = (await db.systemSetting
+        .findUnique({ where: { key: "id_card_v2_initial_migration_done" }, select: { value: true } })
+        .catch(() => null)) as { value?: string | null } | null;
+      if (migDone?.value !== "true") {
+        const { migrateExistingIdCardsAndQrCodes } = await import("./id-card/migration");
+        await migrateExistingIdCardsAndQrCodes({
+          actor: { id: null, name: "System Startup Migration", roleCode: "SYSTEM" },
+          mode: "migrate_legacy_or_missing",
+          trigger: "AUTO_STARTUP_MIGRATION",
+        }).catch((migErr) => {
+          console.warn(
+            "[db] Initial ID card & QR migration deferred:",
+            migErr instanceof Error ? migErr.message : migErr,
+          );
+        });
       }
     }
   } catch (error) {

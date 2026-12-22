@@ -1,24 +1,26 @@
 import { NextRequest } from "next/server";
+import { composeAddress, readAddress } from "../../lib/address";
 import { can } from "../../lib/auth";
 import { db } from "../../lib/db";
+import { createCsv } from "../../lib/exports/csv";
+import { createIdCardDetailsPdf } from "../../lib/exports/pdf";
+import { createWorkbook, loadEmployeePhotos } from "../../lib/exports/xlsx";
+import { formatDate } from "../../lib/format";
+import { idCardFilterWhere } from "../../lib/id-card/filters";
+import { readEmployeePhoto } from "../../lib/id-card/photo";
+import { CURRENT_CARD_DESIGN_VERSION, profileUrl } from "../../lib/id-card/tokens";
 import { requireApiUser, handler, HttpError } from "../../lib/http";
+import { appUrl, generateQrPng } from "../../lib/qr";
 import { requireSection } from "../../lib/section-guard";
 import { employeeWhereFor } from "../../lib/scope";
-import { createCsv } from "../../lib/exports/csv";
-import { createWorkbook } from "../../lib/exports/xlsx";
-import { createIdCardDetailsPdf } from "../../lib/exports/pdf";
-import { readEmployeePhoto } from "../../lib/id-card/photo";
-import { formatDate } from "../../lib/format";
-import { sortByNaturalAsc } from "../../lib/sort";
 import { getSettings } from "../../lib/settings";
+import { sortByNaturalAsc } from "../../lib/sort";
 import { filtersFromQuery, trackDownload } from "../../lib/audit-trail/tracker";
-import { profileUrl } from "../../lib/id-card/tokens";
-import { idCardFilterWhere } from "../../lib/id-card/filters";
 
 /**
- * GET /api/id-cards/export?format=csv|xlsx&q&locationId&statusCode&qr&ids=1,2
- * Permitted ID card records only (no personal, salary or document data).
- * The profile URL (it contains the QR access token) is included for QR managers only.
+ * GET /api/id-cards/export?format=csv|xlsx|pdf&q&locationId&sectionId&statusCode&qr&ids=1,2
+ * Exports approved ID card details with embedded photographs, scannable QR codes (Excel/PDF),
+ * and full QR verification URLs & tokens (CSV/Excel/PDF).
  */
 
 type Row = {
@@ -32,19 +34,55 @@ type Row = {
   joiningDate: Date | null;
   photoPath: string | null;
   statusCode: string;
+  currentAddress: string;
+  permanentAddress: string | null;
+  presentHouse: string | null;
+  presentStreet: string | null;
+  presentArea: string | null;
+  presentVillage: string | null;
+  presentCity: string | null;
+  presentDistrict: string | null;
+  presentState: string | null;
+  presentPincode: string | null;
+  presentCountry: string | null;
+  permanentHouse: string | null;
+  permanentStreet: string | null;
+  permanentArea: string | null;
+  permanentVillage: string | null;
+  permanentCity: string | null;
+  permanentDistrict: string | null;
+  permanentState: string | null;
+  permanentPincode: string | null;
+  permanentCountry: string | null;
   designation: { name: string } | null;
   department: { name: string } | null;
   section: { name: string } | null;
   location: { name: string; code: string } | null;
-  qrTokens: Array<{ token: string; isActive: boolean; createdAt: Date; lastScannedAt: Date | null; scanCount: number; revokedAt: Date | null }>;
+  qrTokens: Array<{
+    token: string;
+    isActive: boolean;
+    cardDesignVersion?: string | null;
+    createdAt: Date;
+    lastScannedAt: Date | null;
+    scanCount: number;
+    revokedAt: Date | null;
+  }>;
 };
 
 const fmt = (d: Date | null | undefined) => (d ? new Date(d).toISOString().replace("T", " ").slice(0, 16) : "");
 
+function employeeAddressText(r: Row): string {
+  const present = composeAddress(readAddress(r as unknown as Record<string, unknown>, "present"));
+  const permanent = composeAddress(readAddress(r as unknown as Record<string, unknown>, "permanent"));
+  return present || permanent || (typeof r.currentAddress === "string" ? r.currentAddress.trim() : "") || "";
+}
+
 async function exportImpl(req: NextRequest): Promise<Response> {
   const user = await requireApiUser("qr.view");
   requireSection(user, "qr");
-  if (!can(user, "exports.view") && !can(user, "qr.print")) throw new HttpError(403, "You do not have permission to export ID card records");
+  if (!can(user, "exports.view") && !can(user, "qr.print")) {
+    throw new HttpError(403, "You do not have permission to export ID card records");
+  }
   const p = req.nextUrl.searchParams;
   const rawFormat = p.get("format");
   const format = rawFormat === "xlsx" ? "xlsx" : rawFormat === "pdf" ? "pdf" : "csv";
@@ -66,19 +104,40 @@ async function exportImpl(req: NextRequest): Promise<Response> {
       joiningDate: true,
       photoPath: true,
       statusCode: true,
+      currentAddress: true,
+      permanentAddress: true,
+      presentHouse: true,
+      presentStreet: true,
+      presentArea: true,
+      presentVillage: true,
+      presentCity: true,
+      presentDistrict: true,
+      presentState: true,
+      presentPincode: true,
+      presentCountry: true,
+      permanentHouse: true,
+      permanentStreet: true,
+      permanentArea: true,
+      permanentVillage: true,
+      permanentCity: true,
+      permanentDistrict: true,
+      permanentState: true,
+      permanentPincode: true,
+      permanentCountry: true,
       designation: { select: { name: true } },
       department: { select: { name: true } },
       section: { select: { name: true } },
       location: { select: { name: true, code: true } },
-      qrTokens: { orderBy: [{ isActive: "desc" }, { createdAt: "desc" }], take: 1 },
+      qrTokens: { orderBy: [{ isActive: "desc" }, { createdAt: "desc" }, { id: "desc" }], take: 1 },
     },
   })) as Row[];
   const rows = sortByNaturalAsc(rowsRaw, (r) => r.employeeCode);
 
   const stamp = new Date().toISOString().slice(0, 10);
+  const canSeeQrLink = can(user, "qr.manage") || can(user, "qr.print") || can(user, "exports.view");
+
   if (format === "pdf") {
     const settings = await getSettings();
-    const showUrl = can(user, "qr.manage");
     const pdfRows = [];
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
@@ -100,13 +159,13 @@ async function exportImpl(req: NextRequest): Promise<Response> {
         status: r.statusCode,
         qrStatus: !t ? "Not Issued" : t.isActive ? "Active" : "Revoked",
         qrToken: t ? t.token : "Not Generated",
-        qrUrl: showUrl && t?.isActive ? profileUrl(t.token) : null,
+        qrUrl: canSeeQrLink && t?.isActive ? profileUrl(t.token) : null,
         photo,
       });
     }
     const pdf = await createIdCardDetailsPdf({
       company: settings.companyName,
-      title: "Employee ID Card Records (Ascending Order)",
+      title: "Employee ID Card Records (Approved v2 Design · Ascending Order)",
       subtitle: `${rows.length} employee(s) · ${stamp}`,
       rows: pdfRows,
     });
@@ -119,42 +178,148 @@ async function exportImpl(req: NextRequest): Promise<Response> {
     });
   }
 
-  const showUrl = can(user, "qr.manage");
-  const headers = ["Employee ID", "Name", "Designation", "Team / Department", "Location", "Employee Status", "QR Status", "QR Issued", "Last Scanned", "Scans", ...(showUrl ? ["Profile URL"] : [])];
-  const data = rows.map((r) => {
-    const t = r.qrTokens[0];
-    const status = !t ? "Not issued" : t.isActive ? "Active" : "Revoked";
-    return [
-      r.employeeCode,
-      r.fullName,
-      r.designation?.name ?? "",
-      r.department?.name ?? "",
-      r.location ? `${r.location.name} (${r.location.code})` : "",
-      r.statusCode,
-      status,
-      fmt(t?.createdAt),
-      fmt(t?.lastScannedAt),
-      t?.scanCount ?? 0,
-      ...(showUrl ? [t?.isActive ? profileUrl(t.token) : ""] : []),
-    ];
-  });
-
+  const baseUrl = appUrl();
   if (format === "csv") {
+    const headers = [
+      "Employee ID",
+      "Name",
+      "Designation",
+      "Team / Department",
+      "Section",
+      "Location",
+      "Mobile Number",
+      "Blood Group",
+      "Address",
+      "Employee Status",
+      "ID Card Design",
+      "QR Status",
+      "QR Issued",
+      "Last Scanned",
+      "Scans",
+      ...(canSeeQrLink ? ["QR Code Token", "QR Verification URL", "QR Image URL"] : []),
+    ];
+    const data = rows.map((r) => {
+      const t = r.qrTokens[0];
+      const status = !t ? "Not issued" : t.isActive ? "Active" : "Revoked";
+      const design = t?.cardDesignVersion === CURRENT_CARD_DESIGN_VERSION ? "BSC Approved v2" : t?.cardDesignVersion ?? "Pending Migration";
+      const verifyUrl = t?.isActive ? profileUrl(t.token) : "";
+      const qrImgUrl = t?.isActive ? `${baseUrl}/api/employees/${r.id}/qr` : "";
+      return [
+        r.employeeCode,
+        r.fullName,
+        r.designation?.name ?? "",
+        r.department?.name ?? "",
+        r.section?.name ?? "",
+        r.location ? `${r.location.name} (${r.location.code})` : "",
+        r.mobile,
+        r.bloodGroup ?? "",
+        employeeAddressText(r),
+        r.statusCode,
+        design,
+        status,
+        fmt(t?.createdAt),
+        fmt(t?.lastScannedAt),
+        t?.scanCount ?? 0,
+        ...(canSeeQrLink ? [t?.isActive ? t.token : "", verifyUrl, qrImgUrl] : []),
+      ];
+    });
     return new Response(createCsv(headers, data), {
-      headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="BSC_ID_Card_Records_${stamp}.csv"`, "Cache-Control": "no-store" },
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="BSC_ID_Card_Records_${stamp}.csv"`,
+        "Cache-Control": "no-store",
+      },
     });
   }
+
   const settings = await getSettings();
-  const keys = headers.map((_, i) => `c${i}`);
+  const [photosById] = await Promise.all([loadEmployeePhotos(rows.map((r) => r.id))]);
+  const photoData = new Map<number, Uint8Array>();
+  const qrData = new Map<number, Uint8Array>();
+
+  const excelRows = await Promise.all(
+    rows.map(async (r, idx) => {
+      const rowIndex = idx + 1;
+      const photoBuf = photosById.get(r.id);
+      if (photoBuf && photoBuf.length > 0) {
+        photoData.set(rowIndex, photoBuf);
+      }
+      const t = r.qrTokens[0];
+      const verifyUrl = t?.isActive ? profileUrl(t.token) : "";
+      if (verifyUrl) {
+        try {
+          const qrPng = await generateQrPng(verifyUrl, 240);
+          qrData.set(rowIndex, new Uint8Array(qrPng));
+        } catch {
+          // Leave QR cell text fallback when QR image fails
+        }
+      }
+      const status = !t ? "Not issued" : t.isActive ? "Active" : "Revoked";
+      const design = t?.cardDesignVersion === CURRENT_CARD_DESIGN_VERSION ? "BSC Approved v2" : t?.cardDesignVersion ?? "Pending Migration";
+      return {
+        photo: "",
+        qrCode: "",
+        employeeCode: r.employeeCode,
+        fullName: r.fullName,
+        designation: r.designation?.name ?? "",
+        department: r.department?.name ?? "",
+        section: r.section?.name ?? "",
+        location: r.location ? `${r.location.name} (${r.location.code})` : "",
+        mobile: r.mobile,
+        bloodGroup: r.bloodGroup ?? "",
+        address: employeeAddressText(r),
+        statusCode: r.statusCode,
+        cardDesign: design,
+        qrStatus: status,
+        qrIssued: fmt(t?.createdAt),
+        lastScanned: fmt(t?.lastScannedAt),
+        scans: t?.scanCount ?? 0,
+        ...(canSeeQrLink ? { qrToken: t?.isActive ? t.token : "", qrVerifyUrl: verifyUrl } : {}),
+      };
+    }),
+  );
+
+  const columns = [
+    { header: "Employee Photo", key: "photo", width: 16 },
+    { header: "Employee QR Code", key: "qrCode", width: 16 },
+    { header: "Employee ID", key: "employeeCode", width: 16 },
+    { header: "Name", key: "fullName", width: 26 },
+    { header: "Designation", key: "designation", width: 22 },
+    { header: "Team / Department", key: "department", width: 22 },
+    { header: "Section", key: "section", width: 20 },
+    { header: "Location", key: "location", width: 22 },
+    { header: "Mobile Number", key: "mobile", width: 16, numFmt: "@" },
+    { header: "Blood Group", key: "bloodGroup", width: 14 },
+    { header: "Address", key: "address", width: 38 },
+    { header: "Employee Status", key: "statusCode", width: 16 },
+    { header: "ID Card Design", key: "cardDesign", width: 18 },
+    { header: "QR Status", key: "qrStatus", width: 14 },
+    { header: "QR Issued", key: "qrIssued", width: 18 },
+    { header: "Last Scanned", key: "lastScanned", width: 18 },
+    { header: "Scans", key: "scans", width: 10 },
+    ...(canSeeQrLink
+      ? [
+          { header: "QR Code Token", key: "qrToken", width: 30, numFmt: "@" },
+          { header: "QR Verification URL", key: "qrVerifyUrl", width: 52 },
+        ]
+      : []),
+  ];
+
   const buffer = await createWorkbook(
     [
       {
         name: "ID Card Records",
-        columns: headers.map((header, i) => ({ header, key: keys[i], width: i === 10 ? 60 : i === 1 ? 26 : 18 })),
-        rows: data.map((row) => Object.fromEntries(row.map((v, i) => [keys[i], v]))),
+        columns,
+        rows: excelRows,
+        photoColumnKey: "photo",
+        photoData,
+        qrColumnKey: "qrCode",
+        qrData,
+        rowHeight: 64,
+        freezeCols: 4,
       },
     ],
-    { title: "ID Card Records", company: settings.companyName },
+    { title: "ID Card Records (Approved v2 Design & Unified QR)", company: settings.companyName },
   );
   return new Response(new Uint8Array(buffer), {
     headers: {

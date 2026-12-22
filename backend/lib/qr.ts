@@ -16,27 +16,66 @@ export function qrVerifyUrl(token: string): string {
   return `${appUrl()}/employee/profile/${token}`;
 }
 
+export type CreateQrTokenOptions = {
+  revokeReason?: string;
+  migrationBatchId?: string | null;
+  cardDesignVersion?: string;
+};
+
 export async function createQrToken(
   employeeId: number,
   createdById: number | null,
   tx: DbTypes.TransactionClient = db,
+  options: CreateQrTokenOptions = {},
 ) {
+  const now = new Date();
+  const prevActive =
+    typeof tx.employeeQrToken?.findMany === "function"
+      ? ((await tx.employeeQrToken.findMany({
+          where: { employeeId, isActive: true },
+          select: { id: true },
+        })) as Array<{ id: number }>)
+      : [];
+
   // Replace any active token so only one QR is valid at a time. Replaced
-  // tokens cannot be reactivated (see id-card/tokens.ts).
+  // and migrated legacy tokens cannot be reactivated (see id-card/tokens.ts).
   await tx.employeeQrToken.updateMany({
     where: { employeeId, isActive: true },
-    data: { isActive: false, revokedAt: new Date(), revokeReason: "REPLACED", revokedById: createdById },
+    data: {
+      isActive: false,
+      revokedAt: now,
+      revokeReason: options.revokeReason ?? "REPLACED",
+      revokedById: createdById,
+    },
   });
-  return tx.employeeQrToken.create({
-    data: { employeeId, token: randomToken(24), createdById, isActive: true },
+
+  const created = await tx.employeeQrToken.create({
+    data: {
+      employeeId,
+      token: randomToken(24),
+      createdById,
+      isActive: true,
+      cardDesignVersion: options.cardDesignVersion ?? "v2-bsc-2026",
+      ...(options.migrationBatchId ? { migrationBatchId: options.migrationBatchId } : {}),
+    },
   });
+
+  if (prevActive.length > 0 && created?.id) {
+    await tx.employeeQrToken.updateMany({
+      where: { id: { in: prevActive.map((t) => t.id) } },
+      data: { replacedByTokenId: created.id },
+    });
+  }
+
+  return created;
 }
 
 export async function generateQrPng(text: string, size = 512): Promise<Buffer> {
+  const scale = Math.max(4, Math.round(size / 37));
   return QRCode.toBuffer(text, {
     type: "png",
-    width: size,
-    margin: 1,
+    scale,
+    margin: 2,
     errorCorrectionLevel: "M",
     color: { dark: "#0f172a", light: "#ffffff" },
   });
@@ -45,7 +84,7 @@ export async function generateQrPng(text: string, size = 512): Promise<Buffer> {
 export async function generateQrDataUrl(text: string, size = 320): Promise<string> {
   return QRCode.toDataURL(text, {
     width: size,
-    margin: 1,
+    margin: 2,
     errorCorrectionLevel: "M",
     color: { dark: "#0f172a", light: "#ffffff" },
   });

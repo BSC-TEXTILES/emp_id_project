@@ -1454,6 +1454,9 @@
       "revokedById",
       "revokeReason",
       "reactivatedAt",
+      "cardDesignVersion",
+      "replacedByTokenId",
+      "migrationBatchId",
       "createdAt",
       "updatedAt"
     ],

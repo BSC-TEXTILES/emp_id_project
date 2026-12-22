@@ -5,8 +5,10 @@ import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor } from "@bsc/backend/lib/scope";
 import { idCardFilterWhere } from "@bsc/backend/lib/id-card/filters";
 import { findExactEmployees } from "@bsc/backend/lib/exact-search";
+import { getIdCardMigrationStatus } from "@bsc/backend/lib/id-card/migration";
 import { sortByNaturalAsc } from "@bsc/backend/lib/sort";
 import { IdCardManager, type IdCardRow } from "@/components/id-card/id-card-manager";
+import { IdCardMigrationPanel } from "@/components/id-card/id-card-migration-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +52,7 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
     else where = { AND: [baseWhere, { id: { in: ids } }] };
   }
 
-  const [allMatching, total, locationsRaw, statuses] = await Promise.all([
+  const [allMatching, total, locationsRaw, statuses, migrationStatus] = await Promise.all([
     emptyExact
       ? Promise.resolve([])
       : (db.employee.findMany({
@@ -61,6 +63,7 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
     emptyExact ? Promise.resolve(0) : db.employee.count({ where }),
     db.location.findMany({ where: locationWhereFor(user), orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }) as Promise<Array<{ id: number; name: string; code: string }>>,
     db.employeeStatus.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { code: true, name: true } }).catch(() => []) as Promise<Array<{ code: string; name: string }>>,
+    getIdCardMigrationStatus(user),
   ]);
 
   const pageIds = sortByNaturalAsc(allMatching, (r) => r.employeeCode)
@@ -114,6 +117,7 @@ export default async function IdCardManagementPage({ searchParams }: { searchPar
           Preview, generate and print the official BSC ID card for every employee, and manage the QR code that opens each employee&apos;s digital profile.
         </p>
       </div>
+      <IdCardMigrationPanel initialStatus={migrationStatus} canManageQr={can(user, "qr.manage")} />
       <IdCardManager
         rows={items}
         total={total}
