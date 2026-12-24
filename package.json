@@ -64,9 +64,10 @@
   },
   "overrides": {
     "archiver": "^8.0.0",
-    "flatted": "^3.5.0",
+    "flatted": "^3.6.1",
     "glob": "^14.0.6",
     "js-yaml": "^4.3.3",
+    "nodemailer": "^10.6.11",
     "readdir-glob": {
       "minimatch": "^11.0.10"
     },

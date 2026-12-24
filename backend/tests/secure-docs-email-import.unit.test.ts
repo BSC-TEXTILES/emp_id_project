@@ -125,10 +125,15 @@ describe("email templates", () => {
   it("retries back off 1, 5, 15, 60, 240 minutes then 6 hours", () => {
     expect([1, 2, 3, 4, 5, 6, 9].map((a) => retryDelayMs(a) / 60_000)).toEqual([1, 5, 15, 60, 240, 360, 360]);
   });
-  it("validates addresses", () => {
+  it("validates addresses strictly and rejects malformed addressparser tricks", () => {
     expect(isValidEmail("hr@bsctextiles.in")).toBe(true);
     expect(isValidEmail("not an email")).toBe(false);
     expect(isValidEmail("a@b")).toBe(false);
+    expect(isValidEmail("a@b.com (comment <evil@x.org")).toBe(false);
+    expect(isValidEmail("a@b.com <c@d.com>")).toBe(false);
+    expect(isValidEmail("a@b\\@c.com")).toBe(false);
+    expect(isValidEmail("a@b.com\r\nbcc:x@y.com")).toBe(false);
+    expect(isValidEmail("a@b..com")).toBe(false);
   });
 });
 

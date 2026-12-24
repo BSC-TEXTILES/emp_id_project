@@ -149,9 +149,13 @@ export class EmailService {
     for (const mail of claimed) {
       const attempts = mail.attempts + 1;
       try {
+        if (!isValidEmail(mail.toEmail)) {
+          throw new Error("Invalid recipient email address");
+        }
+        const safeName = mail.toName ? mail.toName.replace(/[\r\n\x00-\x1f\x7f<>"]/g, " ").trim().slice(0, 120) : undefined;
         const info = await transport.sendMail({
           from: { name: cfg.fromName, address: cfg.from },
-          to: mail.toName ? { name: mail.toName, address: mail.toEmail } : mail.toEmail,
+          to: safeName ? { name: safeName, address: mail.toEmail } : mail.toEmail,
           subject: mail.subject,
           html: mail.htmlBody,
           text: mail.textBody,

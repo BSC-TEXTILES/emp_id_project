@@ -146,5 +146,12 @@ export function retryDelayMs(attempts: number): number {
 }
 
 export function isValidEmail(value: unknown): value is string {
-  return typeof value === "string" && value.length <= 190 && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(value);
+  if (typeof value !== "string" || value.length > 190) return false;
+  // Disallow whitespace, control characters, comments (), quotes, angle brackets, backslashes, or multiple addresses.
+  if (/[\x00-\x1f\x7f\s()<>"\\,;:]/.test(value)) return false;
+  const at = value.indexOf("@");
+  if (at <= 0 || at !== value.lastIndexOf("@")) return false;
+  const domain = value.slice(at + 1);
+  if (!domain.includes(".") || domain.startsWith(".") || domain.endsWith(".") || domain.includes("..")) return false;
+  return /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(value);
 }
