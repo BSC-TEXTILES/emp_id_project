@@ -2,6 +2,7 @@ import "dotenv/config";
 import { randomBytes } from "node:crypto";
 import { MysqlClient } from "../../backend/database/mysql-client";
 import { hashPassword as hash } from "../../backend/lib/security/password";
+import { BSC_RETAIL_SECTIONS } from "../../backend/lib/employee-positions-data";
 import { seedTextileCatalog } from "./catalog-data";
 import { kn } from "../../backend/lib/i18n/dictionary";
 import { ALL_GRANTS, permissionKeysToGrants } from "../../backend/lib/modules";
@@ -401,6 +402,17 @@ export async function seedDatabase() {
   // Textile / retail organisation catalogue (idempotent, never duplicates).
   const catalog = await seedTextileCatalog(db);
   console.log("Catalogue:", catalog);
+
+  // Authoritative 37 BSC retail & floor sections (idempotent, preserves existing links).
+  for (let i = 0; i < BSC_RETAIL_SECTIONS.length; i++) {
+    const name = BSC_RETAIL_SECTIONS[i];
+    const existing = await db.employeeSection.findFirst({ where: { name }, select: { id: true, isActive: true } });
+    if (!existing) {
+      await db.employeeSection.create({ data: { name, isActive: true, sortOrder: i + 1 } });
+    } else if (!existing.isActive) {
+      await db.employeeSection.update({ where: { id: existing.id }, data: { isActive: true } });
+    }
+  }
 
   // Reviewed Kannada interface translations, cached in the database.
   for (const [key, value] of Object.entries(kn)) {

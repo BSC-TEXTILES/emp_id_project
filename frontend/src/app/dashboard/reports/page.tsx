@@ -10,6 +10,7 @@ import {
   Table2,
 } from "lucide-react";
 import { requirePageUser } from "@bsc/backend/lib/auth";
+import { employeeInScope } from "@bsc/backend/lib/data-scope";
 import { db } from "@bsc/backend/lib/db";
 import { employeeWhereFor, locationWhereFor } from "@bsc/backend/lib/scope";
 import { sortByNaturalAsc } from "@bsc/backend/lib/sort";
@@ -66,7 +67,7 @@ export default async function ReportsPage({
   const teams = sortByNaturalAsc(teamsRaw, (t) => t.name);
   const employees = sortByNaturalAsc(employeesRaw, (e) => e.employeeCode);
 
-  const selectedEmployee = filters.employeeId
+  const selectedEmployeeRaw = filters.employeeId
     ? await db.employee.findUnique({
       where: { id: Number(filters.employeeId) },
       include: {
@@ -79,6 +80,8 @@ export default async function ReportsPage({
       },
     })
     : null;
+  const selectedEmployee =
+    selectedEmployeeRaw && employeeInScope(user, selectedEmployeeRaw) ? selectedEmployeeRaw : null;
 
   const link = (report: string, format: string, extra?: Record<string, string>) => {
     const qs = new URLSearchParams(base);

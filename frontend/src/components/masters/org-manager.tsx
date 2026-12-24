@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
 import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -55,7 +56,7 @@ type Department = {
 };
 type Floor = { id: number; name: string; locationId: number; isActive: boolean; employeeCount: number };
 type Store = { id: number; name: string; nameKn: string | null; code: string; isActive: boolean; isStore: boolean };
-type Hierarchy = { stores: Store[]; floors: Floor[]; departments: Department[] };
+type Hierarchy = { stores: Store[]; floors: Floor[]; departments: Department[]; unassignedSections?: Section[] };
 
 type Entity = "departments" | "sections" | "subsections" | "floors";
 
@@ -158,6 +159,8 @@ export function OrgManager({
   const [editor, setEditor] = useState<Editor | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ entity: Entity; record: Record<string, unknown> } | null>(null);
+  const [selectedSectionIds, setSelectedSectionIds] = useState<number[]>([]);
+  const [bulkDeleteSectionsOpen, setBulkDeleteSectionsOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [transferEmployee, setTransferEmployee] = useState<EmployeeRow | null>(null);
   const [employeeQuery, setEmployeeQuery] = useState("");
@@ -173,8 +176,44 @@ export function OrgManager({
     if (!response?.ok) return;
     const data = (await response.json()) as Hierarchy;
     setHierarchy(data);
+    const validSectionIds = new Set([
+      ...data.departments.flatMap((d) => d.sections.map((s) => s.id)),
+      ...(data.unassignedSections ?? []).map((s) => s.id),
+    ]);
+    setSelectedSectionIds((prev) => prev.filter((id) => validSectionIds.has(id)));
     router.refresh();
   }, [router]);
+
+  const allSectionsList = useMemo(
+    () => [
+      ...hierarchy.departments.flatMap((d) => d.sections),
+      ...(hierarchy.unassignedSections ?? []),
+    ],
+    [hierarchy.departments, hierarchy.unassignedSections],
+  );
+
+  const filteredRetailSections = useMemo(
+    () =>
+      (hierarchy.unassignedSections ?? []).filter(
+        (section) => !search.trim() || section.name.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+    [hierarchy.unassignedSections, search],
+  );
+
+  function toggleSectionSelection(id: number) {
+    setSelectedSectionIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  function toggleSelectRetailSections() {
+    const ids = filteredRetailSections.map((s) => s.id);
+    const allSelected = ids.length > 0 && ids.every((id) => selectedSectionIds.includes(id));
+    if (allSelected) {
+      const idSet = new Set(ids);
+      setSelectedSectionIds((prev) => prev.filter((id) => !idSet.has(id)));
+    } else {
+      setSelectedSectionIds((prev) => [...new Set([...prev, ...ids])]);
+    }
+  }
 
   const departments = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -201,10 +240,6 @@ export function OrgManager({
     if (!editor) return;
     if (editor.name.trim().length < 2) {
       toast.error("Enter a name with at least 2 characters");
-      return;
-    }
-    if (editor.entity === "sections" && !editor.departmentId) {
-      toast.error(t("org.parentDepartment") + " — " + t("common.required"));
       return;
     }
     if (editor.entity === "subsections" && !editor.sectionId) {
@@ -426,6 +461,11 @@ export function OrgManager({
                   </div>
                   {canManage ? (
                     <div className="flex flex-wrap gap-1">
+                      {canDelete && selectedSectionIds.length > 0 ? (
+                        <Button size="sm" variant="danger" onClick={() => setBulkDeleteSectionsOpen(true)}>
+                          <Trash2 className="h-3.5 w-3.5" /> Delete Selected ({selectedSectionIds.length})
+                        </Button>
+                      ) : null}
                       <Button size="sm" variant="outline" onClick={() => setEditor(emptyEditor("sections", { departmentId: String(selected.id), storeId: selected.storeId ? String(selected.storeId) : "" }))}>
                         <Plus className="h-3.5 w-3.5" /> {t("org.addSection")}
                       </Button>
@@ -454,6 +494,15 @@ export function OrgManager({
                       <div key={section.id} className="rounded-lg border border-slate-200">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/60 px-3 py-2">
                           <div className="flex flex-wrap items-center gap-2">
+                            {canDelete ? (
+                              <input
+                                type="checkbox"
+                                aria-label={`Select section ${section.name}`}
+                                checked={selectedSectionIds.includes(section.id)}
+                                onChange={() => toggleSectionSelection(section.id)}
+                                className="h-4 w-4 rounded border-slate-300 text-brand-700"
+                              />
+                            ) : null}
                             <span className="text-sm font-semibold text-slate-800">{section.name}</span>
                             {!section.isActive ? <Badge tone="slate">{t("common.inactive")}</Badge> : null}
                             <span className="text-xs text-slate-500">
@@ -595,6 +644,92 @@ export function OrgManager({
         </Card>
       </div>
 
+      {(hierarchy.unassignedSections ?? []).length > 0 ? (
+        <Card>
+          <CardHeader
+            title="Retail & Store Floor Sections"
+            description="All configured retail sections across stores (available in registration, employee edit, and section ID card exports)."
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                {canDelete && filteredRetailSections.length > 0 ? (
+                  <Button size="sm" variant="outline" onClick={toggleSelectRetailSections}>
+                    {filteredRetailSections.every((s) => selectedSectionIds.includes(s.id))
+                      ? "Clear Selection"
+                      : `Select All (${filteredRetailSections.length})`}
+                  </Button>
+                ) : null}
+                {canDelete && selectedSectionIds.length > 0 ? (
+                  <Button size="sm" variant="danger" onClick={() => setBulkDeleteSectionsOpen(true)}>
+                    <Trash2 className="h-4 w-4" /> Delete Selected ({selectedSectionIds.length})
+                  </Button>
+                ) : null}
+                {canManage ? (
+                  <Button size="sm" variant="outline" onClick={() => setEditor(emptyEditor("sections"))}>
+                    <Plus className="h-4 w-4" /> {t("org.addSection")}
+                  </Button>
+                ) : null}
+              </div>
+            }
+          />
+          <div className="grid gap-2.5 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredRetailSections.length === 0 ? (
+              <p className="col-span-full py-6 text-center text-sm text-slate-500">{t("org.noMatch")}</p>
+            ) : (
+              filteredRetailSections.map((section) => (
+                <div
+                  key={section.id}
+                  className={cn(
+                    "flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors",
+                    selectedSectionIds.includes(section.id)
+                      ? "border-rose-300 bg-rose-50/50"
+                      : "border-slate-200 bg-slate-50/60",
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {canDelete ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select section ${section.name}`}
+                        checked={selectedSectionIds.includes(section.id)}
+                        onChange={() => toggleSectionSelection(section.id)}
+                        className="h-4 w-4 shrink-0 rounded border-slate-300 text-brand-700"
+                      />
+                    ) : null}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-800">{section.name}</p>
+                      <p className="text-xs text-slate-500">
+                        {section.employeeCount} {t("common.employees")}
+                        {!section.isActive ? ` · ${t("common.inactive")}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <SectionIdCardExportButton
+                      size="sm"
+                      variant="ghost"
+                      label="Export"
+                      preselectedSectionId={section.id}
+                    />
+                    {canManage ? (
+                      <>
+                        <Button size="sm" variant="ghost" onClick={() => setEditor(recordToEditor("sections", section as unknown as Record<string, unknown>))}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        {canDelete ? (
+                          <Button size="sm" variant="ghost" onClick={() => setDeleteTarget({ entity: "sections", record: section as unknown as Record<string, unknown> })}>
+                            <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                          </Button>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+      ) : null}
+
       <Dialog open={!!editor} onOpenChange={(open) => !open && setEditor(null)}>
         <DialogContent
           title={`${editor?.id ? t("action.edit") : t("action.add")} ${editor ? ENTITY_LABEL[editor.entity] : ""}`}
@@ -642,12 +777,13 @@ export function OrgManager({
               ) : null}
 
               {editor.entity === "sections" ? (
-                <Field label={t("org.parentDepartment")} required>
+                <Field label={t("org.parentDepartment")} hint="Leave blank for a standalone retail section available across departments">
                   <ComboSelect
                     value={editor.departmentId}
                     onChange={(value) => setEditor({ ...editor, departmentId: value })}
                     options={hierarchy.departments.map((department) => ({ value: String(department.id), label: localizedName(department, locale) }))}
-                    placeholder={t("common.select")}
+                    emptyLabel="Standalone (No Department)"
+                    placeholder="Standalone (No Department)"
                   />
                 </Field>
               ) : null}
@@ -657,13 +793,20 @@ export function OrgManager({
                   <ComboSelect
                     value={editor.sectionId}
                     onChange={(value) => setEditor({ ...editor, sectionId: value })}
-                    options={hierarchy.departments.flatMap((department) =>
-                      department.sections.map((section) => ({
+                    options={[
+                      ...hierarchy.departments.flatMap((department) =>
+                        department.sections.map((section) => ({
+                          value: String(section.id),
+                          label: section.name,
+                          hint: department.name,
+                        })),
+                      ),
+                      ...(hierarchy.unassignedSections ?? []).map((section) => ({
                         value: String(section.id),
                         label: section.name,
-                        hint: department.name,
+                        hint: "Retail Section",
                       })),
-                    )}
+                    ]}
                     placeholder={t("common.select")}
                   />
                 </Field>
@@ -714,6 +857,30 @@ export function OrgManager({
         consequences={[t("org.inUse")]}
         onDeleted={() => {
           setDeleteTarget(null);
+          void refresh();
+        }}
+      />
+
+      <BulkDeleteDialog
+        open={bulkDeleteSectionsOpen}
+        onOpenChange={setBulkDeleteSectionsOpen}
+        title={`Delete ${selectedSectionIds.length} selected section(s)?`}
+        description="Unused selected sections and their empty subsections will be permanently deleted. Sections currently assigned to employees, registrations, or transfer history will be safely skipped."
+        items={allSectionsList
+          .filter((s) => selectedSectionIds.includes(s.id))
+          .map((s) => ({
+            id: s.id,
+            label: s.name,
+            sublabel: `${s.employeeCount} emp`,
+          }))}
+        endpoint="/api/org/bulk-delete"
+        extraPayload={{ entity: "sections" }}
+        consequences={[
+          "Unused sections and their subsections are permanently removed.",
+          "Any section currently referenced by employees or registrations is skipped without data loss.",
+        ]}
+        onCompleted={() => {
+          setSelectedSectionIds([]);
           void refresh();
         }}
       />
@@ -812,21 +979,27 @@ export function OrgManager({
                 <ComboSelect
                   value={transferTarget.sectionId}
                   onChange={(value) => setTransferTarget({ ...transferTarget, sectionId: value, subsectionId: "" })}
-                  options={hierarchy.departments
-                    .find((department) => department.id === transferDepartment)
-                    ?.sections.filter((section) => section.isActive)
-                    .map((section) => ({ value: String(section.id), label: section.name })) ?? []}
+                  options={[
+                    ...(hierarchy.departments
+                      .find((department) => department.id === transferDepartment)
+                      ?.sections.filter((section) => section.isActive)
+                      .map((section) => ({ value: String(section.id), label: section.name })) ?? []),
+                    ...(hierarchy.unassignedSections ?? [])
+                      .filter((section) => section.isActive)
+                      .map((section) => ({ value: String(section.id), label: section.name })),
+                  ]}
                   emptyLabel={t("common.select")}
-                  placeholder={transferDepartment ? t("common.select") : t("registration.department")}
-                  disabled={!transferDepartment}
+                  placeholder={t("common.select")}
                 />
               </Field>
               <Field label={t("registration.subsection")}>
                 <ComboSelect
                   value={transferTarget.subsectionId}
                   onChange={(value) => setTransferTarget({ ...transferTarget, subsectionId: value })}
-                  options={hierarchy.departments
-                    .flatMap((department) => department.sections)
+                  options={[
+                    ...hierarchy.departments.flatMap((department) => department.sections),
+                    ...(hierarchy.unassignedSections ?? []),
+                  ]
                     .find((section) => section.id === transferSection)
                     ?.subsections.filter((subsection) => subsection.isActive)
                     .map((subsection) => ({ value: String(subsection.id), label: subsection.name })) ?? []}

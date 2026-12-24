@@ -225,7 +225,7 @@ export function RegistrationForm({
     [options.departments, storeId],
   );
   const filteredSections = useMemo(
-    () => options.sections.filter((section) => !departmentId || section.departmentId === departmentId),
+    () => options.sections.filter((section) => !departmentId || !section.departmentId || section.departmentId === departmentId),
     [options.sections, departmentId],
   );
   const filteredSubsections = useMemo(
@@ -948,15 +948,14 @@ export function RegistrationForm({
                   emptyLabel={t("common.select")}
                 />
               </Field>
-              <Field label={t("registration.sectionField")} error={errors.sectionId} htmlFor="sectionId" hint={!departmentId ? t("common.select") : undefined}>
+              <Field label={t("registration.sectionField")} error={errors.sectionId} htmlFor="sectionId">
                 <ComboSelect
                   id="sectionId"
                   value={values.sectionId ?? ""}
                   onChange={changeSection}
                   options={filteredSections.map((item) => ({ value: String(item.id), label: localizedName(item, locale) }))}
-                  placeholder={departmentId ? t("common.select") : t("registration.department")}
+                  placeholder={t("common.select")}
                   emptyLabel={t("common.select")}
-                  disabled={!departmentId}
                 />
               </Field>
               <Field label={t("registration.subsection")} error={errors.subsectionId} htmlFor="subsectionId">

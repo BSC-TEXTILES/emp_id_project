@@ -111,6 +111,18 @@ export const GET = handler(async (req: NextRequest, ctx) => {
   }
 });
 
+async function assertUniqueSectionName(name: string, departmentId: number | undefined, excludeId?: number) {
+  const siblings = await db.employeeSection.findMany({
+    where: { departmentId: departmentId ?? null },
+    select: { id: true, name: true },
+  });
+  const normalized = name.trim().toUpperCase();
+  const duplicate = siblings.find((s) => s.id !== excludeId && s.name.trim().toUpperCase() === normalized);
+  if (duplicate) {
+    throw new HttpError(409, `Section "${duplicate.name}" already exists${departmentId ? " in this department" : ""}.`);
+  }
+}
+
 export const POST = handler(async (req: NextRequest, ctx) => {
   const user = await requireApiUser("masters.manage");
   const { entity } = await ctx.params;
@@ -142,12 +154,12 @@ export const POST = handler(async (req: NextRequest, ctx) => {
       });
     } else if (type === "sections") {
       const data = sectionSchema.parse(body);
-      if (!data.departmentId) throw new HttpError(422, "Select the parent department", { departmentId: "Select the parent department" });
+      await assertUniqueSectionName(data.name, data.departmentId);
       created = await db.employeeSection.create({
         data: {
           name: data.name,
           nameKn: data.nameKn,
-          departmentId: data.departmentId,
+          departmentId: data.departmentId ?? null,
           isActive: data.isActive,
           sortOrder: data.sortOrder,
         },
@@ -226,6 +238,7 @@ export const PATCH = handler(async (req: NextRequest, ctx) => {
       });
     } else if (type === "sections") {
       const data = sectionSchema.parse(body);
+      await assertUniqueSectionName(data.name, data.departmentId, id);
       updated = await db.employeeSection.update({
         where: { id },
         data: {

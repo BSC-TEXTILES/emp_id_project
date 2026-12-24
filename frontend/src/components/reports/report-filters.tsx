@@ -11,13 +11,12 @@ export function ReportFilters({
   departments,
   locations,
   teams = [],
-  employees,
   filters,
 }: {
   departments: { id: number; name: string }[];
   locations: { id: number; name: string }[];
   teams?: { id: number; name: string }[];
-  employees: { id: number; employeeCode: string; fullName: string }[];
+  employees?: { id: number; employeeCode: string; fullName: string }[];
   filters: Record<string, string>;
 }) {
   const router = useRouter();
@@ -57,7 +56,12 @@ export function ReportFilters({
         </Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Input placeholder="Employee ID, name, father or mobile" value={local.q} onChange={(e) => setLocal({ ...local, q: e.target.value })} />
+        <Input
+          placeholder="Employee ID, name, father or mobile"
+          value={local.q}
+          onChange={(e) => setLocal({ ...local, q: e.target.value })}
+          onKeyDown={(e) => e.key === "Enter" && apply()}
+        />
         <Select value={local.departmentId} onChange={(e) => setLocal({ ...local, departmentId: e.target.value })}>
           <option value="">All departments</option>
           {departments.map((d) => (
@@ -81,6 +85,9 @@ export function ReportFilters({
           <option value="ACTIVE">Active</option>
           <option value="INACTIVE">Inactive</option>
           <option value="ON_LEAVE">On leave</option>
+          <option value="SUSPENDED">Suspended</option>
+          <option value="TRANSFERRED">Transferred</option>
+          <option value="DISABLED">Disabled</option>
           <option value="RESIGNED">Resigned</option>
           <option value="TERMINATED">Terminated</option>
         </Select>
@@ -100,9 +107,7 @@ export function ReportFilters({
       </div>
       <p className="mt-2 text-xs text-slate-500">
         Filters apply to every export below. Sensitive identifiers remain masked according to your permissions.
-        {employees.length ? "" : ""}
       </p>
-      <input type="hidden" value={employees.length} readOnly />
     </div>
   );
 }

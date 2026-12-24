@@ -13,7 +13,10 @@ export const GET = handler(async (req: NextRequest) => {
   const p = req.nextUrl.searchParams;
   const q = p.get("q")?.trim();
   const departmentId = p.get("departmentId");
+  const sectionId = p.get("sectionId");
+  const designationId = p.get("designationId");
   const locationId = p.get("locationId");
+  const teamId = p.get("teamId");
   const statusCode = p.get("statusCode");
   const from = p.get("from");
   const to = p.get("to");
@@ -26,10 +29,17 @@ export const GET = handler(async (req: NextRequest) => {
   if (departmentId && filters.organisation) {
     where.departmentId = departmentId === "none" ? null : Number(departmentId);
   }
+  if (sectionId && filters.organisation) {
+    where.sectionId = Number(sectionId);
+  }
+  if (designationId && filters.employment) {
+    where.designationId = Number(designationId);
+  }
   if (locationId && filters.organisation) {
     where.locationId = Number(locationId);
     narrow(where, employeeWhereFor(user));
   }
+  if (teamId) where.user = { teamId: Number(teamId) };
   if (statusCode) where.statusCode = statusCode;
   if ((from || to) && filters.employment) {
     where.joiningDate = {
@@ -46,7 +56,10 @@ export const GET = handler(async (req: NextRequest) => {
   if (q) {
     const exact = await findExactEmployees(user, q, {
       departmentId: departmentId && departmentId !== "none" ? Number(departmentId) : null,
+      sectionId: sectionId ? Number(sectionId) : null,
+      designationId: designationId ? Number(designationId) : null,
       locationId: locationId ? Number(locationId) : null,
+      teamId: teamId ? Number(teamId) : null,
       statusCode: statusCode || null,
       from: from || null,
       to: to || null,

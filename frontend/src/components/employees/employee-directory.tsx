@@ -25,6 +25,7 @@ import { calculateExactExperience } from "@/lib/experience";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
 import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -93,6 +94,14 @@ export function EmployeeDirectory({
   const [remarks, setRemarks] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
+  useEffect(() => {
+    const visibleIds = new Set(rows.map((r) => r.id));
+    setSelectedIds((prev) => prev.filter((id) => visibleIds.has(id)));
+  }, [rows]);
+
+  const canSelectRows = Boolean(permissions.export || permissions.delete);
 
   function toggleSelect(id: number) {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -143,7 +152,7 @@ export function EmployeeDirectory({
   const endItem = total === 0 ? 0 : Math.min(total, startItem + rows.length - 1);
   const activeFilters = ["departmentId", "sectionId", "designationId", "locationId", "teamId", "statusCode", "from", "to"].filter((k) => filters[k]).length;
   const filteredSections = filters.departmentId
-    ? sections.filter((s) => String(s.departmentId) === filters.departmentId)
+    ? sections.filter((s) => !s.departmentId || String(s.departmentId) === filters.departmentId)
     : sections;
 
   return (
@@ -221,6 +230,18 @@ export function EmployeeDirectory({
                 <Download className="h-3.5 w-3.5 text-emerald-700" /> ZIP Package
               </a>
             </div>
+          ) : null}
+
+          {permissions.delete && selectedIds.length > 0 ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="danger"
+              onClick={() => setBulkDeleteOpen(true)}
+              title="Permanently delete or anonymise selected employees"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete Selected ({selectedIds.length})
+            </Button>
           ) : null}
 
           {permissions.edit ? <CsvImportDialog canImport={permissions.edit} /> : null}
@@ -336,7 +357,7 @@ export function EmployeeDirectory({
             <table className="w-full">
               <thead className="table-head">
                 <tr>
-                  {permissions.export ? (
+                  {canSelectRows ? (
                     <th className="w-10 px-3 py-3 text-center">
                       <input
                         type="checkbox"
@@ -371,7 +392,7 @@ export function EmployeeDirectory({
                     }}
                     className="cursor-pointer outline-none hover:bg-slate-50/70 focus-visible:bg-brand-50"
                   >
-                    {permissions.export ? (
+                    {canSelectRows ? (
                       <td className="px-3 py-3 text-center">
                         <input
                           type="checkbox"
@@ -491,7 +512,7 @@ export function EmployeeDirectory({
           {rows.map((row) => (
             <Card key={row.id} className="p-4">
               <div className="flex items-start gap-3">
-                {permissions.export ? (
+                {canSelectRows ? (
                   <input
                     type="checkbox"
                     aria-label={`Select ${row.fullName.toUpperCase()}`}
@@ -663,7 +684,29 @@ export function EmployeeDirectory({
         typedConfirmation={deleteTarget?.employeeCode ?? ""}
         consequences={["Profile, photographs, documents, QR codes and registration data are removed.", "Loan, payroll and PF/ESI records are kept as legally required; if any exist the employee is anonymised instead."]}
         onDeleted={() => {
+          const removedId = deleteTarget?.id;
+          if (removedId) setSelectedIds((prev) => prev.filter((id) => id !== removedId));
           setDeleteTarget(null);
+          router.refresh();
+        }}
+      />
+
+      <BulkDeleteDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={`Delete ${selectedIds.length} selected employee(s)?`}
+        description="This permanently removes the selected employee profiles, photos, documents, QR tokens and registration records. Employees with loan, payroll, PF/ESI or lunch history are automatically anonymised instead."
+        items={rows
+          .filter((r) => selectedIds.includes(r.id))
+          .map((r) => ({ id: r.id, label: r.fullName.toUpperCase(), sublabel: r.employeeCode }))}
+        endpoint="/api/employees/bulk-delete"
+        consequences={[
+          "Profiles, photographs, documents and QR codes of eligible employees are permanently removed.",
+          "Employees with statutory/financial records are anonymised so payroll and loan history stays intact.",
+          "Employees outside your access scope are safely skipped.",
+        ]}
+        onCompleted={() => {
+          setSelectedIds([]);
           router.refresh();
         }}
       />

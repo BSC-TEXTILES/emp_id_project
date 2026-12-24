@@ -358,20 +358,21 @@ export function applyRouteSpecificHeaders(
 ): NextResponse {
   const pathname = request.nextUrl.pathname;
 
+  // Match document and image-serving API endpoints before the generic /api/ catch-all
+  // so inline media preview headers (DOCUMENT_CSP_CONFIG) are actually applied.
+  if (
+    (pathname.startsWith("/api/employees/") && pathname.includes("/photo")) ||
+    (pathname.startsWith("/api/registrations/") && pathname.includes("/photo")) ||
+    (pathname.startsWith("/api/public/profile/") && pathname.includes("/photo")) ||
+    (pathname.startsWith("/api/attendance/scans/") && pathname.includes("/photo")) ||
+    (pathname.startsWith("/api/documents/") && pathname.includes("/file")) ||
+    pathname.startsWith("/api/loan-documents/")
+  ) {
+    return applySecurityHeaders(response, DOCUMENT_CSP_CONFIG);
+  }
+
   if (pathname.startsWith("/api/")) {
     return applySecurityHeaders(response, API_CSP_CONFIG);
-  }
-
-  if (pathname.startsWith("/api/employees/") && pathname.includes("/photo")) {
-    return applySecurityHeaders(response, DOCUMENT_CSP_CONFIG);
-  }
-
-  if (pathname.startsWith("/api/documents/") && pathname.includes("/file")) {
-    return applySecurityHeaders(response, DOCUMENT_CSP_CONFIG);
-  }
-
-  if (pathname.startsWith("/api/loan-documents/")) {
-    return applySecurityHeaders(response, DOCUMENT_CSP_CONFIG);
   }
 
   if (pathname.startsWith("/login") || pathname.startsWith("/register") || pathname === "/") {

@@ -54,16 +54,17 @@ export type OrgHierarchy = {
   stores: OrgStore[];
   floors: OrgFloor[];
   departments: OrgDepartment[];
+  unassignedSections: OrgSection[];
 };
 
 /**
  * Loads the complete Store → Floor → Department → Section → Subsection tree
- * with employee counts in four queries (no N+1 queries).
+ * plus standalone retail sections (departmentId = null) with employee counts.
  */
 export async function getOrgHierarchy(options: { includeInactive?: boolean } = {}): Promise<OrgHierarchy> {
   const activeFilter = options.includeInactive ? {} : { isActive: true };
 
-  const [stores, floors, departments, subsectionCounts] = await Promise.all([
+  const [stores, floors, departments, unassignedSections, subsectionCounts] = await Promise.all([
     db.location.findMany({
       where: options.includeInactive ? {} : { isActive: true },
       orderBy: { name: "asc" },
@@ -106,6 +107,24 @@ export async function getOrgHierarchy(options: { includeInactive?: boolean } = {
         },
       },
     }),
+    db.employeeSection.findMany({
+      where: { ...activeFilter, departmentId: null },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        nameKn: true,
+        departmentId: true,
+        isActive: true,
+        sortOrder: true,
+        _count: { select: { employees: true } },
+        subsections: {
+          where: activeFilter,
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          select: { id: true, name: true, nameKn: true, sectionId: true, isActive: true },
+        },
+      },
+    }),
     db.subsection.findMany({
       where: activeFilter,
       select: { id: true, _count: { select: { employees: true } } },
@@ -113,6 +132,23 @@ export async function getOrgHierarchy(options: { includeInactive?: boolean } = {
   ]);
 
   const subsectionCountMap = new Map(subsectionCounts.map((row) => [row.id, row._count.employees]));
+
+  const mapSection = (section: any): OrgSection => ({
+    id: section.id,
+    name: section.name,
+    nameKn: section.nameKn,
+    departmentId: section.departmentId,
+    isActive: section.isActive,
+    employeeCount: section._count.employees,
+    subsections: section.subsections.map((subsection: any) => ({
+      id: subsection.id,
+      name: subsection.name,
+      nameKn: subsection.nameKn,
+      sectionId: subsection.sectionId,
+      isActive: subsection.isActive,
+      employeeCount: subsectionCountMap.get(subsection.id) ?? 0,
+    })),
+  });
 
   return {
     stores: stores.map((store) => ({
@@ -140,23 +176,9 @@ export async function getOrgHierarchy(options: { includeInactive?: boolean } = {
       sortOrder: department.sortOrder,
       employeeCount: department._count.employees,
       sectionCount: department.sections.length,
-      sections: department.sections.map((section: any) => ({
-        id: section.id,
-        name: section.name,
-        nameKn: section.nameKn,
-        departmentId: section.departmentId,
-        isActive: section.isActive,
-        employeeCount: section._count.employees,
-        subsections: section.subsections.map((subsection: any) => ({
-          id: subsection.id,
-          name: subsection.name,
-          nameKn: subsection.nameKn,
-          sectionId: subsection.sectionId,
-          isActive: subsection.isActive,
-          employeeCount: subsectionCountMap.get(subsection.id) ?? 0,
-        })),
-      })),
+      sections: department.sections.map(mapSection),
     })),
+    unassignedSections: unassignedSections.map(mapSection),
   };
 }
 

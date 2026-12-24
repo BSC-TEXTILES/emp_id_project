@@ -176,6 +176,12 @@ export function EmployeeActions({
   const [remarks, setRemarks] = useState("");
   const [form, setForm] = useState<Record<string, string>>(() => initialForm(employee));
 
+  useEffect(() => {
+    if (editOpen) {
+      setForm(initialForm(employee));
+    }
+  }, [editOpen, employee]);
+
   function set(name: string, value: string) {
     setForm((previous) => ({ ...previous, [name]: value }));
   }
@@ -208,7 +214,7 @@ export function EmployeeActions({
     [options.departments, storeId],
   );
   const sections = useMemo(
-    () => options.sections.filter((item) => !departmentId || item.departmentId === departmentId),
+    () => options.sections.filter((item) => !departmentId || !item.departmentId || item.departmentId === departmentId),
     [options.sections, departmentId],
   );
   const subsections = useMemo(
@@ -484,8 +490,7 @@ export function EmployeeActions({
                   onChange={(value) => setForm((previous) => ({ ...previous, sectionId: value, subsectionId: "" }))}
                   options={sections.map((item) => ({ value: String(item.id), label: item.name }))}
                   emptyLabel="Select"
-                  placeholder={departmentId ? "Select" : "Select a department first"}
-                  disabled={!departmentId}
+                  placeholder="Select"
                 />
               </Field>
               ) : null}
